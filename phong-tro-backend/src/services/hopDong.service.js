@@ -175,6 +175,7 @@ class HopDongService {
         {
           model: PhongTro,
           as: "phongTro",
+          include: [{ model: CanTro, as: "canTro", attributes: ["ma_can", "ten_can"] }],
         },
       ],
     });

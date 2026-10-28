@@ -23,7 +23,7 @@ const debtLifecycleService = require("../services/debtLifecycle.service");
 const paymentLifecycleService = require("../services/paymentLifecycle.service");
 const tenantAccountService = require("../services/tenantAccount.service");
 const reservationService = require("../services/reservation.service");
-const { getOwnedBuildingIds, notFoundError } = require("../services/ownership.service");
+const { getOwnedBuildingIds, notFoundError, assertOwned } = require("../services/ownership.service");
 const contractViolationService = require("../services/contractViolation.service");
 const contractLifecycleService = require("../services/contractLifecycle.service");
 const moveOutRequestService = require("../services/moveOutRequest.service");
@@ -127,12 +127,12 @@ router.get("/incident-categories", async (req, res, next) => { try { return data
 router.post("/incident-categories", landlord, async (req, res, next) => { try { const code = String(req.body.code || "").trim(); const name = String(req.body.name || "").trim(); if (!code || !name) throw fail(422, "Mã và tên danh mục là bắt buộc"); return data(res, await DanhMucSuCo.create({ ma: code, ten: name, thu_tu: Number(req.body.order || 0) }), 201); } catch (e) { next(e); } });
 router.get("/contracts/:id/violations", async (req, res, next) => {
   try {
-    const contract = await HopDong.findByPk(req.params.id); if (!contract || (req.user.vai_tro === "KHACH_THUE" && contract.ma_khach_thue !== req.user.ma_khach_thue)) throw fail(404, "Không tìm thấy hợp đồng");
+    await assertOwned(req.user, "contract", req.params.id);
     return data(res, await contractViolationService.list(req.params.id));
   } catch (e) { next(e); }
 });
 router.post("/contracts/:id/violations", landlord, async (req, res, next) => {
-  try { return data(res, await contractViolationService.create(req.params.id, req.body, req.user.ma_tai_khoan), 201); } catch (e) { next(e); }
+  try { return data(res, await contractViolationService.create(req.params.id, req.body, req.user), 201); } catch (e) { next(e); }
 });
 
 router.post("/discounts", landlord, (req, res, next) => {
