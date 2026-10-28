@@ -22,6 +22,7 @@ const billingCronService = require("../services/billingCron.service");
 const debtLifecycleService = require("../services/debtLifecycle.service");
 const paymentLifecycleService = require("../services/paymentLifecycle.service");
 const tenantAccountService = require("../services/tenantAccount.service");
+const tenantDepositService = require("../services/tenantDeposit.service");
 const reservationService = require("../services/reservation.service");
 const { getOwnedBuildingIds, notFoundError, assertOwned } = require("../services/ownership.service");
 const contractViolationService = require("../services/contractViolation.service");
@@ -42,6 +43,12 @@ const landlord = authorize("CHU_TRO");
 const tenant = authorize("KHACH_THUE");
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 const data = (res, value, status = 200) => res.status(status).json({ success: true, data: value });
+router.get("/me/contracts/:contractId/deposit", tenant, async (req, res, next) => {
+  try {
+    if (Object.keys(req.query).length || Object.keys(req.body || {}).length) throw fail(400, "Chức năng này không nhận bộ lọc hoặc nội dung gửi lên", "INVALID_DEPOSIT_QUERY");
+    return data(res, await tenantDepositService.getTenantDeposit(req.user, req.params.contractId));
+  } catch (error) { next(error); }
+});
 router.get("/dashboard/summary", landlord, async (req, res, next) => {
   try {
     if (Object.keys(req.query).some((key) => key !== "period")) throw fail(400, "Tham số báo cáo không hợp lệ", "INVALID_PERIOD");

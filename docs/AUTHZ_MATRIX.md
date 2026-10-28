@@ -158,6 +158,7 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | mvp.routes.js | PATCH | /requests/:id | P2-2: duyệt yêu cầu |
 | mvp.routes.js | POST | /requests/:id/revoke | P2-2: rút duyệt |
 | mvp.routes.js | GET | /move-outs | G1 `282d06b` |
+| mvp.routes.js | GET | /me/contracts/:contractId/deposit | KT-04 FR-049: chỉ KHACH_THUE; assertOwned(contract), FK khách/phòng/căn và cọc/biên bản/khấu trừ/hoàn cùng hợp đồng; response whitelist chỉ đọc; khác khách/ID thiếu cùng 404 RESOURCE_NOT_FOUND, sai vai trò 403 |
 | mvp.routes.js | POST | /move-outs/:contractId/settle | G1 `481a9e9` |
 | mvp.routes.js | GET | /move-outs/:contractId/context | G1 `481a9e9` |
 | mvp.routes.js | POST | /move-outs/:id/deposit-refunds | G1 `354b895` |
