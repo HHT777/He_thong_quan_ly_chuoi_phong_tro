@@ -106,10 +106,12 @@ class AuthService {
 
   async getProfile(maTaiKhoan) {
     const taiKhoan = await TaiKhoan.findByPk(maTaiKhoan, {
+      attributes: ["ma_tai_khoan", "ten_dang_nhap", "vai_tro", "trang_thai", "bat_buoc_doi_mat_khau"],
       include: [
         {
           model: KhachThue,
           as: "khachThue",
+          attributes: ["ma_khach_thue", "ho_ten", "so_dien_thoai"],
           required: false,
         },
       ],
