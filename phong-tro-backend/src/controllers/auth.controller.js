@@ -55,7 +55,10 @@ class AuthController {
 
       res.json({
         success: true,
-        data: profile,
+        data: {
+          ...(typeof profile.toJSON === "function" ? profile.toJSON() : profile),
+          mustChangePassword: req.user.mustChangePassword === true,
+        },
         message: "Lấy thông tin tài khoản thành công",
       });
     } catch (error) {

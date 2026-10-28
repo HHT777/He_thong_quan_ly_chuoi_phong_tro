@@ -10,7 +10,7 @@ process.env.JWT_SECRET ||= "kt01-unit-session-secret";
 process.env.JWT_EXPIRE ||= "1h";
 
 function token(claims, options) {
-  return jwt.sign(claims, process.env.JWT_SECRET, options);
+  return jwt.sign({ passwordFingerprint: authService.passwordFingerprint("kt01-hash"), ...claims }, process.env.JWT_SECRET, options);
 }
 
 async function run(middleware, authorization) {
@@ -40,7 +40,7 @@ test("KT-01 rejects absent, malformed and expired JWT before querying account", 
 
 test("KT-01 uses current account state for both roles and rejects stale role, tenant or locked account", async (t) => {
   const original = TaiKhoan.findByPk;
-  const account = { ma_tai_khoan: 7, ten_dang_nhap: "tenant", vai_tro: "KHACH_THUE", trang_thai: "HOAT_DONG", khachThue: { ma_khach_thue: 17 } };
+  const account = { ma_tai_khoan: 7, ten_dang_nhap: "tenant", vai_tro: "KHACH_THUE", trang_thai: "HOAT_DONG", mat_khau: "kt01-hash", khachThue: { ma_khach_thue: 17 } };
   TaiKhoan.findByPk = async () => account;
   t.after(() => { TaiKhoan.findByPk = original; });
   const valid = await run(auth, `Bearer ${token({ ma_tai_khoan: 7, vai_tro: "KHACH_THUE", ma_khach_thue: 17 })}`);
@@ -87,7 +87,7 @@ test("KT-01 existing login issues a signed token for the active tenant account",
   const original = TaiKhoan.findOne;
   TaiKhoan.findOne = async () => ({
     ma_tai_khoan: 7, ten_dang_nhap: "tenant", vai_tro: "KHACH_THUE",
-    trang_thai: "HOAT_DONG", bat_buoc_doi_mat_khau: false,
+    trang_thai: "HOAT_DONG", bat_buoc_doi_mat_khau: false, mat_khau: "kt01-hash",
     khachThue: { ma_khach_thue: 17 }, checkPassword: async (value) => value === "correct",
   });
   t.after(() => { TaiKhoan.findOne = original; });

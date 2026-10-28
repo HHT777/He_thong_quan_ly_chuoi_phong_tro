@@ -1,9 +1,9 @@
 const express = require("express");
-const bcrypt = require("bcryptjs");
 const Joi = require("joi");
 const { Op } = require("sequelize");
 const sequelize = require("../config/database");
 const auth = require("../middleware/auth");
+const authService = require("../services/auth.service");
 const authorize = require("../middleware/authorize");
 const moveOutService = require("../services/moveOut.service");
 const incidentService = require("../services/incident.service");
@@ -63,11 +63,7 @@ const incidentPriority = (value) => {
 
 router.patch("/account/password", async (req, res, next) => {
   try {
-    const account = await TaiKhoan.findByPk(req.user.ma_tai_khoan);
-    if (!account || !await bcrypt.compare(req.body.currentPassword || "", account.mat_khau)) throw fail(422, "Mật khẩu hiện tại không đúng");
-    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(req.body.newPassword || "") || req.body.newPassword === "1") throw fail(422, "Mật khẩu mới phải có ít nhất 8 ký tự gồm chữ và số");
-    await account.update({ mat_khau: req.body.newPassword, bat_buoc_doi_mat_khau: false });
-    return data(res, { changed: true });
+    return data(res, await authService.changePassword(req.user.ma_tai_khoan, req.body.currentPassword, req.body.newPassword));
   } catch (e) { next(e); }
 });
 
