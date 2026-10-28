@@ -1,3 +1,5 @@
+import { tabForRoute, tabsForUser } from "./route-policy.mjs";
+
 const discovered = import.meta.glob("../modules/**/*.tab.js", { eager: true });
 
 export const tabs = Object.values(discovered)
@@ -6,11 +8,11 @@ export const tabs = Object.values(discovered)
   .sort((a, b) => (a.order || 0) - (b.order || 0));
 
 export function allowedTabs(currentUser) {
-  return tabs.filter((tab) => !tab.roles || tab.roles.includes(currentUser?.vai_tro));
+  return tabsForUser(tabs, currentUser);
 }
 
 export function findTab(route, currentUser) {
-  return allowedTabs(currentUser).find((tab) => tab.route === route);
+  return tabForRoute(tabs, route, currentUser);
 }
 
 export function groupTabs(currentUser) {

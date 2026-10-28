@@ -22,7 +22,13 @@ test("FR-184 contract detail opens browser print from one button after preload",
 test("FR-184 HTML API uses the shared base URL and authenticated request", () => {
   const source = read("core/api.js");
   assert.match(source, /async function getHtml\(path\)/);
-  assert.match(source, /headers\.Authorization = `Bearer \$\{token\(\)\}`/);
-  assert.match(source, /fetch\(`\$\{API_ROOT\}\$\{path\.startsWith/);
   assert.match(source, /getHtml,/);
+  const getHtml = new Function("window", "localStorage", "fetch", "FormData",
+    `${source.slice(0, source.indexOf("export const api =")).replace(/^export /gm, "")}\nreturn getHtml;`)(
+    {}, { getItem: () => "owner-token" }, async (url, options) => {
+      assert.equal(url, "/api/hop-dong/contract-id/print");
+      assert.equal(options.headers.Authorization, "Bearer owner-token");
+      return { ok: true, text: async () => "<h1>Contract</h1>" };
+    }, FormData);
+  return getHtml("/hop-dong/contract-id/print").then((html) => assert.equal(html, "<h1>Contract</h1>"));
 });

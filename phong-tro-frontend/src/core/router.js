@@ -1,4 +1,4 @@
-import { findTab, allowedTabs } from "./module-registry.js";
+import { findTab } from "./module-registry.js";
 
 const clean = (value) => `/${String(value || "").replace(/^#?\/?/, "").replace(/^\/+/, "")}`.replace(/\/$/, "") || "/";
 export const currentRoute = () => clean(window.location.hash.slice(1).split("?")[0]);
@@ -10,12 +10,17 @@ export function defaultRoute(currentUser) {
 
 export async function renderRoute(context) {
   const route = currentRoute();
-  const tab = findTab(route, context.user) || findTab(defaultRoute(context.user), context.user);
+  let target = route;
+  if (!routeAllowed(route, context.user)) {
+    target = defaultRoute(context.user);
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${target}`);
+  }
+  const tab = findTab(target, context.user);
   if (!tab) return;
   context.setActive(tab);
   await tab.render(context);
 }
 
 export function routeAllowed(route, currentUser) {
-  return Boolean(findTab(route, currentUser) || allowedTabs(currentUser).length);
+  return Boolean(findTab(clean(route), currentUser));
 }

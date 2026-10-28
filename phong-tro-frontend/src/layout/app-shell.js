@@ -1,5 +1,5 @@
 import { groupTabs, allowedTabs } from "../core/module-registry.js";
-import { go } from "../core/router.js";
+import { defaultRoute, go } from "../core/router.js";
 import { logout } from "../core/session.js";
 import { escapeHtml } from "../shared/components/view.js";
 import { icons } from "../shared/components/icons.js";
@@ -50,7 +50,13 @@ const CREATE_SHORTCUTS = [
   { id: "incidents", label: "Tạo sự cố" },
 ];
 
+let disposeShell = () => {};
+export function unmountShell() { disposeShell(); disposeShell = () => {}; }
+
 export function mountShell(root, currentUser) {
+  unmountShell();
+  const shellEvents = new AbortController();
+  disposeShell = () => shellEvents.abort();
   const groups = groupTabs(currentUser);
   const userName = currentUser?.ho_ten || currentUser?.ten_dang_nhap || "Tài khoản";
   const userEmail = currentUser?.email || "";
@@ -69,7 +75,7 @@ export function mountShell(root, currentUser) {
       <aside class="sidebar" id="appSidebar" aria-label="Sidebar Navigation">
         <!-- Brand & Collapse -->
         <div class="sidebar__top">
-          <a class="brand-wrap" href="#/overview/dashboard">
+          <a class="brand-wrap" href="#${defaultRoute(currentUser)}">
             <div class="brand-logo-mark">19</div>
             <div class="brand-text-wrap">
               <span class="brand-title">ISK19</span>
@@ -239,6 +245,7 @@ export function mountShell(root, currentUser) {
 
   // Logout actions
   const doLogout = () => {
+    unmountShell();
     logout();
     window.location.hash = "";
     window.location.reload();
@@ -271,7 +278,7 @@ export function mountShell(root, currentUser) {
     if (!userBtn.contains(e.target) && !dropdownMenu.contains(e.target)) {
       toggleDropdown(false);
     }
-  });
+  }, { signal: shellEvents.signal });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && dropdownMenu.classList.contains("is-open")) {
@@ -283,7 +290,7 @@ export function mountShell(root, currentUser) {
       e.preventDefault();
       root.querySelector("#globalSearchInput")?.focus();
     }
-  });
+  }, { signal: shellEvents.signal });
 
   // Dropdown items
   root.querySelector("#menuItemProfile")?.addEventListener("click", () => {
@@ -302,8 +309,7 @@ export function mountShell(root, currentUser) {
 
   // Notification button navigates to notifications if available
   root.querySelector("#headerNotificationBtn")?.addEventListener("click", () => {
-    const notifRoute = currentUser?.vai_tro === "KHACH_THUE" ? "/tenant/notifications" : "/notifications/inbox";
-    go(notifRoute);
+    go("/notifications/inbox");
   });
 
   const refreshNotificationDot = async () => {
@@ -318,7 +324,7 @@ export function mountShell(root, currentUser) {
     }
   };
   refreshNotificationDot();
-  window.addEventListener("focus", refreshNotificationDot);
+  window.addEventListener("focus", refreshNotificationDot, { signal: shellEvents.signal });
 
   const createButton = root.querySelector("#createMenuBtn");
   const createMenu = root.querySelector("#createMenu");
@@ -336,21 +342,21 @@ export function mountShell(root, currentUser) {
       createMenu.hidden = true;
       createButton.setAttribute("aria-expanded", "false");
     }
-  });
+  }, { signal: shellEvents.signal });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && createMenu && !createMenu.hidden) {
       createMenu.hidden = true;
       createButton.setAttribute("aria-expanded", "false");
       createButton.focus();
     }
-  });
+  }, { signal: shellEvents.signal });
 
   return root.querySelector("#module-root");
 }
 
-export function setShellActive(root, tab) {
+export function setShellActive(root, tab, currentUser) {
   const currentGroupLabel = GROUP_LABELS[tab.group] || "ISK19";
-  const tabsInGroup = allowedTabs(window.__ISK19_USER__).filter((item) => item.group === tab.group && !item.hiddenFromNav);
+  const tabsInGroup = allowedTabs(currentUser).filter((item) => item.group === tab.group && !item.hiddenFromNav);
 
   // Update Header Title & Breadcrumb
   const titleEl = root.querySelector("[data-title]");
