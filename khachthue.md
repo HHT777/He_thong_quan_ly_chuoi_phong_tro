@@ -1,6 +1,6 @@
 # KẾ HOẠCH TRIỂN KHAI CHỨC NĂNG KHÁCH THUÊ — CODEX TASKS
 
-> Trạng thái: **KT-00 đã được người dùng duyệt; KT-01 đã triển khai, chờ kiểm chứng integration và trình duyệt trên working tree tại HEAD `6b37e8c` ngày 27/10/2026**. Kết quả KT-00 ở §8, kết quả KT-01 ở §9. Không coi mốc test lịch sử là kết quả của HEAD này.
+> Trạng thái: **KT-00 đến KT-04 DONE; người dùng xác nhận checklist trình duyệt KT-04 17/17 đạt (§13.1)**. Mã KT-04 đã commit theo nhóm được duyệt: backend `1780c8d`, frontend `bdd1660`; hash tài liệu/xác minh cuối ghi ở §6. KT-05 chỉ hoàn tất Bước 1 kiểm kê/lập kế hoạch trên working tree trước các commit này (§14), chờ duyệt trước sửa mã. Kết quả KT-00 ở §8, KT-01 ở §9, KT-02 ở §10, KT-03 ở §11; kiểm kê KT-04 Bước 1 ở §12. Không coi mốc test lịch sử là kết quả chạy mới.
 >
 > Repository: https://github.com/HHT777/He_thong_quan_ly_chuoi_phong_tro
 >
@@ -119,7 +119,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - Không dùng giá niêm yết hiện tại thay giá theo hợp đồng; không để khách sửa hợp đồng/gia hạn trực tiếp.
 - Test: khách A không xem hợp đồng khách B hoặc hợp đồng khác cùng Chủ trọ; ID không tồn tại đồng nhất 404; trường hợp chưa có hợp đồng; lịch sử hợp đồng; dữ liệu null; XSS dữ liệu nhập từ hợp đồng.
 
-### KT-04 Chi tiết cọc của khách — `TODO`
+### KT-04 Chi tiết cọc của khách — `DONE`
 **SRS:** UC-07, FR-049. **Phụ thuộc:** KT-03.
 
 - Hiển thị số phải cọc, đã nhận, ngày nhận, hoàn/khấu trừ và trạng thái **theo nguồn sổ cọc thực tế**, không tự suy luận cọc được nhận chỉ vì có bản ghi.
@@ -232,9 +232,9 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 | KT-00 | DONE | §8; backend unit 141/154, frontend 59 đạt/1 skip, schema 39/39 | Commit tài liệu này (hash xem `git log`) | Dừng để người dùng duyệt trước KT-01 |
 | KT-01 | DONE | §9.1–§9.7; `kt01-auth-session.test.js`, `kt01-session-routing.test.mjs`, hai fixture integration và test guard; xác minh cuối: backend 149/162 (đúng 13 lỗi cũ), frontend 66 đạt/1 skip, build đạt, integration chọn lọc 2/2 + 2/2 trên DB disposable, 28 nhóm bất biến sau mỗi lượt bằng 0; người dùng báo checklist trình duyệt 12/12 đạt | `c37eacf` (guard), `af10907` (backend auth), `d653411` (frontend/session + harness), `76c4bd9` (fixture); commit tài liệu này (hash xem `git log`) | Kết quả trình duyệt do **người dùng tự kiểm tra**, không phải tác nhân; tên trình duyệt và trạng thái mobile chưa được cung cấp. Modal 401 chuyển task sau; 13 lỗi Chủ trọ và quên mật khẩu UC-01 vẫn là tồn đọng riêng. Không mở KT-02 |
 | KT-02 | DONE | §10; `kt02-password-session.test.js` 4/4, `kt02-profile-password.test.mjs` 6/6, integration `kt02-password-session.integration.test.js` 1/1 trên DB disposable, 28 nhóm bất biến sau test bằng 0; backend unit 153/166 với đúng 13 lỗi cũ, frontend 72 đạt/1 skip, build đạt; người dùng xác nhận checklist trình duyệt 13/13 đạt | `a7691ff` (backend), `c11e84c` (frontend), `573ac80` (tài liệu); commit tài liệu xác minh sau cùng (hash xem `git log`) | Kết quả trình duyệt do **người dùng tự kiểm tra**; tên trình duyệt chưa cung cấp, mobile **chưa thử**. Bốn tồn đọng bảo mật/UI tách riêng ở §10; không mở KT-03 |
-| KT-03 | DONE | §11; `kt03-contract-read.integration.test.js` 1/1 trên DB disposable, 28 nhóm bất biến sau test bằng 0; `kt03-rental-contract.test.mjs` 5/5; backend unit 153/166 đúng 13 lỗi cũ, frontend 77 đạt/1 skip, build đạt; ba phép thử phủ định đỏ rồi khôi phục xanh; người dùng báo checklist trình duyệt **14/14 đạt** | `688ff1c` (backend), `099a007` (frontend), `8845efc` (tài liệu); commit xác minh cuối (hash xem `git log`) | Kiểm tra trình duyệt do **người dùng tự thực hiện**; tên trình duyệt và phương thức/trạng thái mobile chưa cung cấp. Không làm KT-04; ngưỡng 30 ngày hay một tháng lịch còn chờ quyết định; `co-tenants` list và chore `test.env.template` tách task |
-| KT-04 | TODO | — | — | |
-| KT-05 | TODO | — | — | |
+| KT-03 | DONE | §11; `kt03-contract-read.integration.test.js` 1/1 trên DB disposable, 28 nhóm bất biến sau test bằng 0; `kt03-rental-contract.test.mjs` 5/5; backend unit 153/166 đúng 13 lỗi cũ, frontend 77 đạt/1 skip, build đạt; ba phép thử phủ định đỏ rồi khôi phục xanh; người dùng báo checklist trình duyệt **14/14 đạt** | `688ff1c` (backend), `099a007` (frontend), `8845efc` (tài liệu); commit xác minh cuối (hash xem `git log`) | Kiểm tra trình duyệt do **người dùng tự thực hiện**; tên trình duyệt và phương thức/trạng thái mobile chưa cung cấp. Ngưỡng 30 ngày hay một tháng lịch còn chờ quyết định; `co-tenants` list tách task. Mục điều tra `test.env.template` đã đóng theo xác nhận người dùng (§12) |
+| KT-04 | DONE | §12 kiểm kê; §13–§13.1: unit KT-04 7/7, toàn unit 160/173 đúng 13 lỗi cũ; frontend 85 đạt/1 skip (KT-04 8/8), build đạt; integration KT-04 9/9 trên disposable, 28 nhóm bất biến trước/sau bằng 0; 3 phép thử phủ định đỏ rồi khôi phục xanh; người dùng báo trình duyệt **17/17 đạt** | Hash commit ghi ở lượt tài liệu xác minh cuối | Trình duyệt do **người dùng tự kiểm**, tên trình duyệt/phương thức và trạng thái mobile chưa cung cấp; số liệu bất thường cụ thể chưa được người dùng cung cấp. Không làm KT-05. Hoàn vượt cọc vs CHECK và cọc > 0 vs ≥ 0 chờ chủ dự án chốt ở task riêng |
+| KT-05 | TODO | §14: Bước 1 chỉ đọc source/model/schema/test tại working tree trên `faab693`; chưa sửa mã, chưa chạy test/build/DB cho KT-05 | Tài liệu Bước 1 đi cùng commit docs KT-04 theo yêu cầu người dùng | Chờ chốt nhãn tiền đã thanh toán/tiền thu, tổng cần thanh toán/nợ cũ, khả năng đọc nợ sau thanh lý và phạm vi guard đọc. Mốc mã KT-04 đã commit ở §6; không mở KT-06 |
 | KT-06 | TODO | — | — | |
 | KT-07 | TODO | — | — | |
 | KT-08 | TODO | — | — | |
@@ -540,6 +540,317 @@ Phép thử phủ định KT-01: tạm bỏ lọc vai trò ở `route-policy.mjs
 | Theo dõi file tracked | `git status --short` trước/sau từng test và runner không thấy file tracked nào bị xóa/sửa ngoài KT-03; `test.env.template` không mất trong lượt này. |
 | `node --check`, `git diff --check`; trình duyệt/mobile | `node --check` **PASS** cho 9 file JS thay đổi; `git diff --check` **PASS** sau cập nhật tài liệu. **Người dùng tự báo 14/14 mục trình duyệt đạt**, không có mục lỗi/chưa kiểm; tác nhân không tự chạy trình duyệt. Tên trình duyệt và phương thức/trạng thái mobile chưa được cung cấp. |
 
-**Tồn đọng/điểm quyết định:** SRS nói cảnh báo trước “một tháng lịch”, runtime `contractWarningDays` mặc định 30 ngày; người dùng đã yêu cầu **không đổi trong KT-03**, cần Chủ dự án chốt ở task riêng. `GET /api/v1/co-tenants` vẫn trả danh sách toàn hệ thống cho Chủ trọ, để task người ở cùng; không gọi trong KT-03. Nguyên nhân `test.env.template` từng mất chưa chứng minh, **không tái hiện trong KT-03**; chore điều tra tác nhân/cleanup tracked-file riêng sau KT-03. Không sửa 13 lỗi baseline Chủ trọ, gồm thiếu `previousIncidentId` là lỗi chức năng thật. Bốn việc tách từ KT-02 (§10) vẫn trong backlog: khóa đăng nhập 5 lần sai/15 phút cùng quên mật khẩu SĐT, hết phiên 30 phút không hoạt động và TTL JWT, buộc Chủ trọ đổi mật khẩu khởi tạo `1`, giữ nội dung form modal qua 401.
+**Tồn đọng/điểm quyết định:** SRS nói cảnh báo trước “một tháng lịch”, runtime `contractWarningDays` mặc định 30 ngày; người dùng đã yêu cầu **không đổi trong KT-03**, cần Chủ dự án chốt ở task riêng. `GET /api/v1/co-tenants` vẫn trả danh sách toàn hệ thống cho Chủ trọ, để task người ở cùng; không gọi trong KT-03. **ĐÃ ĐÓNG mục điều tra `test.env.template`: người dùng xác nhận đã tự xóa nhầm ở lượt đóng KT-02 rồi khôi phục; không phải bằng chứng runner xóa file, không điều tra thêm.** KT-03 không tái hiện mất file. Không sửa 13 lỗi baseline Chủ trọ, gồm thiếu `previousIncidentId` là lỗi chức năng thật. Bốn việc tách từ KT-02 (§10) vẫn trong backlog: khóa đăng nhập 5 lần sai/15 phút cùng quên mật khẩu SĐT, hết phiên 30 phút không hoạt động và TTL JWT, buộc Chủ trọ đổi mật khẩu khởi tạo `1`, giữ nội dung form modal qua 401.
 
 **Checklist trình duyệt người dùng tự kiểm:** Khách có hợp đồng xem đúng hợp đồng hiện hành và hợp đồng trước đây; khách chưa có hợp đồng thấy empty state; khách A thử ID hợp đồng khách B qua URL/API nhận 404 ở detail/history/violations; kiểm lịch sử đổi giá, gia hạn, chuyển phòng và ghi chú vi phạm; thử retry khi lỗi mạng, mobile và đăng nhập Chủ trọ để xác nhận màn hợp đồng cũ vẫn hoạt động. **Người dùng xác nhận 14/14 mục đều đạt, không báo mục lỗi/chưa kiểm; KT-03 DONE.** Tên trình duyệt và phương thức/trạng thái mobile chưa được cung cấp, nên không ghi nhận kiểm mobile riêng là đã đạt.
+
+## 12. KT-04 Bước 1 — kiểm kê và kế hoạch chi tiết cọc (28/10/2026)
+
+**Task / FR / UC:** KT-04, UC-07 A1, FR-049; đối chiếu FR-043/044/188/208, SM-11, BR-13/17/24/39/41/48. Chỉ xác minh tĩnh và lập kế hoạch; KT-04 vẫn `TODO`, chưa triển khai Bước 2, không mở KT-05.
+
+**HEAD / branch trước và sau:** `faab693` / `main`; ban đầu `git status --short` sạch, `git log -5 --oneline` đúng chuỗi `faab693`, `8845efc`, `099a007`, `688ff1c`, `4395111`. Lượt này chỉ sửa `khachthue.md`, không commit/push/merge.
+
+**Đóng tồn đọng theo thông tin người dùng:** `test.env.template` mất ở lượt đóng KT-02 do chính người dùng xóa nhầm rồi đã khôi phục. Mục điều tra tác nhân/runner **ĐÃ ĐÓNG**, không điều tra tiếp hoặc đề xuất chore cleanup vì sự kiện này.
+
+### 12.1 Source/test đã đọc và hiện trạng UI
+
+- Backend: `src/app.js`; `routes/datCoc.routes.js`, `hopDong.routes.js`, `mvp.routes.js`, các route/controller tenant/management liên quan; `controllers/datCoc.controller.js`, `hopDong.controller.js`; `services/datCoc.service.js`, `hopDong.service.js`, `ownership.service.js`, `propertyAccess.service.js`, `moveOut.service.js`, `contractLifecycle.service.js`, `contractPrint.service.js`, `tenantAccount.service.js`, phần liên quan `reservation.service.js`; `middleware/auth.js`, `authorize.js`, `errorHandler.js`; `config/roleAccess.js`; `validations/datCoc.validation.js`; `models/schema.js`, `models/index.js`, `models/DatCoc.js`; `data2.md`, migration `012_move_out_settlement.sql`.
+- Test đối ứng: `authz-phase1.integration.test.js` nhóm deposit/refund/settlement và snapshot, `authz-owner-regression.integration.test.js`, `authz-ownership-policy.test.js`, `authz-route-manifest.test.js`, `move-out-settlement.integration.test.js`, `reservation-lifecycle.integration.test.js`, `kt03-contract-read.integration.test.js`, `kt03-rental-contract.test.mjs`. Đây là source test, **không phải kết quả chạy mới**.
+- Frontend: `modules/tenant/rental-info.tab.js`, `rental-contract.model.mjs`, `tenant-finance.tab.js`; `modules/residents-contracts/contracts.tab.js`, `deposits.tab.js`; các helper view/tab factory và cơ chế phiên đã kiểm ở KT-01/02/03. Tenant hiện chưa hiển thị cọc trong detail/modal hoặc tab tài chính. Chủ trọ có phần cọc trong modal hợp đồng, gọi `/dat-coc?ma_hop_dong=...&limit=1`; `deposits.tab.js` chỉ chuyển bookmark cũ về màn hợp đồng.
+- Model runtime là `TienCoc` từ `models/schema.js`, export alias `DatCoc: TienCoc` trong `models/index.js`. File `models/DatCoc.js` định nghĩa bảng `dat_coc`/ID số/trạng thái giữ phòng là model cũ, không phải nguồn sổ cọc runtime hiện hành; không dùng nó cho KT-04.
+
+### 12.2 Endpoint hiện có: guard và phạm vi
+
+Mọi endpoint dưới đây đều qua JWT middleware KT-01/02: kiểm account hoạt động, vai trò/hồ sơ và fingerprint; thiếu/hết hiệu lực trả 401. Khách buộc đổi mật khẩu khởi tạo nhận 403 `PASSWORD_CHANGE_REQUIRED` trước chức năng cọc. Các kết luận còn lại áp dụng cho phiên hợp lệ đã đổi mật khẩu.
+
+| Endpoint hiện hành | Guard và scope từ JWT | ID không tồn tại / dữ liệu người khác / sai vai trò |
+|---|---|---|
+| `GET /api/dat-coc` | `authorize(datCoc.read)` chỉ CHU_TRO; `getOwnedBuildingIds` → join bắt buộc `TienCoc → HopDong → PhongTro.ma_can IN căn sở hữu`; có phân trang | Tenant luôn 403, không có list toàn hệ thống cho tenant. Chủ trọ chỉ thấy căn mình. Filter `ma_hop_dong` lạ hoặc của chủ khác trả **200 mảng rỗng**, không assert ID/404; đây là hành vi list hiện tại cần giữ để không đổi màn Chủ trọ |
+| `GET /api/dat-coc/:id` | CHU_TRO; `assertOwned(user, deposit, id)` → hợp đồng/phòng/căn | Chủ khác và ID cọc thiếu cùng 404 `RESOURCE_NOT_FOUND`; tenant kể cả cọc chính mình đều 403 |
+| `POST /api/dat-coc` | CHU_TRO; validation rồi `assertOwned(user, contract, body.ma_hop_dong)` | Với body hợp lệ: hợp đồng chủ khác/thiếu cùng 404 `RESOURCE_NOT_FOUND`; tenant 403; hợp đồng đã có cọc 409 |
+| `PUT /api/dat-coc/:id`, `POST /:id/confirm`, `POST /:id/cancel` | CHU_TRO; `getDatCocById` gọi assert deposit trước ghi | Chủ khác/ID thiếu cùng 404 `RESOURCE_NOT_FOUND`; tenant 403; không được đưa các thao tác này lên UI Khách thuê |
+| `GET /api/hop-dong`, `GET /:id`, `GET /:id/history` | Hai vai trò; list tenant bị ép `ma_khach_thue` từ JWT; detail/history assert contract | List chỉ hợp đồng của khách. Detail/history khách khác (kể cả cùng Chủ trọ), chủ khác và ID thiếu cùng 404. **Chưa include cọc** trong list/detail; history không phải sổ nhận/hoàn cọc |
+| `GET /api/hop-dong/:id/print` | CHU_TRO + assert contract; print service include TienCoc | Tenant 403; chủ khác/ID thiếu 404; không tái sử dụng bản in Chủ trọ làm API tenant |
+| `GET /api/v1/move-outs/:contractId/context` | CHU_TRO; assert contract | Tenant 403; chủ khác/ID thiếu 404. Đây là context trước thanh lý; chính hợp đồng đã thanh lý bị 409, không phải API lịch sử hoàn |
+| `POST /api/v1/move-outs/:contractId/settle` | CHU_TRO; assert contract trong transaction | Với checklist đầu vào hợp lệ: chủ khác/ID thiếu 404; tenant 403. Sinh quyết toán, khấu trừ, không đồng nghĩa đã hoàn tiền |
+| `POST /api/v1/move-outs/:id/deposit-refunds` | CHU_TRO; assert `moveOut` trước tra khóa idempotency, kiểm biên bản → hợp đồng → phòng/căn | Chủ khác/ID thiếu cùng 404 `RESOURCE_NOT_FOUND`; tenant 403; ghi nhận hoàn thực tế, không phải đọc lịch sử |
+
+Legacy error guard: `{success:false,code:"RESOURCE_NOT_FOUND",message:"Không tìm thấy tài nguyên yêu cầu"}`; v1 có error envelope qua middleware hiện hành. Cần so sánh cùng cấu trúc response **trong cùng endpoint**, không đổi hàng loạt envelope legacy/v1. Validation đầu vào sai có thể trả 400/422 trước ownership, không được nhầm với kiểm ID hợp lệ không tồn tại.
+
+**Kiểm rò rỉ tĩnh:** không tìm thấy đường tenant đọc cọc người khác hoặc list cọc toàn hệ thống trong các endpoint cọc đã kiểm: role hiện chặn toàn bộ `/dat-coc`, print và move-out. Tuy nhiên chỉ mở `datCoc.read` cho tenant là **không đủ**: list dùng ownedBuildings của Chủ trọ (tenant nhận []), còn `assertOwned(deposit)` hiện cố ý từ chối tenant; `authz-ownership-policy.test.js` khóa hành vi này. Không gỡ các guard này để làm UI. Chưa kiểm động nên không khẳng định hệ thống đã qua penetration test.
+
+**FK:** schema có `TienCoc.maHopDong UNIQUE → HopDong`, `HopDong.maKhachThue → KhachThue`, `HopDong.maPhong → PhongTro`, `PhongTro.maCan → CanTro`, `CanTro.maChuTro → ChuTro`. Ownership Chủ trọ đi theo căn; tenant contract so sánh **đúng ma_khach_thue từ req.user**, không chỉ cùng căn/Chủ trọ/phòng. `propertyAccess.service.js` chỉ hỗ trợ Chủ trọ sở hữu phòng, không phải guard tenant. Giao dịch hoàn có hai FK độc lập tới biên bản và cọc, vì vậy API đề xuất phải kiểm chúng cùng thuộc một hợp đồng; không chỉ tin một ID từ client.
+
+### 12.3 Nguồn tiền và giới hạn dữ liệu thật
+
+| Ý nghĩa cần hiển thị | Nguồn hiện có | Cách hiểu/giới hạn |
+|---|---|---|
+| Số phải cọc theo hợp đồng | `TienCoc.so_tien_coc`, một bản ghi/hợp đồng | `HopDong` runtime không có cột `tien_coc`; trường request `tien_coc` được tách và tạo `TienCoc` trong transaction. Không dùng giá phòng, tiền thuê hoặc số giữ phòng để thay số này |
+| Đã nhận và ngày nhận | `TienCoc.trang_thai`, `ngay_nhan_coc` | Create có ngày → DA_NHAN, thiếu ngày → CHUA_NHAN; `/confirm` ghi DA_NHAN/ngày. **Bản ghi tồn tại không chứng minh đã nhận**. Không có cột số đã nhận riêng, không có sổ từng lần thu cọc/thu một phần; chỉ có xác nhận nhận theo trạng thái/ngày, không có chứng từ chuyển tiền |
+| Đã khấu trừ từ cọc | `TienCoc.so_tien_da_khau_tru` | `settle` ghi `min(cọc, tổng khoản khấu trừ)`. Đây không phải toàn bộ tổng nghĩa vụ quyết toán khi tổng vượt cọc |
+| Chi tiết khoản khấu trừ | `KhoanKhauTru` theo `BienBanTraPhong.ma_hop_dong` | Có loại/lý do/số tiền/ghi chú, liên kết vi phạm/tài sản/sự cố. `ChiPhiSuCoKhachThue.CHO_KHAU_TRU` và `ViPhamHopDong.muc_phat` chưa tự trở thành khoản đã trừ; không tự cộng chúng vào cọc |
+| Số được hoàn theo quyết toán | `BienBanTraPhong.so_tien_coc_duoc_hoan`, cùng snapshot `tien_coc_ban_dau`, `tien_phong_tra_truoc_duoc_hoan`, `tong_khoan_khau_tru`, `gia_tri_quyet_toan_rong`, `so_tien_no_sau_thanh_ly`, ngày quyết toán | Theo BR-39 có cả tiền phòng trả trước cần hoàn, **khác tiền thực tế đã hoàn**. Không tính lại từ các trường này ở client |
+| Tổng đã hoàn được ghi trên sổ | `TienCoc.so_tien_da_hoan` | Có thể do `/cancel` hoặc PUT legacy ghi trực tiếp, nên không bảo đảm có các lần hoàn tương ứng |
+| Các lần hoàn thực tế được ghi nhận | `GiaoDichHoanCoc.ngay_hoan`, `so_tien`, FK tới biên bản và cọc | `recordDepositRefund` tạo trong transaction/idempotency và cập nhật tổng sổ. Không có bảng này cho mọi hồ sơ legacy; mảng rỗng **không đủ để kết luận chưa từng hoàn** nếu tổng sổ khác 0 |
+| Thanh toán phiếu bằng cọc | `GiaoDichThanhToan.nguon_thanh_toan = KHAU_TRU_COC` | Là bù công nợ khi quyết toán, không phải giao dịch nhận cọc hoặc tiền mới khách nộp; không cộng lại với `TienCoc.so_tien_da_khau_tru` |
+| Trạng thái | CHUA_NHAN, DA_NHAN, DA_HOAN, DA_KHAU_TRU_MOT_PHAN, DA_KHAU_TRU_TOAN_BO | Trả nguyên trạng thái server, hiển thị nhãn; không suy trạng thái từ số dư phía client. DA_HOAN có thể kèm khấu trừ, không có nghĩa toàn bộ cọc ban đầu trả lại |
+
+**Có sẵn:** số cọc, ngày/trạng thái nhận, tổng hoàn/khấu trừ, chi tiết hoàn hiện đại, quyết toán, chi tiết khấu trừ, cờ legacy, FK để giới hạn hợp đồng. **Thiếu thật:** số nhận một phần và lịch sử các lần nhận cọc; chi tiết/ngày hoàn cho số legacy ghi trực tiếp mà không có giao dịch; liên kết FK riêng từ tiền giữ phòng chuyển đổi sang hợp đồng/cọc để truy nguyên khoản trừ (chuyển đổi hiện ghi vào ghi chú `DatGiuPhong`). Không bịa ngày, giao dịch, số đã nhận hay phân bổ để lấp khoảng trống. Trường null/không có nguồn dùng “Chưa có dữ liệu”, không tự đổi thành 0.
+
+### 12.4 Khác biệt ảnh hưởng tiền/quyền cần chủ dự án chốt
+
+1. **Cách hiển thị nhận cọc:** đề xuất “Số phải cọc theo hồ sơ” và “Chưa nhận / Đã ghi nhận nhận cọc”, ngày nhận theo sổ; nếu cần số “đã nhận” thì chỉ diễn giải **nhận đủ số trên hồ sơ khi trạng thái/ngày hợp lệ**, không hỗ trợ nhận một phần, không suy từ việc có bản ghi. Hồ sơ bất nhất/thiếu ngày hiển thị chưa đủ dữ liệu, không tự xác nhận. Cần duyệt cách diễn giải này; muốn sổ nhận từng lần phải thành phạm vi thiết kế riêng, chưa đề xuất/chạy DDL.
+2. **Hoàn legacy và đường ghi cũ:** `datCoc.service.js:39–55` cho PUT tổng hoàn/khấu trừ và `/cancel` đánh DA_HOAN mà không tạo `GiaoDichHoanCoc`; không có ngày hoàn riêng. Đề xuất hiển thị “Tổng đã hoàn theo sổ” tách “Các lần hoàn có chi tiết”; nếu không đủ chi tiết thì nói rõ, không ghi “chưa hoàn”, không tạo giao dịch bù. Giữ các đường ghi Chủ trọ ở task riêng.
+3. **Hoàn theo BR-39 và ràng buộc sổ:** `moveOut.service.js:92–122` tính số được hoàn có cả tiền phòng trả trước, nhưng cập nhật toàn bộ số thực hoàn vào `TienCoc.so_tien_da_hoan`; `data2.md:163` ràng buộc hoàn + khấu trừ ≤ cọc. Ví dụ cọc 2 triệu + tiền phòng hoàn 500 nghìn − khấu trừ 100 nghìn cho quyết toán hoàn 2,4 triệu; ghi hết số đó vào sổ cọc sẽ vượt CHECK. Đây là **xung đột tĩnh chưa tái hiện bằng test/DB lượt này**, cần task nghiệp vụ riêng nếu sửa. KT-04 đề xuất chỉ đọc nguyên các số và đặt nhãn “Số được hoàn theo quyết toán (có thể gồm tiền phòng trả trước)”, không gọi nó là “cọc còn lại” và không thay công thức/DDL.
+4. **Tiền giữ phòng:** UC06-AC5 yêu cầu giữ 2 triệu/cọc 5 triệu → còn thu 3 triệu. `hopDong.service.js:87–101` tạo hồ sơ cọc 5 triệu với trạng thái chỉ theo ngày nhận, rồi ghi phần trừ vào ghi chú giữ phòng; không lưu riêng số cọc đã nhận 2 triệu/còn thu 3 triệu. KT-04 không được tái dựng số còn thu từ ghi chú hoặc SĐT; đề xuất ghi giới hạn nguồn, không thêm tính tiền/đổi luồng tạo hợp đồng.
+5. **Quyền xem sau thanh lý:** `moveOut.service.js:106` khóa tài khoản khi khách không còn hợp đồng hiệu lực khác; middleware KT-01/02 trả 401 với tài khoản đã khóa, đúng BR-17. Vì vậy khách đã trả phòng cuối cùng không thể đăng nhập xem hoàn sau đó. Đề xuất giữ chính sách này; kiểm lịch sử cọc đã hoàn bằng khách còn hợp đồng khác hoạt động. Muốn mở cổng xem sau thanh lý cần phạm vi xác thực riêng, không tự nới trong KT-04.
+6. **Cọc bằng 0:** từ điển dữ liệu SRS §13 ghi số cọc > 0, nhưng `datCoc.validation.js` cho `min(0)` và CHECK `TienCoc` cho ≥ 0. KT-04 chỉ đọc nên đề xuất hiển thị đúng 0 nếu đã lưu, không đổi validation/DB, không tự diễn giải là miễn cọc hay đã nhận; sửa quy tắc nhập tiền phải chốt riêng.
+
+**Không phát hiện nhu cầu DDL cho màn chỉ đọc được đề xuất.** Dừng trước sửa mã để chờ duyệt các giới hạn/nhãn và API. Không sửa code Chủ trọ hoặc nghiệp vụ tiền ở Bước 1.
+
+### 12.5 API chỉ đọc đề xuất — chưa triển khai
+
+Đề xuất **một** route `GET /api/v1/me/contracts/:contractId/deposit` trong `mvp.routes.js` (đã mount `/api/v1` tại `app.js`). Chỉ KHACH_THUE; không query/body `tenantId`, `roomId` hay `depositId`, không list hệ thống. ID hợp đồng lấy từ list JWT-scoped KT-03; đọc cả hiện hành/lịch sử thuộc cùng khách, không giới hạn chỉ hợp đồng đầu tiên.
+
+**Lý do:** API `/dat-coc` và move-out hiện chỉ CHU_TRO; detail hợp đồng tenant chưa có cọc, cũng không có quyết toán/lần hoàn. Có thể mở rộng detail bằng dữ liệu whitelist nhưng sẽ đổi response dùng chung Chủ trọ. Route me-scope riêng giữ hợp đồng API và policy `deposit`/`moveOut` hiện hành; dùng lại `assertOwned(user, "contract", contractId)` thay vì mở quyền deposit toàn cục. Chưa sửa `app.js`, roleAccess hoặc ownership để thực hiện đề xuất này.
+
+**Request/response đề xuất:** GET theo ID hợp đồng, không body/query. 200 `{success:true,data:{ma_hop_dong,deposit,settlement,deductions,refunds,dataWarnings}}`, trong đó:
+
+- `deposit`: null nếu hợp đồng của mình hợp lệ nhưng chưa có hồ sơ; hoặc whitelist `so_tien_coc`, `ngay_nhan_coc`, `trang_thai`, `so_tien_da_hoan`, `so_tien_da_khau_tru`.
+- `settlement`: null nếu chưa có biên bản; hoặc whitelist `ngay_quyet_toan`, `la_du_lieu_legacy`, `tien_coc_ban_dau`, `tien_phong_tra_truoc_duoc_hoan`, `tong_khoan_khau_tru`, `so_tien_coc_duoc_hoan`, `gia_tri_quyet_toan_rong`, `so_tien_no_sau_thanh_ly`. Giữ null thật, không tính thay cho legacy.
+- `deductions`: các dòng thuộc đúng biên bản của hợp đồng; chỉ `loai_khau_tru`, `ly_do`, `so_tien`, `ghi_chu`. Nhãn đây là **các khoản trong quyết toán**, không coi mọi dòng đều đã khấu trừ hết từ cọc.
+- `refunds`: chỉ các dòng có cả đúng biên bản **và** đúng hồ sơ cọc của hợp đồng; chỉ `ngay_hoan`, `so_tien`. Không trả người ghi nhận, khóa idempotency, snapshot JSON toàn bộ, thông tin khách khác.
+- `dataWarnings`: mã mô tả dữ liệu thiếu/không đủ đối chiếu (ví dụ thiếu chi tiết hoàn hoặc thông tin nhận không nhất quán), do server xác định; không tạo dòng tiền và không thay số sổ. Tên mã cụ thể chốt cùng acceptance Bước 2; UI ánh xạ nhãn, không đưa dữ liệu kỹ thuật thô ra màn.
+
+**Guard:** JWT → `authorize("KHACH_THUE")` → kiểm contract đúng `req.user.ma_khach_thue` qua `assertOwned` → join bắt buộc phòng/căn hợp lệ → chỉ truy vấn cọc và biên bản bằng ID hợp đồng đã xác minh. Kiểm FK lần hoàn với cả cọc lẫn biên bản; dữ liệu FK mâu thuẫn không được trả nhầm. ID không tồn tại/khách khác cùng Chủ trọ/khác Chủ trọ cùng 404 `RESOURCE_NOT_FOUND`, cùng message và envelope v1; Chủ trọ gọi route me-scope trả 403. Không có hồ sơ cọc là 200 `deposit:null`, khác hợp đồng không tồn tại. Dùng snapshot đọc nhất quán cho nhiều bảng nếu cần, không khóa ghi hay thay dữ liệu.
+
+### 12.6 File dự kiến sửa nếu duyệt Bước 2 và test
+
+| FR | File dự kiến | Mục đích / test | Trạng thái |
+|---|---|---|---|
+| FR-049 | `phong-tro-backend/src/routes/mvp.routes.js` | Khai báo GET me-scope, role tenant, chuyển lỗi qua middleware chung | Đề xuất |
+| FR-049 | **mới** `phong-tro-backend/src/services/tenantDeposit.service.js` | Guard hợp đồng, FK phòng/căn/cọc/biên bản, DTO whitelist và cảnh báo; không gọi đường ghi Chủ trọ | Đề xuất |
+| FR-049 | **mới** `phong-tro-backend/tests/kt04-tenant-deposit.test.js`, **mới** `kt04-tenant-deposit.integration.test.js` | Mapping/thiếu dữ liệu, 2 tenant cùng Chủ trọ + tenant Chủ trọ khác, 2 Chủ trọ, ID thiếu, role, snapshot DB trước/sau các GET và request bị chặn | Đề xuất |
+| FR-049 | `phong-tro-backend/tests/authz-route-manifest.test.js`, `docs/AUTHZ_MATRIX.md` | Thêm đúng một chữ ký route và scope; giữ assertion tenant không có quyền `deposit` trực tiếp | Đề xuất |
+| FR-049 | `phong-tro-frontend/src/modules/tenant/rental-info.tab.js` | Thêm phần cọc đọc riêng trong detail từng hợp đồng, loading/error/retry và 401 theo KT-01 | Đề xuất |
+| FR-049 | **mới** `phong-tro-frontend/src/modules/tenant/rental-deposit.model.mjs`, **mới** `phong-tro-frontend/tests/kt04-rental-deposit.test.mjs` | Formatter view.js, nhãn/escape/null/empty và kiểm retry, không có nút nhận/hoàn/khấu trừ; giữ test KT-03 | Đề xuất |
+| FR-049 | `khachthue.md` | Quyết định duyệt, bằng chứng test, checklist trình duyệt, trạng thái task | Chỉ file này đã sửa ở Bước 1 |
+
+Không dự kiến sửa `app.js` (mount đã có), `roleAccess.js`, `ownership.service.js`, `propertyAccess.service.js`, model/schema/migration, `datCoc.service.js`, `moveOut.service.js`, màn Chủ trọ hoặc `tenant-finance.tab.js`. Nếu cần vượt danh sách hay sửa quy tắc tiền/DDL phải dừng trình lại.
+
+**Test dự kiến Bước 2:**
+
+1. Khách A xem đúng từng hợp đồng của mình; B cùng Chủ trọ/căn không xem được; khách Chủ trọ khác không xem được. ID thiếu và ID người khác cùng 404 `RESOURCE_NOT_FOUND`, so message/envelope/keys, không rò count/PII.
+2. Không JWT/claim cũ/tài khoản khóa 401 theo KT-01/02; Chủ trọ gọi me-route 403; tenant vẫn 403 với `/dat-coc`, confirm/cancel/PUT và hoàn Chủ trọ. Chủ trọ đọc/list/thao tác chính mình giữ nguyên, chủ khác vẫn 404; filter list lạ vẫn 200 rỗng.
+3. CHUA_NHAN có bản ghi không thành tiền đã nhận; DA_NHAN có ngày, đã hoàn, hoàn một phần, khấu trừ một phần/toàn bộ; null/không hồ sơ, không hợp đồng, nhiều hợp đồng và lịch sử. Không coi giao dịch KHAU_TRU_COC là tiền nhận; không cộng trùng.
+4. Quyết toán khác tổng khấu trừ từ cọc; có tiền phòng trả trước; tổng hoàn legacy có nhưng không có giao dịch; null snapshot; ngày hoàn không được bịa; chỉ render dữ liệu đã lưu. Cách xử lý bản ghi FK mâu thuẫn phải fail closed, không leak.
+5. XSS ở tên căn/phòng, lý do/ghi chú khấu trừ, text lỗi; loading/empty/error/retry, phiên 401 đóng modal theo cơ chế hiện tại; keyboard/Escape/mobile. Không thêm thao tác ghi hoặc nút giả.
+6. Phép thử phủ định có kiểm soát: tạm bỏ guard scope contract trong service mới → đúng test A đọc cọc B phải đỏ; tạm bỏ điều kiện FK của truy vấn con → test không trả dữ liệu biên bản/cọc khác phải đỏ; khôi phục xanh, không giữ mã sai. Snapshot các bảng tiền/audit trước/sau GET và denied request chứng minh không ghi.
+7. Sau duyệt triển khai: unit `node --env-file=.env.test.local scripts/run-test-suite.js unit` (đúng 13 tên lỗi cũ §9.3), frontend `node --test --test-concurrency=1 tests/*.test.mjs`, `npm run build`, `git diff --check`. Integration chỉ fixture KT-04 qua runner guard trên `ql_phong_tro_tmp_kt01_ci`, kiểm chưa tồn tại và dọn sau; bất biến theo runner. Không chạy những lệnh này trong Bước 1; việc chạy DB vẫn theo phạm vi được người dùng duyệt khi giao Bước 2.
+
+**Kết quả lượt Bước 1 theo §6:** Backend unit / integration / invariants / frontend test / build / phép thử phủ định / UI-mobile: **CHƯA CHẠY theo yêu cầu**. Không kết nối bất kỳ DB nào, không schema/seed/migration, không sửa `.env`, mã hoặc test; chỉ sửa `khachthue.md`. Baseline gần nhất vẫn là bằng chứng KT-03: unit 153/166 với 13 lỗi cũ, frontend 77 đạt/1 skip, build đạt; không gọi đó là kết quả KT-04. Regression Chủ trọ mới chưa chạy. KT-04 `TODO`, Bước 1 hoàn tất; chờ duyệt API và 6 quyết định ở §12.4, dừng trước Bước 2 và KT-05.
+
+## 13. KT-04 Bước 2 — Chi tiết cọc Khách thuê (28/10/2026) — `DONE` sau xác minh §13.1
+
+**Task / FR / UC:** KT-04, UC-07 A1, FR-049. Người dùng đã duyệt sáu quyết định sau Bước 1 (§12): một GET me-scope tenant; nhận cọc theo trạng thái/ngày; tách tổng hoàn với lần hoàn; quyết toán chỉ đọc nguyên số lưu và tách tiền phòng trả trước; không tính phần cọc còn thu từ giữ phòng, giữ khóa account sau thanh lý; hiển thị cả cọc 0, không sửa validation. Không làm KT-05.
+
+**HEAD / branch trước và sau:** `faab693` / `main`, không commit/push/merge. Trước sửa có đúng `khachthue.md` chưa commit từ Bước 1. Sau lượt có đúng 10 file KT-04 liệt kê dưới đây; không file ngoài phạm vi, không xóa tracked file.
+
+**Source/test đã đọc:** các file đã kiểm ở §12.1; đọc lại `AGENTS.md`, §2/3/6/12, runner `scripts/run-test-suite.js`, `src/config/testDatabaseSafety.js`, `scripts/check-invariants.js`, `models/schema.js`/`index.js`, middleware/role/ownership hiện hành, `tests/helpers/integration-api.js`, test KT-02/KT-03 và manifest; frontend `rental-info.tab.js`, `rental-contract.model.mjs`, `view.js`, test KT-03 và package scripts hai app. Không dùng model cọc nguyên mẫu hoặc handoff cũ làm nguồn dữ liệu.
+
+| FR | File đã sửa/thêm | Thay đổi và bằng chứng |
+|---|---|---|
+| FR-049 | `phong-tro-backend/src/routes/mvp.routes.js` | GET `/api/v1/me/contracts/:contractId/deposit` sau JWT, role KHACH_THUE; không nhận query/body để giả tenant/room; lỗi qua middleware chung |
+| FR-049 | **mới** `phong-tro-backend/src/services/tenantDeposit.service.js` | Giao dịch đọc snapshot, `assertOwned(contract)`, kiểm FK khách/phòng/căn, cọc/biên bản theo hợp đồng, khấu trừ theo biên bản, lần hoàn phải khớp cả biên bản và cọc; SELECT + response whitelist; không ghi, không tính lại tiền |
+| FR-049 | **mới** `phong-tro-backend/tests/kt04-tenant-deposit.test.js` | 7 test: guard trước đọc, role/ID, FK, không lộ child sai, whitelist, null/0/chưa nhận, legacy; có số hoàn vượt cọc trong mock để bảo đảm DTO không chặn/che số bất thường |
+| FR-049 | **mới** `phong-tro-backend/tests/kt04-tenant-deposit.integration.test.js` | 8 ca con + ca tổng = 9/9; 2 tenant cùng Chủ trọ + tenant Chủ trọ khác, 2 Chủ trọ, ID thiếu, role, nhiều hợp đồng, cọc null/0/chưa nhận/đã nhận/hoàn một phần/hoàn đủ/khấu trừ, legacy, hai FK hoàn độc lập, snapshot trước/sau GET và denied request |
+| FR-049 | `phong-tro-backend/tests/authz-route-manifest.test.js`, `docs/AUTHZ_MATRIX.md` | 128 → 129 chữ ký; thêm đúng route GET mới, digest kiểm kê mới; không nới ownership policy cọc Chủ trọ |
+| FR-049 | `phong-tro-frontend/src/modules/tenant/rental-info.tab.js` | Khối “Tiền cọc” trong modal từng hợp đồng hiện hành/trước đây; dùng API client/401 hiện có; giữ Escape/đóng modal/chuyển route như KT-03 |
+| FR-049 | **mới** `phong-tro-frontend/src/modules/tenant/rental-deposit.model.mjs` | Formatter tiền/ngày và escape từ view.js; tách sổ/chi tiết hoàn/quyết toán/tiền phòng trả trước; null không biến thành 0, cọc 0 vẫn hiển thị; loading/empty/error/retry; dữ liệu về sau khi modal đóng bị bỏ qua |
+| FR-049 | **mới** `phong-tro-frontend/tests/kt04-rental-deposit.test.mjs` | 8 test: trạng thái/ngày nhận, 0/null/empty, số lưu không tính lại, legacy, XSS, mạng/retry, đóng modal/401, wiring từng hợp đồng và entry point cọc Chủ trọ |
+| FR-049 | `khachthue.md` | Giữ lịch sử Bước 1, ghi sáu quyết định đã duyệt, kết quả thật và checklist nghiệm thu |
+
+**API / scope:** response `{success:true,data:{ma_hop_dong,deposit,settlement,deductions,refunds,dataWarnings}}` theo whitelist §12.5. Đúng hợp đồng của mình chưa có cọc → 200 `deposit:null`. Khách A xem B cùng Chủ trọ/khác Chủ trọ và ID thiếu cùng 404 `RESOURCE_NOT_FOUND`, message/envelope/keys đồng nhất. Chủ trọ gọi me-route → 403. Query tùy ý như `tenantId` → 400 `INVALID_DEPOSIT_QUERY`; không dùng query để đổi scope. Thông tin người ghi nhận, khóa chống trùng, snapshot JSON, ID liên kết nội bộ không ra DTO.
+
+**Nhận cọc / cảnh báo:** UI chỉ ghi “Đã ghi nhận nhận cọc” khi server trả trạng thái đã nhận/đã hoàn/đã khấu trừ cùng ngày nhận; CHUA_NHAN và không ngày là “Chưa nhận”; thiếu/bất nhất là chưa đủ dữ liệu. Không có số đã nhận một phần hoặc cọc còn thu tự tính. Cảnh báo server: `RECEIPT_DATA_INCOMPLETE`, `REFUND_DETAILS_UNAVAILABLE`, `LEGACY_SETTLEMENT`, `SETTLEMENT_DATA_INCOMPLETE`, `RELATED_RECORDS_UNAVAILABLE`; UI ánh xạ thành lời giải thích, không lộ mã thô. Tổng hoàn có trên sổ nhưng không có sự kiện vẫn hiện số và “chưa có chi tiết từng lần hoàn”. Dữ liệu số bất thường vẫn hiển thị theo hồ sơ; không clamp, chia hoặc tự cân đối.
+
+| Kiểm chứng | Trước KT-04 | Sau KT-04 |
+|---|---|---|
+| Backend unit: `node --env-file=.env.test.local scripts/run-test-suite.js unit` | **153/166 đạt, 13 lỗi cũ, 0 skip** | **160/173 đạt, đúng 13 tên lỗi cũ §9.3, 0 skip**; exit 1 vì baseline đã duyệt, không sửa/nới assertion Chủ trọ. KT-04 unit 7/7 |
+| Frontend: `node --test --test-concurrency=1 tests/*.test.mjs` | **77 đạt, 0 lỗi, 1 skip** | **85 đạt, 0 lỗi, 1 skip**; KT-04 8/8, test KT-03 5/5 giữ xanh |
+| Frontend `npm run build` | Bằng chứng KT-03 đã đạt | **PASS** thực chạy, Vite 5.4.21, 88 modules |
+| `node --check` | — | **PASS** 8 file JS/MJS sửa/thêm (route, service, 3 test backend/manifest, tab, module và test frontend) |
+| Manifest và unit mới chọn lọc | — | **8/8** (KT-04 unit 7 + manifest 1) |
+| Integration KT-04 qua runner guard | Chưa có | Lượt cuối **9/9**, 0 fail/skip; chỉ fixture `kt04-tenant-deposit` trên DB disposable đã duyệt |
+| Invariants qua runner | Lượt đầu: **28 nhóm seed bằng 0**, post không chạy vì fixture đỏ | Lượt cuối: **28 nhóm seed bằng 0 và 28 nhóm post-integration bằng 0** |
+| Snapshot không ghi | — | So snapshot hash mọi model đã đăng ký trước/sau từng GET và denied confirm/cancel: **không bảng nào đổi**. Setup/cleanup fixture là các thao tác riêng trên DB disposable |
+| Git và file ngoài ý muốn | Chỉ `khachthue.md` từ Bước 1 | `git status --short` trước/sau test/runner không phát sinh file ngoài phạm vi hoặc mất `test.env.template`; `git diff --check` đạt |
+| Trình duyệt/mobile | — | **Người dùng tự báo checklist 17/17 đạt** (§13.1). Tác nhân không tự chạy; tên trình duyệt và trạng thái/phương thức mobile chưa được cung cấp |
+
+**Lệnh integration và DB:** `node --env-file=test.env.template --env-file=.env.test.local scripts/run-test-suite.js integration kt04-tenant-deposit`, chạy bằng wrapper truyền môi trường riêng của process: `TEST_DB_NAME=TEST_DB_ALLOWED_NAME=ql_phong_tro_tmp_kt01_ci`, `TEST_DB_HOST=127.0.0.1`, `TEST_DB_PORT=3306`, `TEST_DB_DISPOSABLE=true`, `TEST_KEEP_DATABASE=false`, `TEST_CHECK_SEED_INVARIANTS=true`; thông tin đăng nhập lấy từ `.env.test.local` trong bộ nhớ, không in/ghi lại file. Kiểm chỉ đọc trước lượt đầu xác nhận MariaDB 10.4.32 cổng 3306 và DB disposable chưa tồn tại. Runner tự kiểm lại không tồn tại trước mỗi CREATE, bootstrap fixture chuẩn và chỉ DROP đúng DB chính lượt tạo; sau **cả hai lượt** truy vấn INFORMATION_SCHEMA xác nhận disposable không còn. Không chạy seed/migration/sync riêng, không thay schema hay `.env`; runner ghi schema/fixture chuẩn chỉ trong disposable. Không kết nối/ghi `ql_phong_tro_test`, `phong_tro`, `phong_tro_copy_ci`; không suy từ không truy cập rằng đã đối chiếu snapshot các DB đó.
+
+**Lỗi lượt integration đầu và xử lý:** 3/9 đạt, 6 fail (gồm ca tổng). Lỗi fixture mới KT-04, không phải lỗi baseline Chủ trọ: (1) nguyên văn ``CONSTRAINT `ck_HopDong_6` failed for `ql_phong_tro_tmp_kt01_ci`.`hopdong` `` do tạo hợp đồng DA_THANH_LY thiếu `ngay_thanh_ly`; thêm đúng ngày fixture. (2) `deposit.get({plain:true})` trả object dùng chung với dataValues, nên ca thử cọc 0 làm đổi cả object “ban đầu”; restore vẫn 0, gây ``CONSTRAINT `ck_TienCoc_5` failed for `ql_phong_tro_tmp_kt01_ci`.`tiencoc` `` khi tạo khấu trừ/hoàn, rồi các assertion dây chuyền `0 !== 2`, `0 !== 2400000`, `0 !== 2500000`. Sửa bằng `structuredClone` snapshot cọc trước thử. Không đổi assertion, schema, service ghi hoặc số kỳ vọng. Runner vẫn dọn DB khi đỏ; sau sửa fixture chạy lại 9/9 và bất biến 0.
+
+**Phép thử phủ định:** thực chạy bằng unit mới, không dùng DB. Lần lượt (1) bỏ lệnh `ownership.assertOwned(...contract...)` → test `KT-04 scope guard runs before deposit reads and rejects another contract` đỏ; (2) làm helper kiểm FK luôn true → test `KT-04 child relationships exclude mismatched refund and deduction rows` đỏ; (3) thay pick whitelist bằng trả toàn row → test `KT-04 response whitelist preserves stored amounts including abnormal refunds without internal fields` đỏ. Mỗi test chỉ định có lỗi assertion khi mã sai, khôi phục rồi chạy chính test đó xanh. Đối chiếu byte file service sau ba lượt bằng bản ban đầu, không giữ mã sai. `git status` được kiểm trước/sau mỗi lần chạy.
+
+**Regression Chủ trọ:** không sửa `datCoc.service.js`, `moveOut.service.js`, roleAccess/ownership, schema, modal hợp đồng Chủ trọ hoặc tab tài chính. Fixture kiểm Chủ trọ đọc đúng list/detail và dữ liệu modal `/dat-coc?ma_hop_dong=...&limit=1`, không thấy cọc căn khác; chủ khác/ID thiếu 404 đồng nhất. Tenant vẫn 403 khi list cọc hoặc confirm/cancel; snapshot không đổi. Frontend test giữ entry point/field cọc Chủ trọ; kiểm UI thật của hai vai trò vẫn do người dùng thực hiện. Giữ đúng 13 lỗi §9.3, gồm thiếu `previousIncidentId` là lỗi chức năng thật.
+
+**Giới hạn/tồn đọng có chủ ý:** hoàn vượt cọc theo BR-39 so với CHECK hoàn + khấu trừ ≤ cọc chuyển **task Chủ trọ riêng, chờ chủ dự án chốt**; KT-04 không sửa luồng ghi và không che dữ liệu. Mâu thuẫn SRS cọc > 0 với validation/schema ≥ 0 tiếp tục chờ quyết định, chỉ hiển thị 0 đã lưu. Không tính phần cọc còn thu từ tiền giữ phòng; tài khoản sau thanh lý cuối vẫn bị khóa theo chính sách cũ. Giữ backlog 30 ngày vs một tháng lịch, co-tenants list toàn hệ thống, 13 lỗi baseline, bốn việc tách KT-02 (§10); mục điều tra `test.env.template` đã đóng theo xác nhận người dùng ở §12.
+
+**Checklist trình duyệt — người dùng tự kiểm; đã báo 17/17 đạt ở lượt đóng (§13.1):**
+
+1. Khách có cọc CHUA_NHAN: số phải cọc hiện đúng, không hiện đã nhận; ngày thiếu không biến thành ngày hôm nay.
+2. Cọc đã nhận: trạng thái/ngày nhận đúng hồ sơ; cọc bằng 0 vẫn hiện `0 đ`.
+3. Hoàn một phần/đủ: tổng hoàn theo sổ tách khỏi các lần hoàn; legacy thiếu chi tiết có thông báo rõ, không bịa ngày hoặc giao dịch.
+4. Có khấu trừ/quyết toán: lý do/ghi chú được hiển thị an toàn; số lưu hiển thị nguyên trạng, tiền phòng trả trước ở dòng riêng.
+5. Nhiều hợp đồng hiện hành/trước đây: mở từng hợp đồng, khối cọc đúng hợp đồng đang chọn; đóng/mở nhanh không trộn dữ liệu.
+6. Hợp đồng chưa có cọc: empty state “Chưa có cọc”, không hiển thị như đã nhận 0 đồng.
+7. Dùng phiên khách A gọi API với contractId khách B cùng Chủ trọ và Chủ trọ khác: cùng 404 `RESOURCE_NOT_FOUND` như ID thiếu; Chủ trọ gọi me-route 403; màn cọc Chủ trọ cũ vẫn hoạt động.
+8. Lỗi mạng/retry: có thông báo và Thử lại, không hiện dữ liệu giả; Escape/đóng modal hoạt động; 401 đi theo phiên KT-01.
+9. Kiểm trên mobile thật hoặc DevTools, ghi rõ phương thức, trình duyệt và mục nào chưa kiểm/lỗi.
+
+**Trạng thái:** KT-04 `DONE` sau kết quả tự động và xác nhận trình duyệt 17/17 **do người dùng thực hiện**; chi tiết lượt đóng ở §13.1. Không triển khai KT-05.
+
+### 13.1 Xác minh đóng KT-04 (28/10/2026)
+
+**Task / FR / UC:** KT-04 / FR-049 / UC-07. HEAD đầu lượt `faab693`, branch `main`, đúng 10 file KT-04 chưa commit như §13; không có file ngoài phạm vi. Chỉ sửa tài liệu nghiệm thu trong lượt này, không sửa mã/test/`.env` và không truy cập bất kỳ DB nào.
+
+**Kiểm tra trình duyệt:** người dùng trả lời **“đạt 17/17”**. Đây là xác nhận do người dùng tự kiểm, không phải tác nhân chạy trình duyệt. Không có mục lỗi hoặc chưa kiểm nào được người dùng báo; tên trình duyệt, trạng thái/phương thức kiểm mobile chưa được cung cấp, vì vậy không ghi mobile đạt riêng. Số liệu bất thường cụ thể cũng chưa được người dùng cung cấp; không suy thành “không có dữ liệu bất thường”.
+
+| Kiểm chứng thực chạy lại trước commit | Kết quả |
+|---|---|
+| Backend `node --env-file=.env.test.local scripts/run-test-suite.js unit` | **160 đạt/173, đúng 13 tên lỗi cũ §9.3, 0 skip**, exit 1 do baseline đã duyệt; không có lỗi mới |
+| Frontend `node --test --test-concurrency=1 tests/*.test.mjs` | **85 đạt, 0 lỗi, 1 skip** |
+| Frontend `npm run build` | **PASS**, Vite 5.4.21, 88 modules |
+| `git diff --check`, theo dõi working tree | **PASS**; không mất `test.env.template`, không file sửa/xóa ngoài KT-04 |
+| Integration / invariants / phép thử phủ định | **Không chạy lại trong lượt đóng** vì không được động DB hoặc sửa mã. Giữ bằng chứng §13: integration 9/9, 28 nhóm seed/post bằng 0, ba phép thử phủ định đỏ rồi khôi phục xanh |
+
+**Backlog giữ nguyên:** hoàn vượt cọc so với CHECK hoàn + khấu trừ ≤ cọc là task Chủ trọ riêng chờ chủ dự án chốt; SRS cọc > 0 so với schema/validation ≥ 0; cảnh báo 30 ngày so với một tháng lịch; co-tenants list toàn hệ thống; 13 lỗi Chủ trọ (gồm `previousIncidentId` là lỗi chức năng thật); bốn việc tách KT-02: khóa 5 lần sai/15 phút cùng quên mật khẩu SĐT, hết phiên 30 phút không hoạt động/TTL JWT, buộc Chủ trọ đổi mật khẩu khởi tạo `1`, giữ nội dung modal qua 401. Mục điều tra `test.env.template` vẫn đóng do người dùng đã xác nhận xóa nhầm rồi khôi phục.
+
+**Trạng thái:** KT-04 `DONE`; KT-05 chưa triển khai. Người dùng đã duyệt đưa `docs/AUTHZ_MATRIX.md` cùng manifest vào nhóm backend để commit không phát sinh test đỏ; frontend là nhóm riêng; `khachthue.md` gồm §14 kiểm kê KT-05 đi trong nhóm docs. Hash ghi ở §6 và kết quả sau commit ghi bổ sung khi hoàn tất; không push/merge.
+
+## 14. KT-05 Bước 1 — Khoản phải trả, phiếu và lịch sử thanh toán (28/10/2026)
+
+**Task / FR / UC:** KT-05, UC-12, BR-12/13, FR-081…086, FR-144…157, FR-171…176; đối chiếu thêm BR-11/19/23/25/27/33/34/38/47 và SM-07/09. Phạm vi dự kiến chỉ đọc khoản phải trả/lịch sử, không mở chức năng thanh toán, upload minh chứng hoặc KT-06.
+
+**HEAD / branch trước và sau:** `faab693` / `main`. Kết quả ba lệnh mở lượt không khớp kỳ vọng sạch/commit docs KT-04: vẫn đúng 10 file KT-04 chưa commit (5 tracked sửa, 5 file mới). Chuỗi 5 commit: `faab693`, `8845efc`, `099a007`, `688ff1c`, `4395111`. KT-04 đã DONE theo nghiệm thu nhưng chưa commit vì điểm dừng duyệt đưa `docs/AUTHZ_MATRIX.md` vào nhóm backend cùng manifest chưa có phản hồi. Lượt này không tự tiếp tục commit KT-04; kiểm kê trên source working tree hiện tại, chỉ cập nhật `khachthue.md` vốn đã sửa. Không reset/clean/checkout/stash/commit/push/merge.
+
+### 14.1 Source và test đã đối chiếu
+
+**Backend:** `src/app.js`, `routes/khoanPhaiThu.routes.js`, `mvp.routes.js`, `tenant.routes.js`, `controllers/khoanPhaiThu.controller.js`, `config/roleAccess.js`, `middleware/authorize.js`; `services/khoanPhaiThu.service.js`, `thanhToan.service.js`, `paymentConfirmation.service.js`, `paymentLifecycle.service.js`, `billGeneration.service.js`, `billAdjustment.service.js`, `billingAdjustmentDefinition.service.js`, `debtLifecycle.service.js`, `receiptSnapshot.service.js`, `ownership.service.js`; `models/schema.js`, `models/index.js`, model nguyên mẫu `KhoanPhaiThu.js`/`ThanhToan.js`; `domain/billing.constants.js`, `utils/billLine.util.js`, `billingPeriod.util.js`, `pagination.util.js`; `validations/khoanPhaiThu.validation.js`; schema trong `data2.md`.
+
+**Frontend:** `modules/tenant/tenant-finance.tab.js`, `modules/finance/bills-v2.js`, `billPresentation.js`, `payments.tab.js`, `debts.tab.js`; shared `view.js`/`tab-factory.js`, API/session đã nghiệm thu KT-01/02. Hiện tab tenant chỉ gọi `/khoan-phai-thu?limit=100`, hiển thị kỳ/tổng/đã trả/còn nợ/trạng thái; **chưa gọi `/v1/debt`**, chưa có lọc kỳ/chi tiết/lịch sử giao dịch, chưa bật `loadAllPages` nên không thể coi 100 dòng đầu là toàn bộ lịch sử.
+
+**Test có trong repo, chỉ đọc:** `billing-lifecycle.integration.test.js`, `finance.integration.test.js`, `authz-phase1.integration.test.js` (bill/payment và tenant cross-access), `authz-owner-regression.integration.test.js`, `focused-business-branches.integration.test.js` phần giảm trừ, `stage4-finance-rules.test.js`, `receipt-snapshot.test.js`, `frontend-bills-contract.test.js`, `frontend-bills-v2.test.js`, `frontend-debts-contract.test.js`, manifest; các test UI/session/định dạng hiện có. Không dùng test cũ như bằng chứng đã chạy ở lượt KT-05 này.
+
+**Model thật:** `KhoanPhaiThu` runtime là alias của **ThanhToan** trong `models/index.js:124`; mỗi hàng là một phiếu/khoản phải thu. Dòng tiền phải trả ở **ChiTietThanhToan**; mỗi lần trả ở **GiaoDichThanhToan**; sổ tiền thu ở **KhoanThu**. Model rời `models/KhoanPhaiThu.js` và `models/ThanhToan.js` với ID số/bảng snake_case là nguyên mẫu, không dùng cho KT-05. FK chuẩn: dòng/lần trả → phiếu → hợp đồng → khách/phòng → căn/Chủ trọ; KhoanThu gắn unique tới giao dịch; KhoanDieuChinh là định nghĩa phí/giảm trừ, không phải lần thanh toán.
+
+### 14.2 Bảng endpoint hiện có và hành vi quyền
+
+Tất cả route tài chính đã kiểm đều được mount trong app.js và đi qua JWT KT-01/02. Tài khoản/token mất hiệu lực → 401; tenant còn bắt buộc đổi mật khẩu → 403 `PASSWORD_CHANGE_REQUIRED`. Bảng dưới áp dụng cho phiên hợp lệ đã đổi mật khẩu; request ghi có đầu vào hợp lệ để kiểm scope.
+
+| Endpoint thực tế | Guard/scope theo JWT | ID thiếu, khác khách/Chủ trọ, vai trò và khoảng trống |
+|---|---|---|
+| `GET /api/khoan-phai-thu` | `khoanPhaiThu.read`: CHU_TRO + KHACH_THUE. Controller ép ma_khach_thue tenant; service thêm `da_gui=true`, chỉ `DINH_KY`; Chủ trọ join căn sở hữu | Không thấy tenant list toàn hệ thống qua HTTP. Tenant gửi filter ID khách khác vẫn bị ép lại; filter phòng/căn khác không vượt scope, thường 200 rỗng. `issuance=DRAFT` bị ghi đè thành chỉ phiếu đã gửi, không lộ nháp |
+| `GET /api/khoan-phai-thu/:id` | Hai vai trò; `assertOwned(bill)` kiểm hợp đồng/khách hoặc căn | ID thiếu và phiếu khách khác (cùng/khác Chủ trọ), Chủ trọ khác cùng 404 `RESOURCE_NOT_FOUND`. Tenant xem nháp của mình cũng 404. **Đang ẩn mọi hàng da_gui=false, kể cả nợ SAU_THANH_LY**, khác /debt |
+| `GET /api/khoan-phai-thu/list/overdue` | Hai vai trò; tenant ép qua hợp đồng của mình, Chủ trọ căn sở hữu; DINH_KY đã gửi, dư nợ > 0; dùng actionDue/cấu hình/ngày nghiệp vụ | Trả mảng đầy đủ không phân trang; chỉ phiếu đang quá hạn. Không có ID tài nguyên đầu vào để yêu cầu 404; không dùng cờ qua_han lịch sử làm authority hiện tại |
+| `GET /api/khoan-phai-thu/khach-thue/:khachThueId` | Hai vai trò; `assertOwned(tenant)`, chỉ dư nợ và da_gui=true | Tenant khác/ID thiếu 404; tenant của mình 200. **Chủ trọ có thể đọc quá phạm vi khi một hồ sơ khách có hợp đồng ở cả hai chủ**: assert tenant chỉ cần sở hữu một căn, truy vấn sau không lọc căn; cần test/sửa read scope nếu duyệt. Chưa xác minh động điều kiện này |
+| `GET /api/khoan-phai-thu/payment/list` | `thanhToan.read`: hai vai trò. Controller ép tenant; service join giao dịch → phiếu → hợp đồng đúng tenant; Chủ trọ lọc căn | List ID phiếu khác/thiếu là 200 rỗng, không assert riêng filter. **Thiếu lọc ẩn phiếu DINH_KY nháp**: có thể trả giao dịch và trường phiếu nháp của chính tenant nếu dữ liệu tồn tại |
+| `GET /api/khoan-phai-thu/payment/:id` | Hai vai trò; `assertOwned(payment)` theo FK hợp đồng/khách/căn | Khác khách/chủ và ID giao dịch thiếu cùng 404. **Không kiểm da_gui của phiếu**, tenant có ID giao dịch trên nháp của mình vẫn đọc được phiếu qua include thanhToan |
+| `GET /api/khoan-phai-thu/payment/stats?startDate&endDate` | Chỉ CHU_TRO; aggregate theo căn sở hữu | Tenant 403; không dùng stats Chủ trọ làm API tenant |
+| `GET /api/v1/debt` | JWT hai vai trò; route lấy tenantId từ req.user, từ chối query lạ; Chủ trọ lọc căn. Dư nợ > 0, DINH_KY đã gửi **hoặc loại khác DINH_KY** | Không list toàn hệ thống cho tenant. Trả cả kỳ tương lai nếu có dư nợ và cả nợ sau thanh lý; **không có nghĩa toàn bộ mảng là nợ cũ/quá hạn**. SAU_THANH_LY có thể hiện dù da_gui=false |
+| `GET /api/v1/bills/summary`, GET lịch gửi, GET định nghĩa `/billing-adjustments` | Chỉ CHU_TRO, theo căn/hợp đồng sở hữu | Tenant 403. Summary Chủ trọ không có hợp đồng tổng hợp tenant cần, không được đổi role ở client để gọi |
+| POST `/api/khoan-phai-thu`, `/payment/create`, `/payment/:id/confirm`; POST `/api/v1/bills/:id/mark-paid`, `/bills/mark-all-paid`, `/payments/:id/cancel` | Chỉ CHU_TRO; scope bill/payment/building trước ghi/idempotency; transaction/audit | Tenant 403 trước handler. Không tìm thấy API cho tenant tự ghi tiền hoặc đánh dấu đã trả. Với input hợp lệ, tài nguyên chủ khác/thiếu đi qua ownership → 404; lỗi validation/key có thể trả 400/422 trước đó |
+| POST `/api/v1/bills/:id/adjustments`, `/discounts`, tạo/sửa/tắt định nghĩa, generate/preview/send, jobs billing/debt | Chỉ CHU_TRO | Tenant 403; KT-05 chỉ đọc kết quả đã lưu, không gọi các route ghi này |
+
+Response list legacy là `{success,data,pagination,message}`, detail `{success,data,message}`. Các 404 ownership dùng cùng code/message `RESOURCE_NOT_FOUND`; v1 có error envelope khác legacy, so cấu trúc **trong cùng endpoint**, không ép cả hệ thống đổi response. List lọc không có kết quả giữ 200 rỗng; không gọi đó là sai 404. Không có quyền truy cập của actor khác ngoài hai vai trò hợp lệ.
+
+### 14.3 Mỗi con số lấy từ đâu
+
+| Con số/dữ liệu khách xem | Nguồn chuẩn hiện có | Có sẵn hay cần bổ sung đọc |
+|---|---|---|
+| Tổng phải thu một kỳ/một phiếu | `ThanhToan.tong_phai_tra` sau điều chỉnh, `thang`, `nam`, `loai_thanh_toan` | Đã lưu và API trả; không cộng giá hợp đồng ở client. Tổng của nhiều hợp đồng trong kỳ chưa có summary tenant |
+| Phòng/điện/nước/dịch vụ/phát sinh/giảm trừ/sửa sai | `ChiTietThanhToan` qua `chiTiets[]`: loại, số tiền có dấu, diễn giải, thời điểm tạo | Đã có ở list/detail; GIAM_TRU/DIEU_CHINH_GIAM là âm. Giữ dòng gốc + dòng bổ sung, không áp lại định nghĩa phí hiện tại. Dòng thiếu không tự sinh 0 |
+| Đã thanh toán chính thức | `ThanhToan.tong_da_thanh_toan`; updateBillStatus tổng hợp GiaoDichThanhToan chỉ DA_XAC_NHAN | **Có cả THU_TIEN và KHAU_TRU_COC**, không được gắn nhãn toàn bộ là tiền mới đã thu. Không cộng CHO_XAC_NHAN/TU_CHOI/DA_HUY |
+| Tiền đã thu thực tế cho phiếu | GiaoDichThanhToan DA_XAC_NHAN, nguồn THU_TIEN; KhoanThu HIEU_LUC là sổ thu tương ứng | Có hàng gốc, chưa có tổng tenant/bill riêng cho tiền thu và bù cọc. Nếu cần số gộp, server tổng hợp sau chốt nhãn/phạm vi, không làm client reduce |
+| Bù nợ bằng cọc | GiaoDichThanhToan DA_XAC_NHAN, nguồn KHAU_TRU_COC | Không phải lần khách nộp tiền mới; không cộng lặp với số đã thanh toán. Không phải khoản phải thu cộng thêm |
+| Chưa xác nhận | GiaoDichThanhToan.trang_thai_xac_nhan=CHO_XAC_NHAN, minh_chung_url, so_tien có thể NULL | Có hàng legacy/fixture, chưa có summary count/amount. Không phải tiền đã thu hoặc một khoản nợ mới; không lấy NULL làm 0. Đề xuất hiển thị trạng thái/số bản ghi, không tạo chỉ tiêu “tiền chờ xác nhận” chính thức |
+| Còn thiếu | `ThanhToan.so_tien_con_no` cập nhật server theo số phải thu và các lần trả còn hiệu lực | Đã lưu; dùng nguyên số trả về, không tự trừ tiền đã trả ở client |
+| Nợ cũ | Các phiếu DINH_KY đã gửi của chính khách, dư nợ hiện tại thuộc kỳ trước kỳ hiện tại | Có hàng /debt, **chưa có tổng tenant**; không cộng toàn bộ /debt vì có cả hiện tại/tương lai/nợ thanh lý |
+| Tổng cần thanh toán | Chưa có field tenant authoritative cho phép cộng kỳ này/nợ cũ theo BR-33 | Cần chốt ý nghĩa sau partial payment và nợ sau thanh lý rồi bổ sung aggregate server; không tự ghép tổng ở client |
+| Quá hạn hiện tại | `isOverdue` do /debt hoặc /list/overdue trả, dùng actionDue/ngày nghiệp vụ/cấu hình | Có sẵn cho hàng còn dư nợ. `qua_han` lưu dấu cron lịch sử, không phải cờ đang quá hạn khi đã trả hết. Không suy trạng thái từ ngày trình duyệt |
+| Tuổi nợ/snapshot chốt | /debt `debtAgeDays` tính từ ngày 01 của tháng kỳ; `so_tien_chot_cong_no` là snapshot chốt | Tuổi kỳ không phải số ngày trễ hạn. Snapshot chốt không phải số dư hiện tại sau thu thêm; không cộng hai lần hoặc lấy snapshot thay còn thiếu |
+| Lịch sử kỳ/lần trả | Bill list phân trang theo kỳ; `giaoDichs[]`/payment list/detail có ngày, số tiền, nguồn, trạng thái, ngày xác nhận/hủy, lý do | Có sẵn, cần UI phân trang/lọc/xem chi tiết. Thể hiện các lần hủy riêng, không xóa lịch sử hay tính vào đã thanh toán |
+| Hạn/ngày nghiệp vụ/kỳ hiện tại | actionDue, businessDate, cấu hình dueReminderDay/overdueDay/debtCloseDay | Chưa có field kỳ hiện tại/ngày đến hạn trong DTO tenant; trường `han_thanh_toan` của model nguyên mẫu không phải cột runtime. Không tự bịa hạn từ model cũ |
+
+**Minh chứng và tiền chính thức:** service createThanhToan chỉ cho Chủ trọ, tạo giao dịch DA_XAC_NHAN nguồn THU_TIEN và KhoanThu, cập nhật tổng trong một transaction. Hàng CHO_XAC_NHAN không tạo số đã thu; paymentConfirmation.confirm (chỉ Chủ trọ) hiện chuyển hàng đó thành DA_XAC_NHAN, tạo KhoanThu rồi cập nhật phiếu. Schema còn TU_CHOI; SRS SM-09/FR-086/CON-10/11 lại yêu cầu minh chứng độc lập, không có luồng xác nhận/từ chối riêng, tự “Đã đối chiếu” khi Chủ trọ lưu thanh toán. **Không tìm thấy API/UI tenant upload minh chứng thanh toán**; minh_chung_url trong request create chỉ là URL Chủ trọ nhập. Ghi nhận khác biệt, không đề xuất xây upload/đối chiếu trong phạm vi chỉ xem KT-05. Không đổi luồng confirm đang hoạt động.
+
+### 14.4 Lịch sử và các phát hiện cần bảo vệ
+
+- **Giá lịch sử:** phiếu lưu số tiền từng dòng khi lập; sửa giá HopDong hoặc định nghĩa KhoanDieuChinh không đổi những dòng đã có. billGeneration dùng giá hợp đồng, điện T−1 theo đơn giá chỉ số đã xác nhận, nước theo số người/tỷ lệ ngày, kỳ đầu không tính điện; các công thức này chỉ là nguồn để hiểu, không chạy lại ở UI hoặc read API. ChiTietThanhToan không có cột snapshot sản lượng/đơn giá riêng, nên không dùng giá hợp đồng/phòng hiện tại để mô tả như đơn giá lịch sử của phiếu. Phòng join qua HopDong là **phòng hiện tại của hợp đồng**, không bảo đảm là phòng cũ khi đã chuyển phòng; không suy lịch sử phòng từ join này.
+- **Partial và điều chỉnh:** mỗi lần trả là một GiaoDichThanhToan, không ghi đè kỳ gốc; lần hủy giữ hàng và lý do. billAdjustment thêm dòng DIEU_CHINH_TANG/GIAM có lý do/audit, cập nhật tổng và còn thiếu, không xóa dòng gốc; giảm vượt còn thiếu bị 409. Định nghĩa cố định/theo kỳ chỉ là nguồn tạo các phiếu chưa lập, không phải số phải trả của phiếu cũ. Không đọc định nghĩa mới rồi áp lại cho kỳ cũ.
+- **Nháp qua giao dịch:** `thanhToan.service.js:64–109` không có điều kiện chặn nháp khi đọc list/detail. Phiếu mới thông thường bị chặn ghi nhận tiền khi chưa gửi, nhưng dữ liệu legacy/fixture có thể vẫn có GiaoDichThanhToan gắn phiếu da_gui=false. Vì include thanhToan nên tenant biết ID giao dịch của mình có thể lấy dữ liệu phiếu chưa gửi qua hai route payment. Không phải rò tiền khách khác; là đường vòng qua guard nháp. Cần phủ cả list/count/detail/summary/lịch sử, không chỉ ẩn nút frontend.
+- **Scope ở service:** HTTP list bills/payments an toàn nhờ controller ép ma_khach_thue; các service getList vẫn lấy filter này từ đối số, chưa tự ép lại từ requester. Read API mới phải ép principal ngay service, tránh tái dùng sai dẫn đến list quá rộng. Detail dùng assertOwned; ownership bill/payment chỉ kiểm khách/căn, **không kiểm trạng thái gửi**.
+- **Dữ liệu trả thừa:** billInclude trả nguyên KhachThue và HopDong (có giấy tờ/địa chỉ của chính khách), chi tiết chứa ID người thực hiện và các link nội bộ; payment detail/list có trường nội bộ hủy/xác nhận/URL minh chứng. Chưa thấy rò hồ sơ khách khác qua scope HTTP đã kiểm; vẫn nên whitelist response tenant thay vì đẩy toàn model rồi chỉ ẩn DOM. Không tự mở URL ảnh legacy không rõ nguồn/phân quyền.
+- **Nợ sau thanh lý:** /debt cho thấy SAU_THANH_LY dù da_gui=false, nhưng bill detail/outstanding hiện ẩn chúng do kiểm da_gui toàn bộ loại. Cần chốt cách đọc thống nhất, không gọi nợ thanh lý là phiếu DINH_KY nháp hoặc tự đặt cờ đã gửi để lách. Account khách đã thanh lý cuối vẫn bị khóa; chỉ khách còn tài khoản hợp lệ (ví dụ còn hợp đồng khác) mới xem lịch sử, giữ chính sách KT-04.
+- **Scope Chủ trọ theo hồ sơ khách:** `khoanPhaiThu.service.js:143–145` + `ownership.service.js` nhánh tenant cho phép A qua assert nếu khách có bất kỳ hợp đồng thuộc A, sau đó lấy mọi dư nợ của tenantId mà không ràng căn. Nếu dữ liệu có cùng một KhachThue gắn hợp đồng ở A và B, có thể lộ phiếu của B cho A. Đây là phát hiện tĩnh có điều kiện, chưa chứng minh động; muốn vá phải duyệt guard đọc tối thiểu/hồi quy hai Chủ trọ hoặc tách task Chủ trọ.
+- **Không tự nâng mốc test:** `billing-lifecycle.integration.test.js` có ca ẩn nháp list/detail và debt, nhưng chưa phủ đường vòng payment nháp. `finance.integration.test.js:119…` tạo bill mặc định chưa gửi rồi mong ghi nhận thu 201; `authz-owner-regression.integration.test.js:41…` tạo bill chưa gửi rồi mong confirm 200 — theo source hiện tại có nguy cơ nhận BILL_NOT_SENT/409. Đây là lệch fixture cũ nhìn từ source, **chưa chạy nên không báo test đã fail**, không thuộc 13 lỗi unit cũ §9.3 và không tự sửa fixture trong lượt kiểm kê.
+
+### 14.5 Các quyết định cần duyệt trước Bước 2
+
+1. **Đã thanh toán và đã thu:** đề xuất nhãn `tong_da_thanh_toan` là “Đã thanh toán (gồm bù cọc nếu có)”; lịch sử phân biệt nguồn THU_TIEN/KHAU_TRU_COC, trạng thái chờ/hủy. Nếu cần KPI tiền đã thu thực tế, backend trả field riêng chỉ từ tiền thu còn hiệu lực. Không đổi updateBillStatus hay nghĩa các cột hiện có.
+2. **Tổng cần thanh toán sau trả một phần:** FR-174/BR-33 ví dụ không có partial nên chưa phân biệt tổng gốc với số còn phải nộp. Đề xuất hiển thị riêng tổng kỳ hiện tại, đã thanh toán, còn thiếu kỳ hiện tại, nợ cũ còn thiếu; “Tổng còn cần thanh toán” = **còn thiếu kỳ hiện tại + nợ cũ còn thiếu**, tổng hợp trên server. Không cộng lại tổng kỳ đầy đủ sau khi khách đã trả một phần. Cần chủ dự án chốt tên và công thức aggregate trước code.
+3. **Nợ cũ và phạm vi KT-06:** đề xuất KT-05 chỉ hiển thị tổng nợ cũ theo BR-33 và lịch sử các kỳ/phiếu; không làm màn đối chiếu/thu nợ KT-06. Nợ cũ ở đây là dư nợ các kỳ DINH_KY trước **kỳ hiện tại do server xác định**, không phải snapshot so_tien_chot_cong_no, không gồm kỳ tương lai. Lọc xem kỳ trước chỉ hiển thị dữ liệu phiếu/số dư **hiện tại** của kỳ đó, không giả là số dư tại một thời điểm quá khứ. SAU_THANH_LY đề xuất tách riêng, chưa tự cộng vào KPI Tổng còn cần thanh toán đến khi được chốt.
+4. **Guard đọc tối thiểu:** duyệt chặn nháp ở payment list/detail và ép tenant scope ở service, whitelist response tenant. Chốt visibility SAU_THANH_LY để không vô tình giấu khoản /debt đã công khai cho đúng khách. Phần scope Chủ trọ theo tenantId dùng chung hai chủ ở §14.4: cần duyệt sửa read guard trong getOutstandingBills cùng regression, hoặc tách task riêng; không tự sửa Chủ trọ ngoài phạm vi được duyệt.
+5. **Giới hạn dữ liệu lịch sử:** hiển thị số tiền dòng đã lưu, không tái dựng đơn giá/sản lượng hoặc phòng cũ; nếu muốn bảng chi tiết các đại lượng lịch sử không có snapshot thì cần thiết kế riêng, chưa đề xuất DDL. CHO_XAC_NHAN chỉ đọc trạng thái/số bản ghi/giá trị đã có (NULL là chưa có dữ liệu), không coi là tiền đã nhận; không thêm upload/confirm/từ chối theo tenant.
+
+Không cần DDL cho màn chỉ đọc và aggregate từ số đã lưu. Nếu yêu cầu snapshot đơn giá/sản lượng hoặc sổ minh chứng độc lập đầy đủ vượt dữ liệu hiện có, dừng trình thiết kế riêng. Khác biệt luồng đối chiếu minh chứng với SRS giữ ở backlog Chủ trọ; KT-05 không sửa service tính tiền, cron, giao dịch nhận/hủy/confirm, hạn, cách làm tròn hoặc kỳ thu.
+
+### 14.6 API đọc mới đề xuất và tái sử dụng
+
+**Ưu tiên tái dùng:** `/api/khoan-phai-thu?ky=YYYY-MM&page=N&limit=N` cho danh sách/lịch sử kỳ; `/:id` cho dòng chi tiết/lần trả của phiếu; payment list/detail nếu cần phân trang lịch sử nhiều giao dịch, sau khi đã vá visibility nháp; `/api/v1/debt` giữ vai trò nguồn cờ quá hạn/số dư theo scope. Không dùng `/v1/bills/summary` của Chủ trọ vì guard chỉ cho Chủ trọ và getSummary lọc căn của chủ.
+
+**Chỉ đề xuất thêm một route:** `GET /api/v1/me/billing-summary`, authorize KHACH_THUE, không body/query/tenantId/roomId. Kỳ hiện tại và ngày nghiệp vụ do server xác định bằng helper hiện hành; đổi bộ lọc lịch sử không đổi kỳ của KPI tổng quan. Lý do: chưa có endpoint trả tổng tenant hiện tại + nợ cũ/tiền thu/bù cọc/trạng thái chờ để frontend hiển thị mà không duplicate phép tính tiền hoặc cộng dữ liệu bị cắt trang.
+
+**Response đề xuất, chưa triển khai:** `{success:true,data:{businessDate,currentPeriod,current,oldDebt,postLiquidationDebt,totalRemainingDue}}`:
+
+- `current`: số phiếu kỳ hiện tại đã gửi, `totalDue`, `settledAmount`, `remainingAmount`; nếu duyệt nhãn tiền thu thì thêm `cashReceived`, `depositOffset`; `pendingCount` chỉ là số hồ sơ chờ, không phải tiền đã trả.
+- `oldDebt`: count và remainingAmount từ DINH_KY đã gửi kỳ trước hiện tại; `postLiquidationDebt`: count và remainingAmount nhóm riêng theo quyết định duyệt. `totalRemainingDue` chỉ được tính sau chốt §14.5. Không dùng dữ liệu kỳ tương lai, bản nháp hoặc snapshot chốt nợ thay số dư.
+- Các field tổng hợp là server aggregate số đang lưu, không sinh lại tiền điện/nước/phòng/điều chỉnh. Empty thực sự trả count/tổng 0; lỗi query không biến thành 0, nguồn NULL/thiếu thì phản ánh chưa đủ dữ liệu. Không trả nguyên model KhachThue/actor/audit hoặc URL minh chứng chưa có chính sách đọc an toàn.
+
+**Kiểm scope/FK:** user đã xác thực → bắt buộc ma_khach_thue từ req.user → join hợp đồng đúng khách → phòng/căn tồn tại. Mỗi dòng chi tiết/giao dịch phải gắn đúng billId đã xác minh, KhoanThu gắn đúng giao dịch; không tin filter khách/phòng client. List/count/tổng chỉ chạy trên cùng scope và visibility. Route summary không có resourceId nên actor hợp lệ chưa có phiếu nhận 200 empty; Chủ trọ gọi me-route 403. Detail/payment ID người khác, ID thiếu và nháp tenant không được thấy cùng 404 RESOURCE_NOT_FOUND, cùng message/envelope trong route đó. API mới không thay thế việc vá đường vòng nháp ở các route cũ còn mount.
+
+**Response tenant của route đọc cũ đề xuất whitelist:** giữ ID phiếu/kỳ/loại, tên phòng/căn theo liên kết hiện tại, ngày lập/gửi, tổng/đã thanh toán/còn thiếu, trạng thái và dữ liệu quá hạn server; các dòng chỉ loại/số tiền/diễn giải/thời điểm, các lần trả chỉ ngày/số tiền/nguồn/trạng thái/ngày xác nhận/hủy/lý do cần thiết. Không lộ CCCD, địa chỉ hồ sơ đầy đủ, người thực hiện, FK định nghĩa/actor hoặc trường nội bộ thừa. Quyền và response Chủ trọ đang hoạt động phải giữ nguyên ngoài guard đọc được duyệt riêng.
+
+### 14.7 File dự kiến nếu duyệt Bước 2
+
+| FR / phạm vi | File chính xác dự kiến | Mục đích |
+|---|---|---|
+| FR-081/082/083, guard ẩn nháp | `phong-tro-backend/src/services/khoanPhaiThu.service.js` | Chỉ nhánh đọc: principal tenant tại service, whitelist/visibility thống nhất đã duyệt; getOutstandingBills scope Chủ trọ chỉ nếu được duyệt riêng; không sửa create/updateBillStatus |
+| FR-082, guard ẩn nháp | `phong-tro-backend/src/services/thanhToan.service.js` | Chỉ getThanhToanList/getThanhToanById: ẩn payment của phiếu nháp, scope tại service, whitelist tenant; không sửa create/stats hoặc công thức |
+| FR-081/174 | **mới** `phong-tro-backend/src/services/tenantBilling.service.js` | Read aggregate từ số dư/lần trả đã lưu, ngày/kỳ server, DTO tenant; dùng ownership/actionDue/dữ liệu debt hiện hành, không gọi đường ghi hay tính lại tiền kỳ |
+| FR-174 | `phong-tro-backend/src/routes/mvp.routes.js` | Thêm GET me/billing-summary và guard tenant; app.js đã mount, không cần đổi mount |
+| Phân quyền/API | `phong-tro-backend/tests/authz-route-manifest.test.js`, `docs/AUTHZ_MATRIX.md` | Khai báo đúng một route mới trên inventory thực tế đã có KT-04; không dùng mốc digest/count trước KT-04 |
+| Acceptance backend | **mới** `phong-tro-backend/tests/kt05-tenant-billing.test.js`, **mới** `phong-tro-backend/tests/kt05-tenant-billing.integration.test.js` | Mapping/aggregate sau chốt, hai tenant cùng chủ + khác chủ, role, nháp, partial, âm giảm trừ, FK, snapshot không ghi, Chủ trọ regression |
+| FR-081/082/083/174 | `phong-tro-frontend/src/modules/tenant/tenant-finance.tab.js` | Tổng quan chỉ đọc từ API thật, filter kỳ, phân trang lịch sử, detail phiếu và từng lần trả, không có nút ghi tiền/upload |
+| UI/formatter | **mới** `phong-tro-frontend/src/modules/tenant/tenant-billing.model.mjs`, **mới** `phong-tro-frontend/tests/kt05-tenant-billing.test.mjs` | Chuẩn hóa dữ liệu đọc/escape, formatter view.js, test dùng nguyên số server, loading/empty/error/retry/phiên 401/mobile |
+| Bàn giao | `khachthue.md` | Kết quả/giới hạn/quyết định và checklist trình duyệt; chỉ file này đã cập nhật ở Bước 1 |
+
+Không dự kiến sửa model/schema/migration, cấu hình môi trường, `paymentConfirmation.service.js`, `paymentLifecycle.service.js`, `billGeneration.service.js`, `billAdjustment.service.js`, `billingAdjustmentDefinition.service.js`, `debtLifecycle.service.js`, cron hoặc màn Chủ trọ. Nếu cần thay đổi các đường tính/ghi tiền hoặc mở rộng danh sách, dừng xin duyệt trước. Fixture cũ nghi lệch ở §14.4 không nằm trong danh sách sửa mặc định; ưu tiên fixture KT-05 mới phản ánh đúng quy trình gửi phiếu, không nới assertion cũ.
+
+### 14.8 Test dự kiến và điểm dừng
+
+1. Hai khách cùng Chủ trọ/cùng căn không xem phiếu/giao dịch của nhau; khách khác Chủ trọ cũng không; detail/payment ID thiếu so response 404 cùng code/message/keys. List filter khách giả không thay principal, list/count/summary không lộ dữ liệu ngoài scope.
+2. Phiếu DINH_KY nháp của chính khách bị ẩn ở list/detail, outstanding/debt, payment list/detail và summary; dựng giao dịch CHO_XAC_NHAN trên nháp để chứng minh chặn cả đường vòng, không dựa vào “thường chưa có payment”. Query issuance=DRAFT không vượt guard. SAU_THANH_LY kiểm đúng policy đã duyệt, không gán da_gui giả.
+3. Nhiều kỳ/nhiều hợp đồng, >100 phiếu và >1 trang giao dịch, kỳ tương lai, kỳ đầu không điện, phiếu tổng 0/đã trả hết, chưa có phiếu hoặc chưa có hợp đồng: không mất lịch sử/cộng trùng; tổng KPI không lấy từ trang hiện tại.
+4. Partial trả nhiều lần, một lần bị hủy, bù cọc, CHO_XAC_NHAN/TU_CHOI legacy với so_tien NULL: đúng số đã thanh toán/chờ/còn thiếu theo server; không tự xác nhận, không cộng chờ hoặc lần hủy vào tiền thu. Tenant gọi mọi đường ghi/generate/send/mark-paid/confirm/cancel/adjust trả 403 và snapshot tiền/audit không đổi.
+5. Dòng GIAM_TRU/DIEU_CHINH_GIAM âm, tăng/giảm sau trả một phần, đổi giá hợp đồng/định nghĩa điều chỉnh về sau: UI dùng ChiTiet đã lưu và tổng server, không tái tính theo giá mới. Test hiển thị cùng phiếu với màn Chủ trọ, không dùng tổng doanh thu/receipt snapshot thay nghĩa vụ phải trả.
+6. Ranh giới tháng/năm và giờ Việt Nam, ngày 05/06/10/11, cờ qua_han cron cũ nhưng số dư đã 0: dùng actionDue/isOverdue server, snapshot chốt không bị hiểu là nợ hiện tại; không tính trễ hạn từ debtAgeDays hoặc đồng hồ browser.
+7. Giấy tờ/actor/FK nội bộ/URL không được phép không ra DTO; child trỏ bill khác không lộ. XSS trong diễn giải phí/giảm trừ, tên phòng/khách, ghi chú/lý do hủy và thông báo lỗi; loading/empty/error/retry, chuyển kỳ nhanh không trộn response, 401 theo KT-01, Escape/focus/mobile.
+8. Hồi quy Chủ trọ: list/detail nháp của chính chủ vẫn đọc được, scope căn/list/payment và các luồng ghi hiện hành không đổi. Nếu duyệt sửa outstanding tenantId dùng chung hai chủ, fixture phải có đúng một hồ sơ khách với hợp đồng A+B và chứng minh A không nhận phiếu B, không chỉ hai khách riêng biệt.
+9. Phép thử phủ định: tạm bỏ principal filter/guard scope → đúng ca A đọc B và count/summary đỏ; tạm bỏ chặn nháp ở list/detail/payment/summary → đúng ca nháp đỏ; khôi phục xanh, không giữ mã sai. Snapshot DB trước/sau mọi GET/denied requests chứng minh chỉ đọc.
+10. Chỉ sau duyệt Bước 2: backend unit giữ đúng 13 tên lỗi §9.3, frontend test, build, cú pháp, diff check. Integration chọn lọc fixture mới qua guard trên DB disposable được duyệt và chưa tồn tại; invariants trước/sau theo quy trình. Không thực hiện các lệnh này trong Bước 1.
+
+**Báo cáo theo §6:** Backend unit, frontend test, build, integration, invariants, phép thử phủ định, UI/mobile: **CHƯA CHẠY theo yêu cầu**. Regression Chủ trọ chỉ đối chiếu source/test, chưa kiểm động. Không kết nối bất kỳ DB nào; không sửa mã/test/`.env`, không schema/seed/migration/commit/push. Chỉ `khachthue.md` có chỉnh sửa mới của lượt này, 9 file KT-04 khác giữ nguyên. Baseline gần nhất ở §13.1 là 160/173 unit với 13 lỗi cũ, frontend 85 đạt/1 skip/build đạt — là bằng chứng KT-04, không phải kết quả chạy KT-05.
+
+**Trạng thái:** KT-05 `TODO`, Bước 1 hoàn tất. Dừng chờ duyệt năm quyết định §14.5, API summary và phạm vi read guards/file ở §14.7; đồng thời cần chốt việc commit KT-04 nếu muốn mốc sạch trước Bước 2. Chưa làm KT-06, chưa sửa dịch vụ tính tiền hoặc code Chủ trọ.
