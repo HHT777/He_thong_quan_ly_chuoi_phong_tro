@@ -11,6 +11,7 @@ import { isAuthenticated, login, logout, validateSession } from "./core/session.
 import { currentRoute, defaultRoute, go, renderRoute, routeAllowed } from "./core/router.js";
 import { captureDraft, draftForUser, restoreDraft } from "./core/session-draft.mjs";
 import { mountShell, setShellActive, unmountShell } from "./layout/app-shell.js";
+import { closeModal, openProfileModal } from "./layout/modals.js";
 
 const root = document.querySelector("#app");
 let pendingDraft = null;
@@ -62,7 +63,12 @@ async function boot() {
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${defaultRoute(currentUser)}`);
   }
   await refresh();
+  if (currentUser.vai_tro === "KHACH_THUE" && currentUser.mustChangePassword === true) {
+    openProfileModal(currentUser, { required: true });
+  }
 }
+
+window.addEventListener("isk19:password-changed", () => { boot(); });
 
 window.addEventListener("isk19:session-expired", () => {
   const previousUser = activeUser;
@@ -74,6 +80,7 @@ window.addEventListener("isk19:session-expired", () => {
   activeUser = null;
   window.onhashchange = null;
   unmountShell();
+  closeModal(true);
   document.querySelectorAll(".modal-overlay").forEach((overlay) => overlay.remove());
   loginScreen("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
 });
