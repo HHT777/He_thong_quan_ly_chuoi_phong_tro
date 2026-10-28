@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { approvedTestTarget, assertSeedTarget } = require("../src/config/testDatabaseSafety");
+const { approvedTestTarget, approvedDisposableTarget, KT01_DISPOSABLE_DATABASE, assertSeedTarget } = require("../src/config/testDatabaseSafety");
 
 const root = path.resolve(__dirname, "..");
 const approved = {
@@ -49,14 +49,35 @@ test("security reset scripts require exact allowed name and never fall back to D
   ];
   for (const file of scripts) {
     const body = source(file);
-    assert.match(body, /approvedTestTarget\(/, file);
-    assert.ok(body.indexOf("approvedTestTarget(") < body.indexOf("mysql.createConnection("), `${file}: target guard must precede connection`);
+    const guard = file === "scripts/run-test-suite.js" ? "approvedDisposableTarget(" : "approvedTestTarget(";
+    assert.ok(body.includes(guard), file);
+    assert.ok(body.indexOf(guard) < body.indexOf("mysql.createConnection("), `${file}: target guard must precede connection`);
     assert.doesNotMatch(body, /TEST_DB_HOST\s*\|\|\s*(?:process\.env\.)?DB_HOST|TEST_DB_PORT\s*\|\|\s*(?:process\.env\.)?DB_PORT|TEST_DB_USER\s*\|\|\s*(?:process\.env\.)?DB_USER/, file);
   }
   assert.throws(() => approvedTestTarget({ ...approved, TEST_DB_ALLOWED_NAME: "" }, "qlpt_authz_test"), /TEST_DB_ALLOWED_NAME/);
   assert.throws(() => approvedTestTarget({ ...approved, TEST_DB_HOST: "localhost", DB_HOST: "127.0.0.1" }, "qlpt_authz_test"), /TEST_DB_HOST/);
   assert.throws(() => approvedTestTarget({ ...approved, TEST_DB_PORT: "", DB_PORT: "3307" }, "qlpt_authz_test"), /TEST_DB_PORT/);
   assert.throws(() => approvedTestTarget({ ...approved, TEST_DB_ALLOWED_NAME: "different_test" }, "qlpt_authz_test"), /TEST_DB_ALLOWED_NAME/);
+});
+
+test("KT-01 disposable runner only permits its exact MariaDB target with explicit flag", () => {
+  const valid = {
+    ...approved,
+    TEST_DB_NAME: KT01_DISPOSABLE_DATABASE,
+    TEST_DB_ALLOWED_NAME: KT01_DISPOSABLE_DATABASE,
+    TEST_DB_PORT: "3306",
+    TEST_DB_DISPOSABLE: "true",
+  };
+  assert.deepEqual(approvedDisposableTarget(valid, KT01_DISPOSABLE_DATABASE), {
+    database: KT01_DISPOSABLE_DATABASE, host: "127.0.0.1", port: 3306,
+  });
+  for (const name of ["ql_phong_tro_test", "phong_tro", "phong_tro_copy_ci", "qlpt_authz_test", "other_ci"]) {
+    assert.throws(() => approvedDisposableTarget({ ...valid, TEST_DB_ALLOWED_NAME: name }, name), /only allows/i, name);
+  }
+  assert.throws(() => approvedDisposableTarget({ ...valid, TEST_DB_DISPOSABLE: "" }, KT01_DISPOSABLE_DATABASE), /TEST_DB_DISPOSABLE=true/);
+  assert.throws(() => approvedDisposableTarget({ ...valid, TEST_DB_HOST: "localhost" }, KT01_DISPOSABLE_DATABASE), /TEST_DB_HOST/);
+  assert.throws(() => approvedDisposableTarget({ ...valid, TEST_DB_PORT: "3307" }, KT01_DISPOSABLE_DATABASE), /TEST_DB_PORT/);
+  assert.throws(() => approvedDisposableTarget({ ...valid, TEST_DB_ALLOWED_NAME: "other_ci" }, KT01_DISPOSABLE_DATABASE), /TEST_DB_ALLOWED_NAME/);
 });
 
 test("security protected database names override matching test allowlist before any connection", async () => {

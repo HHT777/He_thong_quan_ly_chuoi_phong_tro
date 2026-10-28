@@ -7,7 +7,7 @@ const { spawn, spawnSync } = require("node:child_process");
 const bcrypt = require("bcryptjs");
 const mysql = require("mysql2/promise");
 const { applyTestAuthDefaults } = require("../src/config/environment");
-const { approvedTestTarget } = require("../src/config/testDatabaseSafety");
+const { approvedDisposableTarget } = require("../src/config/testDatabaseSafety");
 
 const root = path.resolve(__dirname, "..");
 const testsDir = path.join(root, "tests");
@@ -47,13 +47,13 @@ function safeDatabaseName() {
     throw new Error("TEST_DB_NAME must contain only letters/numbers/underscores and end in _test or _ci");
   }
   if (name === process.env.DB_NAME) throw new Error("TEST_DB_NAME must differ from DB_NAME");
-  approvedTestTarget(process.env, name);
+  approvedDisposableTarget(process.env, name);
   return name;
 }
 
 function assertAuthorizedDatabaseTarget(name, operation) {
   let target;
-  try { target = approvedTestTarget(process.env, name); }
+  try { target = approvedDisposableTarget(process.env, name); }
   catch (error) { throw new Error(`Refusing ${operation}: test DB target is outside approved scope: ${error.message}`); }
   console.log(`[TEST DB ${operation}] name=${target.database} host=${target.host} port=${target.port}`);
 }
@@ -75,50 +75,69 @@ function validateLogin(name, value) {
   return value;
 }
 
-async function resetAndSeed(databaseName) {
-  const admin = await mysql.createConnection(connectionOptions());
-  const escapedName = `\`${databaseName}\``;
-  assertAuthorizedDatabaseTarget(databaseName, "DROP");
-  await admin.query(`DROP DATABASE IF EXISTS ${escapedName}`);
-  assertAuthorizedDatabaseTarget(databaseName, "CREATE");
-  await admin.query(`CREATE DATABASE ${escapedName} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
-  await admin.end();
+async function assertDatabaseAbsent(connection, databaseName) {
+  const [rows] = await connection.query(
+    "SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = ?",
+    [databaseName],
+  );
+  if (rows.length) throw new Error(`Refusing CREATE: database ${databaseName} already exists`);
+}
 
+async function createDisposableDatabase(databaseName) {
+  assertAuthorizedDatabaseTarget(databaseName, "CREATE");
+  const admin = await mysql.createConnection(connectionOptions());
+  try {
+    await assertDatabaseAbsent(admin, databaseName);
+    await admin.query(`CREATE DATABASE \`${databaseName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  } finally {
+    await admin.end();
+  }
+}
+
+// Legacy DROP DATABASE IF EXISTS at startup is forbidden: only a database
+// successfully created by this process may be removed during normal cleanup.
+async function resetAndSeed(databaseName) {
   const connection = await mysql.createConnection(connectionOptions(databaseName));
   const source = fs.readFileSync(path.resolve(root, "../data2.md"), "utf8");
   const seed = source
     .slice(0, source.indexOf("-- 3."))
     .replace(/^create database[^;]+;\s*$/gim, "")
     .replace(/^use\s+`[^`]+`;\s*$/gim, "");
-  await connection.query(seed);
+  try {
+    await connection.query(seed);
 
-  const credentials = [
-    ["CHU_TRO", validateLogin("TEST_LANDLORD_USERNAME", required("TEST_LANDLORD_USERNAME")), required("TEST_LANDLORD_PASSWORD")],
-    ["KHACH_THUE", validateLogin("TEST_TENANT_USERNAME", required("TEST_TENANT_USERNAME")), required("TEST_TENANT_PASSWORD")],
-    ["KHACH_THUE", validateLogin("TEST_OTHER_TENANT_USERNAME", required("TEST_OTHER_TENANT_USERNAME")), required("TEST_OTHER_TENANT_PASSWORD")],
-  ];
-  const used = new Set();
-  for (const [role, username, password] of credentials) {
-    if (used.has(username)) throw new Error("Integration-test usernames must be distinct");
-    used.add(username);
-    const [rows] = await connection.query(
-      "SELECT maTaiKhoan FROM TaiKhoan WHERE vaiTro = ? ORDER BY maTaiKhoan LIMIT 1 OFFSET ?",
-      [role, role === "CHU_TRO" ? 0 : used.size - 2],
-    );
-    if (!rows[0]) throw new Error(`Seed does not contain a ${role} account`);
-    await connection.query(
-      "UPDATE TaiKhoan SET tenDangNhap = ?, matKhauHash = ? WHERE maTaiKhoan = ?",
-      [username, await bcrypt.hash(password, 10), rows[0].maTaiKhoan],
-    );
+    const credentials = [
+      ["CHU_TRO", validateLogin("TEST_LANDLORD_USERNAME", required("TEST_LANDLORD_USERNAME")), required("TEST_LANDLORD_PASSWORD")],
+      ["KHACH_THUE", validateLogin("TEST_TENANT_USERNAME", required("TEST_TENANT_USERNAME")), required("TEST_TENANT_PASSWORD")],
+      ["KHACH_THUE", validateLogin("TEST_OTHER_TENANT_USERNAME", required("TEST_OTHER_TENANT_USERNAME")), required("TEST_OTHER_TENANT_PASSWORD")],
+    ];
+    const used = new Set();
+    for (const [role, username, password] of credentials) {
+      if (used.has(username)) throw new Error("Integration-test usernames must be distinct");
+      used.add(username);
+      const [rows] = await connection.query(
+        "SELECT maTaiKhoan FROM TaiKhoan WHERE vaiTro = ? ORDER BY maTaiKhoan LIMIT 1 OFFSET ?",
+        [role, role === "CHU_TRO" ? 0 : used.size - 2],
+      );
+      if (!rows[0]) throw new Error(`Seed does not contain a ${role} account`);
+      await connection.query(
+        "UPDATE TaiKhoan SET tenDangNhap = ?, matKhauHash = ? WHERE maTaiKhoan = ?",
+        [username, await bcrypt.hash(password, 10), rows[0].maTaiKhoan],
+      );
+    }
+  } finally {
+    await connection.end();
   }
-  await connection.end();
 }
 
 async function dropTestDatabase(databaseName) {
-  const connection = await mysql.createConnection(connectionOptions());
   assertAuthorizedDatabaseTarget(databaseName, "DROP");
-  await connection.query(`DROP DATABASE IF EXISTS \`${databaseName}\``);
-  await connection.end();
+  const connection = await mysql.createConnection(connectionOptions());
+  try {
+    await connection.query(`DROP DATABASE \`${databaseName}\``);
+  } finally {
+    await connection.end();
+  }
 }
 
 async function waitUntilReady(baseUrl, server) {
@@ -158,7 +177,10 @@ async function runIntegration() {
     UPLOAD_DIR: uploadDir,
   });
   let server;
+  let createdThisRun = false;
   try {
+    await createDisposableDatabase(databaseName);
+    createdThisRun = true;
     await resetAndSeed(databaseName);
     if (process.env.TEST_CHECK_SEED_INVARIANTS === "true") {
       console.log(`[INVARIANTS seed] name=${databaseName} host=${env.DB_HOST} port=${env.DB_PORT}`);
@@ -175,7 +197,7 @@ async function runIntegration() {
   } finally {
     if (server && server.exitCode === null) server.kill();
     fs.rmSync(uploadDir, { recursive: true, force: true });
-    if (process.env.TEST_KEEP_DATABASE !== "true") await dropTestDatabase(databaseName);
+    if (createdThisRun && process.env.TEST_KEEP_DATABASE !== "true") await dropTestDatabase(databaseName);
   }
 }
 
@@ -190,4 +212,4 @@ if (require.main === module) main().catch((error) => {
   process.exitCode = 1;
 });
 
-module.exports = { testFiles, safeDatabaseName, assertAuthorizedDatabaseTarget };
+module.exports = { testFiles, safeDatabaseName, assertAuthorizedDatabaseTarget, assertDatabaseAbsent, createDisposableDatabase };
