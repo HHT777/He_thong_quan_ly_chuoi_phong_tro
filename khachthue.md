@@ -111,7 +111,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - Quên mật khẩu bằng SĐT chưa có route hoặc UI; người dùng đã tách task riêng cùng khóa đăng nhập 5 lần sai/15 phút. Không coi đổi mật khẩu khi đã đăng nhập là hoàn thành UC-01.
 - Test: sai mật khẩu cũ; input thiếu/sai; không lộ password/token trong log, DOM, response; login Chủ trọ không đổi behavior.
 
-### KT-03 Thông tin phòng thuê và hợp đồng — `TODO`
+### KT-03 Thông tin phòng thuê và hợp đồng — `DONE`
 **SRS:** UC-07, FR-047–048, BR-02/13. **Phụ thuộc:** KT-01.
 
 - Tái dùng `GET /api/hop-dong`, `/:id`, `/:id/history` đã lọc/kiểm quyền theo JWT; chỉ thêm endpoint read-only khi dữ liệu thật sự thiếu. `GET /api/v1/contracts/:id/violations` đã có, cần kiểm tra scope cả Chủ trọ trước khi dùng chung.
@@ -221,9 +221,9 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - [ ] UC-08 người ở cùng đầy đủ hồ sơ + kiểm trạng thái, không tự tăng người ở.
 - [ ] UC-18 sự cố đúng phòng/ảnh/quyền, tiến độ theo backend.
 - [ ] UC-24/25 đổi mật khẩu/thông báo đúng API và route.
-- [ ] Unit/integration/frontend tests bổ sung có tên rõ; authz 2 tenant + 2 chủ; negative tests đỏ→xanh; regression Chủ trọ không giảm.
-- [ ] `git diff --check`, frontend build và visual check có kết quả trung thực.
-- [ ] Không migration/schema/seed trên DB thật, không push/merge không được phép.
+- [x] Unit/integration/frontend tests bổ sung có tên rõ; authz 2 tenant + 2 chủ; negative tests đỏ→xanh; regression Chủ trọ không giảm (§11).
+- [x] `git diff --check`, frontend build và kiểm tra trình duyệt có kết quả trung thực (§11; trình duyệt do người dùng tự kiểm).
+- [x] Không migration/schema/seed trên DB thật, không push/merge (§11).
 
 ## 6. Bảng theo dõi và tiêu chuẩn bằng chứng
 
@@ -232,7 +232,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 | KT-00 | DONE | §8; backend unit 141/154, frontend 59 đạt/1 skip, schema 39/39 | Commit tài liệu này (hash xem `git log`) | Dừng để người dùng duyệt trước KT-01 |
 | KT-01 | DONE | §9.1–§9.7; `kt01-auth-session.test.js`, `kt01-session-routing.test.mjs`, hai fixture integration và test guard; xác minh cuối: backend 149/162 (đúng 13 lỗi cũ), frontend 66 đạt/1 skip, build đạt, integration chọn lọc 2/2 + 2/2 trên DB disposable, 28 nhóm bất biến sau mỗi lượt bằng 0; người dùng báo checklist trình duyệt 12/12 đạt | `c37eacf` (guard), `af10907` (backend auth), `d653411` (frontend/session + harness), `76c4bd9` (fixture); commit tài liệu này (hash xem `git log`) | Kết quả trình duyệt do **người dùng tự kiểm tra**, không phải tác nhân; tên trình duyệt và trạng thái mobile chưa được cung cấp. Modal 401 chuyển task sau; 13 lỗi Chủ trọ và quên mật khẩu UC-01 vẫn là tồn đọng riêng. Không mở KT-02 |
 | KT-02 | DONE | §10; `kt02-password-session.test.js` 4/4, `kt02-profile-password.test.mjs` 6/6, integration `kt02-password-session.integration.test.js` 1/1 trên DB disposable, 28 nhóm bất biến sau test bằng 0; backend unit 153/166 với đúng 13 lỗi cũ, frontend 72 đạt/1 skip, build đạt; người dùng xác nhận checklist trình duyệt 13/13 đạt | `a7691ff` (backend), `c11e84c` (frontend), `573ac80` (tài liệu); commit tài liệu xác minh sau cùng (hash xem `git log`) | Kết quả trình duyệt do **người dùng tự kiểm tra**; tên trình duyệt chưa cung cấp, mobile **chưa thử**. Bốn tồn đọng bảo mật/UI tách riêng ở §10; không mở KT-03 |
-| KT-03 | TODO | — | — | |
+| KT-03 | DONE | §11; `kt03-contract-read.integration.test.js` 1/1 trên DB disposable, 28 nhóm bất biến sau test bằng 0; `kt03-rental-contract.test.mjs` 5/5; backend unit 153/166 đúng 13 lỗi cũ, frontend 77 đạt/1 skip, build đạt; ba phép thử phủ định đỏ rồi khôi phục xanh; người dùng báo checklist trình duyệt **14/14 đạt** | Hash commit mã/test/tài liệu ghi trong commit tài liệu xác minh sau cùng | Kiểm tra trình duyệt do **người dùng tự thực hiện**; tên trình duyệt và phương thức/trạng thái mobile chưa cung cấp. Không làm KT-04; ngưỡng 30 ngày hay một tháng lịch còn chờ quyết định; `co-tenants` list và chore `test.env.template` tách task |
 | KT-04 | TODO | — | — | |
 | KT-05 | TODO | — | — | |
 | KT-06 | TODO | — | — | |
@@ -516,3 +516,30 @@ Phép thử phủ định KT-01: tạm bỏ lọc vai trò ở `route-policy.mjs
 **Trạng thái:** `DONE` dựa trên kết quả test tự động và checklist trình duyệt **do người dùng thực hiện**. Mobile chưa thử, tên trình duyệt chưa cung cấp. Đã commit theo nhóm được duyệt, không push/merge, không mở KT-03.
 
 **Xác minh sau commit `573ac80`:** backend unit 153/166, đúng 13 tên lỗi cũ ở §9.3; frontend 72 đạt/1 skip; build PASS; `git diff --check` PASS. Không chạy lại integration hoặc kết nối DB trong lượt đóng task.
+
+## 11. KT-03 Phòng thuê và hợp đồng (28/10/2026) — `DONE`
+
+**Task / FR / UC:** KT-03, UC-07, FR-047–048, BR-02/13. Chỉ đọc hợp đồng của Khách thuê; không làm cọc KT-04, không đổi ngưỡng cron, không thêm endpoint/DDL.
+
+**HEAD / branch:** trước `4395111` / `main`; các commit KT-03 ghi ở §6; không push/merge. Working tree sạch trước sửa; các thay đổi dưới đây chỉ thuộc KT-03.
+
+**Source và test đã đọc:** `src/app.js`, `routes/hopDong.routes.js`, `routes/mvp.routes.js`, `controllers/hopDong.controller.js`, `services/hopDong.service.js`, `contractViolation.service.js`, `contractLifecycle.service.js`, `ownership.service.js`, `propertyAccess.service.js`, `middleware/auth.js`, `authorize.js`, model `HopDong`, `PhongTro`, `CanTro`, `LichSuSuaHopDong`, `LichSuGiaHanHopDong`, `LichSuChuyenPhong`, `ViPhamHopDong`; frontend `core/api.js`, `shared/components/view.js`, `tab-factory.js`, `modules/tenant/rental-info.tab.js`, tab hợp đồng Chủ trọ và test quyền/hợp đồng hiện có.
+
+**File sửa:** `routes/hopDong.routes.js` chỉ cho Chủ trọ gọi `/expiring`; `routes/mvp.routes.js` dùng `assertOwned` khi đọc vi phạm; `services/contractViolation.service.js` kiểm sở hữu trong transaction trước mọi ghi/audit; `services/hopDong.service.js` kèm `CanTro.ten_can` trong detail đã được kiểm quyền; `docs/AUTHZ_MATRIX.md` ghi phạm vi thực tế. `modules/tenant/rental-info.tab.js` hiển thị danh sách hiện hành/lịch sử và modal chi tiết đọc ba API; `modules/tenant/rental-contract.model.mjs` định dạng dữ liệu và escape; `shared/components/tab-factory.js` thêm factory chỉ đọc với loading/error/retry, không đổi hành vi factory Chủ trọ. Test mới: `tests/kt03-contract-read.integration.test.js`, `tests/kt03-rental-contract.test.mjs`.
+
+**API và quy tắc:** list `/api/hop-dong` đã ép `ma_khach_thue` theo JWT; detail/history dùng `assertOwned`. GET/POST `/api/v1/contracts/:id/violations` nay cùng kiểm chủ sở hữu; khách khác/Chủ trọ khác/ID thiếu cùng 404 `RESOURCE_NOT_FOUND`, Khách thuê POST 403, POST từ chối không đổi `ViPhamHopDong` hoặc `AuditLog`. `/api/hop-dong/expiring` chỉ Chủ trọ, vẫn lọc căn. UI không gọi `/expiring`, không suy trạng thái theo ngày, không cho khách sửa/gia hạn. Giá hiển thị lấy `HopDong.gia_thue` và các đơn giá trong hợp đồng, không lấy `PhongTro.gia_thue`; trường null hiển thị `—`. Lịch sử giá/gia hạn/chuyển phòng và vi phạm đọc từ API thật. Không có hợp đồng hiển thị empty state rõ ràng.
+
+| Kiểm chứng | Kết quả |
+|---|---|
+| Backend unit: `node --env-file=.env.test.local scripts/run-test-suite.js unit` | **153/166 đạt, đúng 13 lỗi baseline §9.3, 0 skip**; không có lỗi mới. |
+| Frontend: `node --test --test-concurrency=1 tests/*.test.mjs` | **77 đạt, 0 lỗi, 1 skip**; KT-03 **5/5**, đã chạy lại sau chỉnh listener phiên. |
+| Build: `npm run build` | **PASS**, Vite 5.4.21, 87 modules, đã chạy lại sau chỉnh listener phiên. |
+| Integration chọn lọc | **1/1 đạt**: `run-test-suite.js integration kt03-contract-read` với `TEST_DB_NAME=TEST_DB_ALLOWED_NAME=ql_phong_tro_tmp_kt01_ci`, `TEST_DB_HOST=127.0.0.1`, `TEST_DB_PORT=3306`, `TEST_DB_DISPOSABLE=true`, `TEST_KEEP_DATABASE=false`, `TEST_DB_USER/PASSWORD` từ `.env.test.local` chỉ trong môi trường lệnh. Guard từ chối DB tồn tại; kiểm tra trước thấy DB disposable chưa có. |
+| Invariants và DB | **28 nhóm sau integration bằng 0**; không chạy invariants trước seed riêng. Sau mỗi lượt runner dọn DB disposable; truy vấn chỉ đọc sau cùng thấy `ql_phong_tro_test` vẫn 39 bảng và DB disposable không còn. Không ghi/kết nối vào `phong_tro` hoặc `phong_tro_copy_ci`. |
+| Phép thử phủ định | Tạm bỏ lần lượt guard GET vi phạm, guard POST vi phạm và quyền Chủ trọ `/expiring`: mỗi lần fixture KT-03 **đỏ 0/1**; khôi phục toàn bộ guard rồi chạy lại **xanh 1/1**, bất biến 0. Không giữ mã sai. |
+| Theo dõi file tracked | `git status --short` trước/sau từng test và runner không thấy file tracked nào bị xóa/sửa ngoài KT-03; `test.env.template` không mất trong lượt này. |
+| `node --check`, `git diff --check`; trình duyệt/mobile | `node --check` **PASS** cho 9 file JS thay đổi; `git diff --check` **PASS** sau cập nhật tài liệu. **Người dùng tự báo 14/14 mục trình duyệt đạt**, không có mục lỗi/chưa kiểm; tác nhân không tự chạy trình duyệt. Tên trình duyệt và phương thức/trạng thái mobile chưa được cung cấp. |
+
+**Tồn đọng/điểm quyết định:** SRS nói cảnh báo trước “một tháng lịch”, runtime `contractWarningDays` mặc định 30 ngày; người dùng đã yêu cầu **không đổi trong KT-03**, cần Chủ dự án chốt ở task riêng. `GET /api/v1/co-tenants` vẫn trả danh sách toàn hệ thống cho Chủ trọ, để task người ở cùng; không gọi trong KT-03. Nguyên nhân `test.env.template` từng mất chưa chứng minh, **không tái hiện trong KT-03**; chore điều tra tác nhân/cleanup tracked-file riêng sau KT-03. Không sửa 13 lỗi baseline Chủ trọ, gồm thiếu `previousIncidentId` là lỗi chức năng thật. Bốn việc tách từ KT-02 (§10) vẫn trong backlog: khóa đăng nhập 5 lần sai/15 phút cùng quên mật khẩu SĐT, hết phiên 30 phút không hoạt động và TTL JWT, buộc Chủ trọ đổi mật khẩu khởi tạo `1`, giữ nội dung form modal qua 401.
+
+**Checklist trình duyệt người dùng tự kiểm:** Khách có hợp đồng xem đúng hợp đồng hiện hành và hợp đồng trước đây; khách chưa có hợp đồng thấy empty state; khách A thử ID hợp đồng khách B qua URL/API nhận 404 ở detail/history/violations; kiểm lịch sử đổi giá, gia hạn, chuyển phòng và ghi chú vi phạm; thử retry khi lỗi mạng, mobile và đăng nhập Chủ trọ để xác nhận màn hợp đồng cũ vẫn hoạt động. **Người dùng xác nhận 14/14 mục đều đạt, không báo mục lỗi/chưa kiểm; KT-03 DONE.** Tên trình duyệt và phương thức/trạng thái mobile chưa được cung cấp, nên không ghi nhận kiểm mobile riêng là đã đạt.

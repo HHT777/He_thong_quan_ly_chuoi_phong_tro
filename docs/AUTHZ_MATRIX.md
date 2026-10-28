@@ -65,7 +65,7 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | datCoc.routes.js | POST | /:id/cancel | G1 `3745649` |
 | hopDong.routes.js | POST | / | G1 `60c7962` |
 | hopDong.routes.js | GET | / | G1 `60c7962` |
-| hopDong.routes.js | GET | /expiring | P2-3: danh sách sắp hạn chưa có test riêng |
+| hopDong.routes.js | GET | /expiring | KT-03: chỉ CHU_TRO; lọc căn sở hữu, Khách thuê 403; `kt03-contract-read.integration.test.js` |
 | hopDong.routes.js | GET | /:id/history | P2-3: lịch sử đã có guard, thiếu test A/B riêng |
 | hopDong.routes.js | GET | /:id/print | G1 FR-184: Chủ trọ sở hữu căn; Khách 403; A/B 404; `contract-print.integration.test.js` |
 | hopDong.routes.js | POST | /:id/transfers | G1 `60c7962` |
@@ -124,8 +124,8 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | mvp.routes.js | POST | /system-config/:key/reset | FR-200: Chủ trọ khôi phục mặc định một khóa cấu hình toàn hệ thống; P2-3 vẫn cần quyết định khi có nhiều Chủ trọ |
 | mvp.routes.js | GET | /incident-categories | P2-3: danh mục chung |
 | mvp.routes.js | POST | /incident-categories | P2-3: danh mục chung |
-| mvp.routes.js | GET | /contracts/:id/violations | P2-2: vi phạm hợp đồng |
-| mvp.routes.js | POST | /contracts/:id/violations | P2-2: ghi vi phạm |
+| mvp.routes.js | GET | /contracts/:id/violations | KT-03: CHU_TRO/KHACH_THUE đọc hợp đồng thuộc mình; khác chủ/ID thiếu cùng 404 `RESOURCE_NOT_FOUND`; `kt03-contract-read.integration.test.js` |
+| mvp.routes.js | POST | /contracts/:id/violations | KT-03: chỉ CHU_TRO sở hữu hợp đồng; khác chủ/ID thiếu 404 `RESOURCE_NOT_FOUND`, Khách thuê 403; `kt03-contract-read.integration.test.js` |
 | mvp.routes.js | POST | /discounts | G1 `71ee3fe` |
 | mvp.routes.js | POST | /bills/:id/adjustments | G1 `71ee3fe` |
 | mvp.routes.js | GET | /billing-adjustments | G1 `71ee3fe` |
