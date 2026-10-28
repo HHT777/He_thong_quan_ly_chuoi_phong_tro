@@ -1,5 +1,6 @@
 import { readOnlyTab } from "../../shared/components/tab-factory.js";
 import { detailMarkup, historyMarkup, loadContracts, overviewMarkup, violationsMarkup } from "./rental-contract.model.mjs";
+import { loadDepositSection } from "./rental-deposit.model.mjs";
 import "../residents-contracts/contracts.css";
 
 let activeDetail = null;
@@ -12,6 +13,7 @@ function openContractDetail(context, contractId, trigger) {
     <div class="modal-header"><h3 class="modal-title" id="tenant-contract-title">Chi tiết hợp đồng</h3><button type="button" class="modal-close-btn" data-close aria-label="Đóng">×</button></div>
     <div class="modal-body contract-detail-body">
       <section><h4>Thông tin hợp đồng</h4><div data-contract-info></div></section>
+      <section class="contract-detail-deposit"><h4>Tiền cọc</h4><div data-contract-deposit></div></section>
       <section><h4>Lịch sử thay đổi</h4><div data-contract-history></div></section>
       <section><h4>Vi phạm hợp đồng</h4><div data-contract-violations></div></section>
     </div><div class="modal-footer"><button type="button" class="btn btn--secondary" data-close>Đóng</button></div>
@@ -48,6 +50,7 @@ function openContractDetail(context, contractId, trigger) {
     }
   };
   const id = encodeURIComponent(contractId);
+  loadDepositSection(overlay.querySelector("[data-contract-deposit]"), context.api, contractId);
   loadSection("[data-contract-info]", `/hop-dong/${id}`, detailMarkup);
   loadSection("[data-contract-history]", `/hop-dong/${id}/history`, historyMarkup);
   loadSection("[data-contract-violations]", `/v1/contracts/${id}/violations`, violationsMarkup);
