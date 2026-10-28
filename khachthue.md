@@ -103,12 +103,12 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - Dùng chung shell/tokens với Chủ trọ nhưng hiển thị menu đúng tenant; không làm ảnh hưởng điều hướng Chủ trọ.
 - Test: khách xem đúng tab; chủ trọ không thấy/không truy cập tab tenant bằng route thủ công (và ngược lại); phiên hết hạn và refresh; không lưu role từ dữ liệu client làm authority.
 
-### KT-02 Hồ sơ tài khoản, đổi mật khẩu — `TODO`
-**SRS:** UC-24 và phần UC-01 quên mật khẩu còn thiếu; tra FR-012…019, FR-197–198 trong SRS. **Phụ thuộc:** KT-01 và quyết định phạm vi UC-01.
+### KT-02 Hồ sơ tài khoản, đổi mật khẩu — `DONE`
+**SRS/phạm vi đã duyệt:** UC-24, FR-197–198; FR-012…019 thuộc luồng quên mật khẩu bằng SĐT tách riêng. **Phụ thuộc:** KT-01 đã DONE. Bằng chứng và giới hạn ở §10.
 
 - Profile lấy từ endpoint thực tế đang có; không cho sửa trường SRS không cho phép.
 - Form đổi mật khẩu dùng `PATCH /api/v1/account/password` nếu xác nhận vẫn mount; kiểm tra mật khẩu hiện tại, validate cùng backend, thông báo thành công/thất bại và xử lý session theo backend.
-- Quên mật khẩu bằng SĐT chưa có route hoặc UI; thiết kế xác minh chủ tài khoản và giới hạn thử sai theo SRS trước khi bổ sung. Không coi đổi mật khẩu khi đã đăng nhập là hoàn thành UC-01.
+- Quên mật khẩu bằng SĐT chưa có route hoặc UI; người dùng đã tách task riêng cùng khóa đăng nhập 5 lần sai/15 phút. Không coi đổi mật khẩu khi đã đăng nhập là hoàn thành UC-01.
 - Test: sai mật khẩu cũ; input thiếu/sai; không lộ password/token trong log, DOM, response; login Chủ trọ không đổi behavior.
 
 ### KT-03 Thông tin phòng thuê và hợp đồng — `TODO`
@@ -231,7 +231,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 |---|---|---|---|---|
 | KT-00 | DONE | §8; backend unit 141/154, frontend 59 đạt/1 skip, schema 39/39 | Commit tài liệu này (hash xem `git log`) | Dừng để người dùng duyệt trước KT-01 |
 | KT-01 | DONE | §9.1–§9.7; `kt01-auth-session.test.js`, `kt01-session-routing.test.mjs`, hai fixture integration và test guard; xác minh cuối: backend 149/162 (đúng 13 lỗi cũ), frontend 66 đạt/1 skip, build đạt, integration chọn lọc 2/2 + 2/2 trên DB disposable, 28 nhóm bất biến sau mỗi lượt bằng 0; người dùng báo checklist trình duyệt 12/12 đạt | `c37eacf` (guard), `af10907` (backend auth), `d653411` (frontend/session + harness), `76c4bd9` (fixture); commit tài liệu này (hash xem `git log`) | Kết quả trình duyệt do **người dùng tự kiểm tra**, không phải tác nhân; tên trình duyệt và trạng thái mobile chưa được cung cấp. Modal 401 chuyển task sau; 13 lỗi Chủ trọ và quên mật khẩu UC-01 vẫn là tồn đọng riêng. Không mở KT-02 |
-| KT-02 | TODO | — | — | |
+| KT-02 | DONE | §10; `kt02-password-session.test.js` 4/4, `kt02-profile-password.test.mjs` 6/6, integration `kt02-password-session.integration.test.js` 1/1 trên DB disposable, 28 nhóm bất biến sau test bằng 0; backend unit 153/166 với đúng 13 lỗi cũ, frontend 72 đạt/1 skip, build đạt; người dùng xác nhận checklist trình duyệt 13/13 đạt | `a7691ff` (backend), `c11e84c` (frontend); commit tài liệu này (hash xem `git log`) | Kết quả trình duyệt do **người dùng tự kiểm tra**; tên trình duyệt chưa cung cấp, mobile **chưa thử**. Bốn tồn đọng bảo mật/UI tách riêng ở §10; không mở KT-03 |
 | KT-03 | TODO | — | — | |
 | KT-04 | TODO | — | — | |
 | KT-05 | TODO | — | — | |
@@ -485,3 +485,32 @@ Phép thử phủ định KT-01: tạm bỏ lọc vai trò ở `route-policy.mjs
 **Tồn đọng đã chấp thuận:** khôi phục nội dung form modal sau 401 chuyển task sau; 13 lỗi unit Chủ trọ còn đỏ, trong đó form sự cố thiếu `previousIncidentId` là lỗi chức năng thật; quên mật khẩu UC-01 là task riêng. Toàn bộ integration và invariants trước seed không chạy trong phạm vi KT-01. Các giới hạn này không được ghi thành đã hoàn tất.
 
 **Trạng thái:** KT-01 `DONE` với bằng chứng test và kết quả trình duyệt do người dùng báo. KT-02 vẫn `TODO`; lượt này dừng ở việc đề xuất nhóm commit, chờ người dùng duyệt trước mọi commit.
+
+## 10. KT-02 Hồ sơ tài khoản và đổi mật khẩu (28/10/2026) — `DONE`
+
+**Task / FR / UC:** Chỉ KT-02, UC-24 và FR-197–198. Profile Khách thuê chỉ đọc từ `GET /api/auth/profile`, không suy tạo email. Đổi mật khẩu qua `PATCH /api/v1/account/password`. Không thực hiện KT-03 hay quên mật khẩu qua SĐT.
+
+**HEAD / branch trước và sau:** trước `9d18071` / `main`; mã backend `a7691ff`, frontend `c11e84c`, tài liệu trong commit riêng sau đó. Không push/merge. Trước sửa working tree sạch; chỉ các file KT-02 liệt kê dưới đây được commit.
+
+**Source và test đã đọc:** `src/app.js`, `src/routes/auth.routes.js`, `src/routes/mvp.routes.js`, `src/controllers/auth.controller.js`, `src/services/auth.service.js`, `src/middleware/auth.js`, `src/middleware/authorize.js`, model `TaiKhoan`/`KhachThue`/`ChuTro`, `src/core/api.js`, `src/core/session.js`, `src/layout/modals.js`, `src/main.js`, tab hồ sơ Khách thuê, test KT-01 và các test auth hiện hành. Cả hai endpoint đã được mount tại HEAD trước sửa; không cần DDL.
+
+**File sửa và lý do:** backend `src/services/auth.service.js` phát hành JWT có claim vân tay HMAC ngắn của hash mật khẩu, tạo token mới sau đổi mật khẩu và ghi audit không chứa bí mật; `src/middleware/auth.js` đối chiếu claim với DB, từ chối token cũ/thiếu claim bằng 401 và chặn route Khách thuê cần đổi mật khẩu bằng 403 `PASSWORD_CHANGE_REQUIRED`; `src/routes/mvp.routes.js` nối route PATCH với service; `src/controllers/auth.controller.js` trả trạng thái cần đổi trong profile. Frontend `src/core/session.js` thay token phiên sau đổi; `src/layout/modals.js` lấy profile thật, chỉ hiển thị trường đọc, validate form và chống gửi đôi; `src/main.js` mở form bắt buộc và tải lại phiên sau đổi; `src/modules/tenant/rental-info.tab.js` ghi rõ hồ sơ chỉ đọc. Test mới: `tests/kt02-password-session.test.js`, `tests/kt02-password-session.integration.test.js`, `tests/kt02-profile-password.test.mjs`; cập nhật fixture token trong `tests/kt01-auth-session.test.js` để phản ánh claim mới. Không đổi `src/app.js`, `authorize.js`, schema, `.env` hay API client chung.
+
+**Quy tắc bảo mật:** claim vân tay được tính từ HMAC-SHA-256 với khóa JWT và password hash, cắt còn 16 ký tự; middleware đọc hash từ DB mỗi request và so khớp. Claim chỉ nằm trong payload JWT, không có trường vân tay/hash riêng trong JSON user/profile, log hay DOM. JWT là chuỗi có thể giải mã payload; không xem claim là bí mật. Token cũ thiếu claim bị 401 và cần đăng nhập lại một lần. Với Khách thuê đăng nhập bằng mật khẩu khởi tạo `1`, token mang `mustChangePassword`; chỉ GET profile và PATCH password được qua guard, route khác nhận 403 nên phiên không bị xóa. Chủ trọ không bị áp quy tắc mật khẩu `1`. Sau đổi thành công frontend lưu token mới, người dùng tiếp tục phiên.
+
+| Kiểm chứng | Kết quả |
+|---|---|
+| Backend unit: `node --env-file=.env.test.local scripts/run-test-suite.js unit` | **153/166 đạt, 13 lỗi cũ, 0 skip**; tên 13 lỗi so với baseline trước sửa trùng hoàn toàn, không có lỗi mới. KT-02 unit **4/4**. Lỗi `previousIncidentId` trong baseline Chủ trọ vẫn là lỗi chức năng thật, không sửa/nới assertion. |
+| Frontend: `node --test --test-concurrency=1 tests/*.test.mjs` | **72 đạt, 0 lỗi, 1 skip**; KT-02 **6/6**. |
+| Build: `npm run build` | **PASS**, Vite 5.4.21, 86 modules. |
+| Integration chọn lọc: `node --env-file=test.env.template --env-file=.env.test.local scripts/run-test-suite.js integration kt02-password-session` | **1/1 đạt** trên duy nhất DB disposable `ql_phong_tro_tmp_kt01_ci`, MariaDB `127.0.0.1:3306`. Biến môi trường riêng của lệnh: `TEST_DB_NAME=TEST_DB_ALLOWED_NAME=ql_phong_tro_tmp_kt01_ci`, `TEST_DB_HOST=127.0.0.1`, `TEST_DB_PORT=3306`, `TEST_DB_DISPOSABLE=true`, `TEST_KEEP_DATABASE=false`. Guard kiểm tra DB chưa tồn tại; runner tạo và dọn đúng DB này. |
+| Invariants/DB | 28 nhóm bất biến **sau integration bằng 0**; invariants trước seed không chạy riêng. Trước và sau lượt, `ql_phong_tro_tmp_kt01_ci` không tồn tại, `ql_phong_tro_test` còn 39 bảng; không ghi hoặc kết nối vào `phong_tro`/`phong_tro_copy_ci`. Không chạy migration/seed riêng hay toàn bộ integration. |
+| Phép thử phủ định | Tạm bỏ kiểm mật khẩu hiện tại: test sai mật khẩu cũ đỏ; khôi phục xanh. Tạm bỏ so khớp vân tay: test token cũ 401 đỏ; khôi phục xanh. Tạm bỏ chặn `mustChangePassword`: test 403 đỏ; khôi phục xanh. Không giữ mã đột biến. |
+| `git diff --check`, `node --check` | PASS trên mã và test sau sửa; `git diff --check` cuối lượt sau cập nhật tài liệu cần xác nhận trước báo cáo. |
+| Trình duyệt/mobile | **Người dùng xác nhận checklist trình duyệt KT-02 13/13 đạt, không có mục lỗi**. Tên trình duyệt chưa được cung cấp. Mobile **chưa thử**; tác nhân không tự chạy trình duyệt. |
+
+**Checklist người dùng tự kiểm:** (1) Khách thuê mật khẩu `1` đăng nhập được nhưng chỉ vào profile/form đổi mật khẩu; route khác trả 403 và không mất phiên. (2) Nhập sai mật khẩu cũ, mật khẩu mới thiếu/sai quy tắc, nhấn gửi liên tiếp và lỗi mạng: lỗi rõ, không gửi đôi, dữ liệu form không lộ. (3) Đổi đúng: nhận token mới, vào được chức năng Khách thuê; token cũ ở tab khác nhận 401 và về đăng nhập. (4) Khách thuê dùng mật khẩu khác `1` và Chủ trọ đăng nhập/điều hướng như cũ. (5) Kiểm tra trên mobile và trường hợp refresh/back.
+
+**Tồn đọng đã tách task:** (1) khóa đăng nhập sau 5 lần sai/15 phút cùng quên mật khẩu SĐT; (2) hết phiên sau 30 phút không hoạt động và đổi TTL JWT theo SEC-08; (3) buộc Chủ trọ đổi mật khẩu khởi tạo `1`; (4) giữ nội dung form modal sau HTTP 401. 13 lỗi baseline Chủ trọ còn nguyên. Không có DDL trong KT-02.
+
+**Trạng thái:** `DONE` dựa trên kết quả test tự động và checklist trình duyệt **do người dùng thực hiện**. Mobile chưa thử, tên trình duyệt chưa cung cấp. Đã commit theo nhóm được duyệt, không push/merge, không mở KT-03.
