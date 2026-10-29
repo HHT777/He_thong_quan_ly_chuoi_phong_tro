@@ -19,7 +19,7 @@ function ddlTables() {
 test("canonical DDL and Sequelize models pin utf8mb4_unicode_ci", () => {
   const documented = fs.readFileSync(path.resolve(__dirname, "../../data2.md"), "utf8");
   const migrationDir = path.resolve(__dirname, "../migrations");
-  const migrations = fs.readdirSync(migrationDir).filter((name) => /^0(?:0[4-9]|1[0-7])_.*\.sql$/.test(name));
+  const migrations = fs.readdirSync(migrationDir).filter((name) => /^0(?:0[4-9]|1[0-8])_.*\.sql$/.test(name));
   const definitions = [{ name: "data2.md", source: documented }, ...migrations.map((name) => ({ name, source: fs.readFileSync(path.join(migrationDir, name), "utf8") }))];
   for (const { name, source } of definitions) {
     const tables = [...source.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`([^`]+)`[\s\S]*?;/gi)];
@@ -48,6 +48,8 @@ test("Sequelize maps every documented table and physical column", () => {
   for (const [table, columns] of requiredSchema()) {
     assert.deepEqual([...columns].sort(), expected.get(table).filter((column) => column !== "maPhongDangThue").sort(), `startup columns differ from data2.md: ${table}`);
   }
+  assert.ok(expected.get("YeuCauGiaHan").includes("goiGiaHanThang"));
+  assert.equal(models.YeuCauGiaHan.rawAttributes.goi_gia_han_thang.allowNull, true);
   assert.ok(expected.size >= 25);
   assert.deepEqual(
     ["LichSuGiaHanHopDong", "LichSuSuaHopDong", "LichSuChuyenPhong", "GiaoDichHoanCoc"].filter((table) => !expected.has(table)),

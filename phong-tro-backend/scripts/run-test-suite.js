@@ -184,6 +184,10 @@ async function runIntegration(uploadEnv) {
     await createDisposableDatabase(databaseName);
     createdThisRun = true;
     await resetAndSeed(databaseName);
+    if (process.env.TEST_VERIFY_KT09_MIGRATION === "true") {
+      const verified = spawnSync(process.execPath, ["scripts/verify-migrations.js", "--kt09-existing-disposable"], { cwd: root, env: { ...env, KT09_RUNNER_OWNED: "true" }, stdio: "inherit" });
+      if (verified.status !== 0) return verified.status ?? 1;
+    }
     if (process.env.TEST_CHECK_SEED_INVARIANTS === "true") {
       console.log(`[INVARIANTS seed] name=${databaseName} host=${env.DB_HOST} port=${env.DB_PORT}`);
       const seedInvariant = spawnSync(process.execPath, ["scripts/check-invariants.js"], { cwd: root, env, stdio: "inherit" });

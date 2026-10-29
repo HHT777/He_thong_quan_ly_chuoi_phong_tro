@@ -1,3 +1,5 @@
+// Legacy full-history verification remains separate from runner-owned KT-09 verification.
+function legacyMain() {
 require("dotenv").config();
 
 const fs = require("node:fs");
@@ -127,3 +129,43 @@ run().catch((error) => {
   console.error(error.message);
   process.exitCode = 1;
 });
+
+}
+if (require.main === module) {
+  if (process.argv.includes("--kt09-existing-disposable")) verifyRenewalMigration().catch(error => { console.error(error.message); process.exitCode=1; });
+  else legacyMain();
+}
+async function verifyRenewalMigration() {
+  const fs = require("node:fs"), path = require("node:path"), mysql = require("mysql2/promise");
+  const { approvedDisposableTarget } = require("../src/config/testDatabaseSafety");
+  const target = approvedDisposableTarget(process.env, process.env.TEST_DB_NAME);
+  if (process.env.KT09_RUNNER_OWNED !== "true" || process.env.NODE_ENV !== "test" || process.env.DB_NAME !== target.database || !process.env.UPLOAD_TEST_SESSION_ROOT) throw new Error("KT-09 migration verification requires the guarded runner session");
+  const c = await mysql.createConnection({ host: target.host, port: target.port, user: process.env.TEST_DB_USER, password: process.env.TEST_DB_PASSWORD ?? "", database: target.database, multipleStatements: true });
+  try {
+    const [[{ version }]] = await c.query("SELECT VERSION() version");
+    const [[{ count }]] = await c.query("SELECT COUNT(*) count FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'");
+    if (Number(count) !== 39) throw new Error("KT-09 expected 39 tables");
+    const [before] = await c.query("SELECT maYeuCau, maHopDong, ngayKetThucDeXuat FROM YeuCauGiaHan ORDER BY maYeuCau");
+    const [[{ populated }]] = await c.query("SELECT COUNT(*) populated FROM YeuCauGiaHan WHERE goiGiaHanThang IS NOT NULL");
+    if (Number(populated)) throw new Error("Refusing migration rollback on populated package data");
+    const migration = fs.readFileSync(path.join(__dirname, "../migrations/018_renewal_request_package.sql"), "utf8");
+    const rollback = fs.readFileSync(path.join(__dirname, "../migrations/rollback/018_renewal_request_package.sql"), "utf8");
+    await c.query(rollback); await c.query(rollback);
+    await c.query(migration); await c.query(migration);
+    const [[column]] = await c.query("SELECT DATA_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='YeuCauGiaHan' AND COLUMN_NAME='goiGiaHanThang'");
+    if (column.DATA_TYPE !== "tinyint" || column.IS_NULLABLE !== "YES" || column.COLUMN_DEFAULT != null && column.COLUMN_DEFAULT !== "NULL") throw new Error("Unexpected package column definition");
+    await c.beginTransaction();
+    try {
+      for (const value of [6, 12, null]) await c.query("UPDATE YeuCauGiaHan SET goiGiaHanThang=? LIMIT 1", [value]);
+      let rejected = false;
+      try { await c.query("UPDATE YeuCauGiaHan SET goiGiaHanThang=7 LIMIT 1"); } catch (e) { if (/constraint|check/i.test(e.message)) rejected = true; else throw e; }
+      if (!rejected) throw new Error("Package constraint accepted 7");
+    } finally { await c.rollback(); }
+    const [after] = await c.query("SELECT maYeuCau, maHopDong, ngayKetThucDeXuat FROM YeuCauGiaHan ORDER BY maYeuCau");
+    if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error("Migration changed legacy request data");
+    const [[{ remaining }]] = await c.query("SELECT COUNT(*) remaining FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'");
+    if (Number(remaining) !== 39) throw new Error("Migration changed table count");
+    console.log(JSON.stringify({ migration: "018", version, database: target.database, passes: 2, rollbackPasses: 2, tables: 39, invalidPackageRejected: true, legacyRowsPreserved: before.length }));
+  } finally { await c.end(); }
+}
+module.exports = { verifyRenewalMigration };

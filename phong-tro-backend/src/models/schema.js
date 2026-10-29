@@ -140,7 +140,7 @@ const SuCo = sequelize.define("SuCo", {
   nguoi_tiep_nhan_id: ref("nguoiTiepNhanId", true), nguoi_xoa_id: ref("nguoiXoaId", true), ma_nguoi_gui: ref("maNguoiGui"), ma_phong: ref("maPhong"),
   ma_su_co_truoc: ref("maSuCoTruoc", true),
 }, opts("SuCo"));
-const YeuCauGiaHan = sequelize.define("YeuCauGiaHan", { ma_yeu_cau: id("maYeuCau"), ngay_ket_thuc_de_xuat: { type: DataTypes.DATEONLY, field: "ngayKetThucDeXuat", allowNull: false }, ma_hop_dong: ref("maHopDong") }, opts("YeuCauGiaHan"));
+const YeuCauGiaHan = sequelize.define("YeuCauGiaHan", { ma_yeu_cau: id("maYeuCau"), ngay_ket_thuc_de_xuat: { type: DataTypes.DATEONLY, field: "ngayKetThucDeXuat", allowNull: false }, goi_gia_han_thang: { type: DataTypes.TINYINT.UNSIGNED, field: "goiGiaHanThang", allowNull: true, validate: { isIn: [[6, 12]] } }, ma_hop_dong: ref("maHopDong") }, opts("YeuCauGiaHan"));
 const YeuCauTraPhong = sequelize.define("YeuCauTraPhong", {
   ma_yeu_cau: id("maYeuCau"), ma_hop_dong: ref("maHopDong"), ngay_tra_du_kien: { type: DataTypes.DATEONLY, field: "ngayTraDuKien", allowNull: true },
   ngay_tra_da_duyet: { type: DataTypes.DATEONLY, field: "ngayTraDaDuyet", allowNull: true }, ly_do_tra_som: { type: DataTypes.STRING(1000), field: "lyDoTraSom", allowNull: true },

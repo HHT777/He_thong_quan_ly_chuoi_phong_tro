@@ -339,6 +339,8 @@ constraint `ck_SuCo_5` check (`daXoa` = false or (`trangThai` = 'CHO_TIEP_NHAN' 
 
 create table `YeuCauGiaHan` (
 `ngayKetThucDeXuat` date not null,
+`goiGiaHanThang` tinyint unsigned null,
+constraint `ck_YeuCauGiaHan_goiGiaHanThang` check (`goiGiaHanThang` is null or `goiGiaHanThang` in (6,12)),
 `maYeuCau` varchar(36) not null,
 constraint `fk_YeuCauGiaHan_maYeuCau` foreign key (`maYeuCau`) references `YeuCau` (`maYeuCau`),
 `maHopDong` varchar(36) not null,
