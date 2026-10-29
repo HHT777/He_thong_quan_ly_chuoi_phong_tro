@@ -98,17 +98,17 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | management.routes.js | DELETE | /thu-chi/:id | P2-2: xóa mềm thu chi |
 | meterReading.routes.js | GET | /me/meter-reading-context | KT-07: KHACH_THUE; JWT contract/room, oldest eligible period, M+1 bill locks including draft; no deadline fiction |
 | meterReading.routes.js | POST | /me/meter-reading-ocr-previews | KT-07: KHACH_THUE; reject client scope, signed recognized OCR bound actor/tenant/contract/room/period/value |
-| meterReading.routes.js | POST | /meter-readings/ocr-previews | P2-2: OCR Chủ trọ |
+| meterReading.routes.js | POST | /meter-readings/ocr-previews | KT-08A: CHU_TRO; buffer multipart then assert owned room before disk/OCR/token; service rechecks room; cleanup retains referenced evidence |
 | meterReading.routes.js | POST | /me/meter-readings | KT-07: KHACH_THUE image-only; reject manual value, token/period/scope checks, contract lock serializes submissions; owner routes unchanged |
-| meterReading.routes.js | POST | /meter-readings/ocr-submit | P2-2: Chủ trọ ghi OCR |
-| meterReading.routes.js | GET | /meter-readings | P2-2: danh sách chỉ số |
-| meterReading.routes.js | GET | /meter-readings/:readingId | P2-2: chi tiết chỉ số |
-| meterReading.routes.js | PATCH | /meter-readings/:readingId | P2-2: sửa chỉ số |
-| meterReading.routes.js | DELETE | /meter-readings/:readingId | P2-2: xóa chỉ số |
-| meterReading.routes.js | POST | /meter-readings/:readingId/confirmations | P2-2: xác nhận chỉ số |
-| meterReading.routes.js | POST | /meter-readings/:readingId/correction-requests | P2-2: yêu cầu sửa |
-| meterReading.routes.js | POST | /meter-readings/manual | P2-2: ghi tay |
-| meterReading.routes.js | GET | /private-files/:id | P2-2: ảnh riêng tư |
+| meterReading.routes.js | POST | /meter-readings/ocr-submit | KT-08A: CHU_TRO controller guard; signed room ownership preflight and inside transaction, manual OCR fallback unchanged |
+| meterReading.routes.js | GET | /meter-readings | KT-08A: owner building scope always applied; foreign/missing buildingId or roomId filter 404; tenant KT-07 scope unchanged |
+| meterReading.routes.js | GET | /meter-readings/:readingId | KT-08A: owner assertOwned meterReading; foreign/missing opaque 404; tenant KT-07 scope unchanged |
+| meterReading.routes.js | PATCH | /meter-readings/:readingId | KT-08A: CHU_TRO + assertOwned meterReading before writes and in transaction |
+| meterReading.routes.js | DELETE | /meter-readings/:readingId | KT-08A: CHU_TRO + assertOwned meterReading before soft-delete and in transaction |
+| meterReading.routes.js | POST | /meter-readings/:readingId/confirmations | KT-08A: CHU_TRO + assertOwned meterReading before confirmation and in transaction |
+| meterReading.routes.js | POST | /meter-readings/:readingId/correction-requests | KT-08A: owner assertOwned; own request retains existing schema-not-supported 409, no new feature |
+| meterReading.routes.js | POST | /meter-readings/manual | KT-08A: CHU_TRO; active tenant contract and room must be owned, before create and in transaction |
+| meterReading.routes.js | GET | /private-files/:id | KT-08A: JWT; owner assertOwned meterReading before evidence path/file; tenant KT-07 scope unchanged |
 | mvp.routes.js | PATCH | /account/password | P2-3: tự đổi mật khẩu |
 | mvp.routes.js | POST | /accounts | G1 `5041074` |
 | mvp.routes.js | PATCH | /accounts/:id/status | G1 `5041074` |

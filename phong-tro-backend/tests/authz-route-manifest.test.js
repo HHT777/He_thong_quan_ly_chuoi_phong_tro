@@ -42,6 +42,10 @@ test("authz route manifest: inventory changes require explicit review", () => {
     assert.ok(meterRoutes.includes(`"${route}", authorize("KHACH_THUE")`));
     assert.ok(matrix.includes(`| meterReading.routes.js | ${route.includes("context") ? "GET" : "POST"} | ${route} | KT-07:`));
   }
+  assert.ok(meterRoutes.includes('"/meter-readings/ocr-previews", authorize("CHU_TRO"), ownerUpload.single("file"), uploadErrorHandler, storeOwnedPreview'));
+  for (const route of ["/meter-readings/ocr-previews", "/meter-readings/ocr-submit", "/meter-readings", "/meter-readings/:readingId", "/meter-readings/:readingId/confirmations", "/meter-readings/:readingId/correction-requests", "/meter-readings/manual", "/private-files/:id"]) {
+    assert.ok(matrix.split("\n").some((line) => line.includes(`| meterReading.routes.js |`) && line.includes(`| ${route} | KT-08A:`)));
+  }
   assert.ok(matrix.includes("| mvp.routes.js | GET | /me/billing-summary | KT-05 UC-12:"));
   assert.match(matrix, /^\| mvp\.routes\.js \| GET \| \/me\/contracts\/:contractId\/deposit \| KT-04 FR-049:/m);
   assert.match(matrix, /^\| mvp\.routes\.js \| GET \| \/dashboard\/insights \| UI-2a FR-132\/158:/m);

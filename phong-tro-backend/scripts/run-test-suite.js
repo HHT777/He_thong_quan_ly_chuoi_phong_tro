@@ -8,6 +8,7 @@ const bcrypt = require("bcryptjs");
 const mysql = require("mysql2/promise");
 const { applyTestAuthDefaults } = require("../src/config/environment");
 const { approvedDisposableTarget } = require("../src/config/testDatabaseSafety");
+const { withUploadProtection } = require("./upload-test-session");
 
 const root = path.resolve(__dirname, "..");
 const testsDir = path.join(root, "tests");
@@ -155,15 +156,16 @@ async function waitUntilReady(baseUrl, server) {
   throw new Error("Integration server did not become ready within 30 seconds");
 }
 
-async function runIntegration() {
+async function runIntegration(uploadEnv) {
   const databaseName = safeDatabaseName();
   const selectedTests = testFiles(true);
   required("TEST_NEW_ACCOUNT_PASSWORD");
   const port = Number(process.env.TEST_PORT || 3101);
   const baseUrl = process.env.TEST_BASE_URL || `http://127.0.0.1:${port}`;
-  const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), "qlpt-integration-"));
+  const uploadDir = uploadEnv.UPLOAD_DIR;
   const env = applyTestAuthDefaults({
     ...process.env,
+    ...uploadEnv,
     NODE_ENV: "test",
     DB_HOST: "127.0.0.1",
     DB_PORT: process.env.TEST_DB_PORT,
@@ -195,16 +197,18 @@ async function runIntegration() {
     const invariant = spawnSync(process.execPath, ["scripts/check-invariants.js"], { cwd: root, env, stdio: "inherit" });
     return invariant.status ?? 1;
   } finally {
-    if (server && server.exitCode === null) server.kill();
-    fs.rmSync(uploadDir, { recursive: true, force: true });
+    if (server && server.exitCode === null) await new Promise((resolve) => { server.once("exit", resolve); server.kill(); });
     if (createdThisRun && process.env.TEST_KEEP_DATABASE !== "true") await dropTestDatabase(databaseName);
   }
 }
 
 async function main() {
-  if (mode === "unit") process.exitCode = runNodeTests(testFiles(false));
-  else if (mode === "integration") process.exitCode = await runIntegration();
-  else throw new Error("Usage: node scripts/run-test-suite.js <unit|integration>");
+  process.exitCode = await withUploadProtection(async (session) => {
+    const env = applyTestAuthDefaults({ ...process.env, ...session.env });
+    if (mode === "unit") return runNodeTests(testFiles(false), env);
+    if (mode === "integration") return await runIntegration(env);
+    throw new Error("Usage: node scripts/run-test-suite.js <unit|integration>");
+  });
 }
 
 if (require.main === module) main().catch((error) => {
