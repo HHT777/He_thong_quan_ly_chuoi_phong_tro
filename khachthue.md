@@ -1,6 +1,6 @@
 # KẾ HOẠCH TRIỂN KHAI CHỨC NĂNG KHÁCH THUÊ — CODEX TASKS
 
-> Trạng thái: **KT-00 đến KT-07 DONE**. Người dùng xác nhận “đạt KT06 và 07”; ghi nhận và giới hạn nghiệm thu tại §18.10. KT-06 là chore test đối chiếu + nút cập nhật số liệu (§17); KT-07 gửi ảnh/OCR không nhập tay (§18). Chỉnh nhỏ ảnh/phóng to trong lượt đóng đã kiểm tự động, chưa có kết quả kiểm lại trình duyệt riêng. Không triển khai KT-08.
+> Cập nhật hiện hành: **KT-09 DONE** theo xác nhận người dùng DB đã kết nối lại và test đạt; commit/giới hạn nghiệm thu tại §20.11. Trạng thái và bằng chứng các task trước xem §6. Chưa triển khai KT-10; tab Trả phòng chỉ là placeholder.
 >
 > Repository: https://github.com/HHT777/He_thong_quan_ly_chuoi_phong_tro
 >
@@ -159,7 +159,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - Đã chốt tại §19.9: ảnh Khách thuê theo thời hạn hợp đồng; giữ vĩnh viễn ảnh đã tham chiếu; không replay sau hết hạn/xác nhận/thay ảnh; không dùng audit_log làm sổ key, cần ledger phải trình DDL riêng. Chỉ guard giữ ảnh tham chiếu thuộc 08A; phần còn lại để 08B, không tự tạo DDL.
 - Test kế thừa KT-07, bổ sung hai Chủ trọ, hai khách/tái sử dụng phòng, ảnh đã lưu sau TTL, restart/replay/cùng key khác nội dung, snapshot và phép thử phủ định. Fixture meter cũ cần chỉnh acceptance theo không nhập tay, không nới assertion; OCR thật vẫn cần nghiệm thu riêng.
 
-### KT-09 Yêu cầu gia hạn hợp đồng — `TODO`
+### KT-09 Yêu cầu gia hạn hợp đồng — `DONE`
 **SRS:** UC-13, FR-087…090, FR-185. **Phụ thuộc:** KT-03.
 
 - Form gói **6 hoặc 12 tháng** theo đúng hợp đồng trạng thái đủ điều kiện; hiển thị ngày hết hạn hiện tại và ngày dự kiến, không tự thay đổi hợp đồng.
@@ -243,7 +243,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 | KT-08 | TODO (phần 08B) | §19 kiểm kê; phần 08A có bằng chứng §19.9, chưa nghiệm thu toàn KT-08 | Chưa commit | Thứ tự 08A → 08B đã chốt; không KT-09 |
 | KT-08A | PENDING_VERIFY | §19.9.5.1: 4 lượt integration chọn lọc đạt, mỗi lượt 28 bất biến trước/sau bằng 0; 5/5 phép thử phủ định (§19.9); unit 201/214 đúng 13 lỗi cũ; frontend 108 đạt/1 skip, build/syntax/diff PASS. Uploads thật và DB test 39 bảng không đổi. §19.9.6: người dùng kiểm trình duyệt **4/6 đạt (dòng 1, 2, 3, 6)** | `026c093` (backend/test/guard); docs: git log | **Dòng 4 và 5 CHƯA kiểm chéo thật** vì DB dev chỉ có một Chủ trọ sở hữu mọi căn; chỉ có bằng chứng tự động, không ghi đạt browser hai dòng này. Tên trình duyệt/mobile chưa cung cấp. Đóng tồn đọng bốn ảnh thử mất, không cần khôi phục/SELECT; giữ backlog chuyển upload ra ngoài repo |
 | KT-08B | TODO | Quyết định mới §19.9 thay các đề xuất chờ cũ ở §19.8 | — | Ảnh tenant theo thời hạn hợp đồng; ảnh tham chiếu giữ vĩnh viễn; không replay sau hết hạn/xác nhận/thay ảnh; không dùng audit làm sổ key, cần ledger thì đề xuất DDL riêng |
-| KT-09 | TODO | — | — | |
+| KT-09 | DONE | §20.11: người dùng xác nhận DB đã kết nối lại và test đạt, yêu cầu đóng/commit; bằng chứng migration018/rollback2 lần, CHECK6/12/NULL,39 bảng, ca gia hạn/28 bất biến tại §20.10. Kiểm lại unit210/223 đúng13 lỗi cũ, frontend121 đạt/1skip, build/syntax/diff PASS | `4705f0e` (migration/schema), `3df13c9` (backend/test/quyền), `5f208bf` (frontend/test); tài liệu xem git log | Browser do người dùng kiểm; legacy NULL và chéo Chủ trọ chưa kiểm thật, chỉ bằng chứng tự động; N/browser/mobile chưa cung cấp rõ. Người dùng tự áp018 dev có Export. Trả phòng placeholder, chưa KT-10 |
 | KT-10 | TODO | — | — | |
 | KT-11 | TODO | — | — | |
 | KT-12 | TODO | — | — | |
@@ -1798,3 +1798,283 @@ Người dùng yêu cầu commit KT-08A. Commit mã/test **026c093** (`fix(FR-06
 Kiểm lại trước commit: unit **201/214**, so đúng tên **13 lỗi cũ** với log guard; frontend **108 đạt/1 skip**, build **PASS**, cached diff/check **PASS**. Không chạy lại integration/không kết nối DB; bằng chứng integration trọn vẹn ở §19.9.5.1 vẫn là lượt xác minh trước. Uploads thật đầu lượt này đã có **1 file** (khác mốc rỗng của lượt trước khi người dùng tiếp tục kiểm browser), chưa chạy test khi phát hiện; không khẳng định nguyên nhân tạo ảnh. Lấy mốc mới trước/sau unit/frontend/build: **1 file**, hash **db5cda83020be259b7844e75a1b4637f27cd21fcc49d933fcfc2e44b7fed41cd**, không đổi. Không ghi/xóa/di chuyển ảnh thật.
 
 Không tự thay nghiệm thu: browser vẫn **4/6 đạt**, dòng 4–5 **chưa kiểm chéo thật**, tên browser/mobile chưa cung cấp; KT-08A **PENDING_VERIFY** theo hồ sơ §19.9.6. Commit lưu kết quả đã có, không tự coi hai dòng đó đạt hoặc đóng task. Bốn ảnh thử mất đã đóng tồn đọng theo xác nhận người dùng; giữ backlog còn lại.
+
+## 20. KT-09 Bước 1 — xác minh yêu cầu gia hạn, chưa triển khai (29/10/2026)
+
+### 20.1 Phạm vi, Git và nguồn đã đọc
+
+**Task / FR / UC:** KT-09 / UC-13, FR-087…090, FR-185; đối chiếu UC-16, BR-21/30/36 và CON-08. Phụ thuộc KT-03; không KT-10. Chỉ đọc source/tài liệu và cập nhật khachthue.md. Không test/build/integration, không import/chạy app, không kết nối DB/OCR, không thao tác uploads, không sửa mã/test/.env hoặc commit/push.
+
+**Git thực tế:** `main`, HEAD `0adf2d8`; năm commit gần nhất `0adf2d8`, `4d8e3f9`, `1dde125`, `e197d77`, `e565af5`. Không khớp kỳ vọng sạch: còn **13 đường dẫn KT-08A/guard** (7 tracked sửa: docs/AUTHZ_MATRIX.md, khachthue.md, scripts/run-test-suite.js, meterReading controller/route/service, authz-route-manifest.test.js; 6 untracked: upload-test-session.js, uploadFilesystem.js và bốn test kt08a-meter-ownership unit/integration, kt08a-upload-http.integration, upload-filesystem). Giữ nguyên tất cả ngoài tài liệu. Người dùng mở lượt nói KT-08A DONE; §6/§19.9.6 trong working tree vẫn PENDING_VERIFY, browser 4/6 đạt, dòng 4–5 chưa kiểm chéo thật. Ghi nhận khác biệt, không tự commit/đóng KT-08A hay ghi hai dòng chưa kiểm thành đạt trong task KT-09.
+
+**Source đã đối chiếu:** SRS UC-13/16, FR-087…090/185, BR-21/30/36; data2.md (HopDong/YeuCau/YeuCauGiaHan/LichSuGiaHanHopDong), models/schema.js + index.js; app.js, routes/mvp.routes.js:246–339, hopDong.routes.js; middleware/auth.js/authorize.js/errorHandler.js; services/contractLifecycle.service.js, hopDong.service.js, ownership.service.js (resource request), propertyAccess.service.js, moveOutRequest.service.js, notification.service.js, systemConfig.service.js; jobs/cron.jobs.js; utils/businessDate.util.js/requestBuildingScope.js/apiResponse.js. Frontend tenant-requests.tab.js, rental-info.tab.js và requests.tab.js của Chủ trọ. Test đã đọc: contract-lifecycle-transfer.integration.test.js, move-out.integration.test.js, request-building-scope.test.js, authz-route-manifest.test.js và kiểm kê authz-phase1.integration.test.js/docs/AUTHZ_MATRIX.md. Đây là kiểm tra tĩnh, không gán kết quả PASS mới.
+
+### 20.2 Endpoint thực tế, quyền và khoảng trống
+
+Mvp router mount `/api/v1` tại app.js, `router.use(auth)` kiểm chữ ký JWT, tài khoản/vai trò/fingerprint và mustChangePassword của KT-01/02. **authorize chỉ kiểm vai trò, không tự kiểm sở hữu.** Không có request controller/service riêng cho create/list/decide: nghiệp vụ đang inline trong mvp.routes.js. Ma trận hiện đánh nhóm request là P2-2, chưa được bảo vệ nhiều Chủ trọ.
+
+| Endpoint | Guard / scope hiện có | ID thiếu/ngoại phạm vi, sai role và việc cần làm |
+|---|---|---|
+| POST `/api/v1/requests` | KHACH_THUE; ma_khach_thue từ JWT. Tự findOne hợp đồng DANG_HIEU_LUC hoặc SAP_HET_HAN; không nhận contractId để chọn; không order nên nhiều hợp đồng chưa xác định rõ | Chủ trọ 403; không có hợp đồng trả 404 thông điệp riêng, không có RESOURCE_NOT_FOUND. tenantId/roomId/contractId không điều khiển truy vấn hiện tại nhưng trường thừa chưa bị từ chối. Chưa thể kiểm chéo ID hợp đồng do API chưa nhận ID |
+| GET `/api/v1/requests` | Có JWT; khách lọc đúng ma_khach_thue; **Chủ trọ where={} đọc toàn hệ thống**. attachRequestRooms chỉ bổ sung ma_phong | Không có :id, không có lọc contract/type/trạng thái tại backend. Lọc căn ở frontend Chủ trọ không bảo mật response. Cần scope theo hợp đồng → phòng → căn ngay server, kể cả một khách có hợp đồng ở hai chủ |
+| PATCH `/api/v1/requests/:id` | CHU_TRO; khóa row yêu cầu và hợp đồng trong transaction, nhưng **không assertOwned** | ID không tồn tại 404 thiếu mã riêng (errorHandler v1 mặc định INTERNAL_ERROR); ID chủ khác có thể duyệt/từ chối nếu thỏa trạng thái. Khách 403. Cần foreign/missing cùng 404 RESOURCE_NOT_FOUND, trước tiết lộ trạng thái hoặc ghi |
+| POST `/api/v1/requests/:id/revoke` | CHU_TRO; moveOutRequestService.revoke không kiểm sở hữu | Dành cho TRA_PHONG, không phải rút gia hạn. Missing REQUEST_NOT_FOUND; foreign có thể ảnh hưởng hợp đồng/phòng của chủ khác. Ghi rủi ro riêng KT-10, chưa đề xuất triển khai nghiệp vụ này trong KT-09 |
+| GET `/api/v1/requests/:id` | **Chưa có route** | Không tự báo đã có chi tiết/404 me-scope. Có thể bổ sung dữ liệu whitelist gia hạn ngay GET list đã có thay vì thêm detail |
+| GET `/api/hop-dong`, `/:id`, `/:id/history` | Roles hopDong.read; list khách theo JWT, detail/history assertOwned từ KT-03 | Đã có khung đọc hợp đồng/lịch sử, foreign/missing RESOURCE_NOT_FOUND; dùng lại, không sửa quyền cho khách ghi hợp đồng |
+| POST `/api/hop-dong/:id/renew` | CHU_TRO qua hopDong.write; khóa trực tiếp | 409 DIRECT_RENEWAL_LOCKED; giữ nguyên, không mở nút gia hạn trực tiếp |
+
+Với path thiếu segment :id, router có thể không match và trả 404 chung, không phải bằng chứng ownership đã thống nhất. Khi triển khai, kiểm rõ ID rỗng trong service, UUID không có, foreign, phản hồi opaque và không thay DB/audit/thông báo. Role sai trả 403 trước đọc/ghi.
+
+**Mức rủi ro:** GET list rò nội dung/khách/phòng/kết quả toàn hệ thống; PATCH chéo Chủ trọ có thể thay ngày kết thúc hợp đồng B, lịch sử và thông báo. Đây là lỗ hổng thật nhìn thấy trong code, tương tự nhóm meter trước KT-08A. ownership.service.js đã map `request` qua YeuCauGiaHan → HopDong → PhongTro → CanTro nên có thể dùng lại, không cần cơ chế quyền mới. Revoke trả phòng cũng thiếu scope nhưng không âm thầm mở KT-10.
+
+### 20.3 Điều kiện, payload, trạng thái và kết quả
+
+**SRS:** chỉ gửi khi SAP_HET_HAN, chưa hết hạn/thanh lý; chọn gói 6/12 theo hợp đồng, nhập nội dung, server lưu CHO_XU_LY và thông báo đúng Chủ trọ; không có yêu cầu chờ thứ hai. Ngày mới khi duyệt = ngày kết thúc hiện tại + gói chọn, không tạo hợp đồng mới, Chủ trọ không chỉnh ngày.
+
+**Hiện trạng create:** payload thực là `{type:"GIA_HAN", content, requestedEndDate:"YYYY-MM-DD"}`. Không có trường months/package. `content || type` cho phép thiếu/rỗng nội dung và mặc định GIA_HAN; không trim/max rõ ràng tại route. requestedEndDate chỉ bị model DATEONLY NOT NULL kiểm, thiếu/sai có thể thành lỗi Sequelize/500 thay vì validation nghiệp vụ. Create cho DANG_HIEU_LUC, chưa kiểm cửa sổ ngày, chưa kiểm 6/12 hay goi_gia_han_cho_phep. HET_HAN/DA_THANH_LY không được chọn, nhưng trạng thái SAP_HET_HAN cũ dù ngày đã qua vẫn có thể được chọn.
+
+**Nguồn trạng thái:** jobs/cron.jobs.js:updateContractStates lấy ngày Việt Nam theo timezone runtime; `contractWarningDays` mặc định **30 ngày**; end < today → HET_HAN, otherwise end ≤ today + warningDays → SAP_HET_HAN. Job được lịch chạy theo contractJobHour mặc định 8. API tạo không refresh/recheck mốc ngày; approve chỉ so enum SAP_HET_HAN, có thể lệch nếu cron chưa chạy. Không có renewal context trả eligible/reason/gói/ngày mới. UI không được tự tính “sắp hết hạn”; ngưỡng 30 ngày vs một tháng lịch vẫn là quyết định chờ từ KT-03, không tự đổi cron trong KT-09.
+
+**Dữ liệu lưu:** YeuCau có ID, ngay_gui, noi_dung (1000), trang_thai CHO_XU_LY/DA_PHE_DUYET/TU_CHOI/DA_RUT, loai_yeu_cau, ma_khach_thue, ly_do_xu_ly, ngay_duyet, nguoi_xu_ly_id/ngay_rut_duyet. YeuCauGiaHan chỉ có ma_yeu_cau PK/FK, ma_hop_dong FK, ngay_ket_thuc_de_xuat NOT NULL: **không lưu gói hoặc ngày cũ lúc gửi**. HopDong.goi_gia_han_cho_phep nullable; validation hợp đồng nhận "6", "12", "6,12" hoặc null; route approve chưa kiểm trường này. Schema không có pending-unique: ix_YeuCau_1 `(maKhachThue,trangThai,loaiYeuCau)` chỉ là index thường, PK detail chỉ chống trùng cùng request ID.
+
+**Duplicate/race:** create không tìm pending trước insert, không khóa hợp đồng, và tìm hợp đồng ngoài transaction. Hai POST có thể tạo hai request/detail/ID khác nhau; client disable button không giải quyết được. Có thể đề xuất khóa cùng hàng hợp đồng trong transaction rồi kiểm pending theo detail.ma_hop_dong + loại/trạng thái trước tạo; mọi writer GIA_HAN phải dùng cùng đường khóa. Cần thống nhất thứ tự lock create/approve để tránh deadlock, giữ transaction chung request/detail/notification/audit. Chưa cần DDL nếu chỉ bảo đảm qua ứng dụng; unique chống mọi writer ngoài ứng dụng là phương án khác phải trình riêng.
+
+**Approve:** PATCH chuẩn hóa DA_DUYET → DA_PHE_DUYET, chỉ xử lý CHO_XU_LY. Khóa request/detail/contract, đòi SAP_HET_HAN và proposedEnd > currentEnd. `contractLifecycle.renewalMonths` suy 6/12 bằng chênh tháng + so ngày từ JS setUTCMonth. Không kiểm gói được phép; ngày do client gửi lúc tạo quyết định ngày mới. Không nhận ngày/giá từ PATCH nên Chủ trọ không sửa ngày ngay ở bước duyệt. Thành công cập nhật cùng HopDong.ngay_ket_thuc và DANG_HIEU_LUC; **không đổi giá thuê/điện/nước/phí/cọc, không lập phiếu hoặc tính lại tiền**. Tạo LichSuGiaHanHopDong (ngày cũ/mới, số tháng, người/ngày duyệt) + audit CONTRACT_RENEWED và REQUEST_DECIDED; báo KET_QUA_YEU_CAU cho đúng tài khoản khách trong cùng transaction. Hai lần duyệt cùng request được row lock/state chặn; lỗi transaction rollback request và hợp đồng. Đây là hai audit theo hai entity/action hiện hành, không tự đổi trong kế hoạch.
+
+**Reject:** reason trim bắt buộc, lỗi 400 REQUEST_REJECTION_REASON_REQUIRED; lưu TU_CHOI, lý do/ngày/người xử lý, audit và thông báo kèm lý do, không đổi hợp đồng. Create hiện **không thông báo Chủ trọ, không audit tạo yêu cầu** trong nhánh gia hạn. Có thể tái dùng notification.createIdempotent/getLandlordAccountForRoom trong transaction cho FR-089, không chọn tất cả Chủ trọ.
+
+**Khách xem kết quả:** GET list trả chính request, gồm trạng thái/lý do/ngày duyệt; chỉ đính ma_phong, không trả detail gia hạn hoặc gói/ngày dự kiến. Ngày và lịch sử được xem qua API hợp đồng/history và thông báo qua inbox hiện có. Frontend tenant-requests hiện là renderFormPage nhập type tự do + requestedEndDate kiểu date + content, chỉ POST, **chưa có list kết quả hay select gói**; rental-info chỉ đọc, chưa có action gia hạn. Màn Chủ trọ requests.tab.js tải toàn bộ rồi lọc scope ở client, approve chỉ gửi status, reject dùng modal reason; chưa hiển thị gói/ngày cũ/ngày mới để đối chiếu.
+
+### 20.4 Cổng quyết định — chưa được tự đổi thời hạn/giá
+
+1. **Nguồn ngày + tương thích payload:** đề xuất POST nhận contractId đã assertOwned, months=6/12 và content; server tính ngày mới, không nhận ngày tùy ý. Có giữ requestedEndDate cũ dưới dạng chỉ kiểm trùng giá trị server hay từ chối hẳn? Chủ trọ vẫn PATCH status/reason như cũ. Có cần persist chính xác gói/ngày cũ để giữ ý định khi hợp đồng bị sửa giữa lúc chờ không? Schema hiện chỉ lưu ngày dự kiến; suy gói từ ngày mới với ngày hiện tại có thể không còn đúng. Nếu cần thêm cột: **dừng trình DDL**, chưa đề xuất tự thêm.
+2. **Cộng tháng cuối tháng/năm nhuận:** helper hiện dùng JS rollover và suy chênh tháng, không có quy tắc clamp ngày cuối tháng. Ví dụ 31/08/2026 + 6 tháng, setUTCMonth tràn sang 03/03/2027; ngày 28/02/2027 cũng không qua phép so hiện tại. Đây là vấn đề thời hạn, cần chủ dự án chốt giữ quy tắc hiện tại hay clamp cuối tháng; không tự sửa helper trước phê duyệt. Test cũ chỉ có 30/09 +6 → 30/03 nên không chứng minh được ranh giới này.
+3. **Gói nullable/malformed:** null nghĩa chưa cấu hình hay mặc định cả 6/12? Đề xuất fail closed/báo liên hệ Chủ trọ khi không có cấu hình rõ; không tự cho cả hai gói hoặc sửa DB.
+4. **Cửa sổ:** đề xuất giữ contractWarningDays runtime, không đổi sang tháng lịch; server kiểm ngày hiện tại/end và trạng thái để không gửi khi đã hết hạn hoặc trạng thái cũ. Nếu cron chưa gắn SAP_HET_HAN dù ngày đã trong cửa sổ, chọn từ chối có lý do hay đồng bộ trạng thái trong transaction? Cần chốt vì liên quan thời điểm đủ điều kiện; không mutate trong GET context.
+5. **Bảo mật Chủ trọ bắt buộc:** xin duyệt scope GET list và PATCH request ngay server; giữ xử lý hợp lệ trên căn mình, whitelist dữ liệu, không chỉ lọc UI. GET/PATCH dùng chung cả TRA_PHONG/đề xuất người ở cùng nên phải có regression hai loại đó, không sửa nghiệp vụ KT-10. Revoke thiếu quyền là backlog riêng; nếu chủ dự án muốn vá cùng thì phải mở phạm vi rõ, chưa thực hiện.
+6. **Nhiều hợp đồng:** hiện findOne không chọn rõ. Đề xuất chọn hợp đồng đã hiển thị trong rental-info rồi gửi ID cho server assertOwned; khách không có quyền tự chỉ định tenant/room/owner. Cần xác nhận duplicate theo từng hợp đồng hay theo một khách trên toàn hệ thống (đề xuất theo hợp đồng gắn request, chờ duyệt).
+
+Giá/tiền giữ nguyên, không thay phiếu cũ. Có thể triển khai không DDL nếu chốt cách dùng ngày dự kiến hiện có và từ chối request stale; yêu cầu lưu gói/ngày cũ bền vững riêng sẽ cần phương án schema được duyệt trước. Do các điểm trên ảnh hưởng thời hạn và luồng duyệt Chủ trọ, **dừng ở Bước 1**, chưa có phạm vi code được phê duyệt.
+
+### 20.5 API và file dự kiến khi được duyệt (chưa sửa)
+
+**Đề xuất API đọc mới, chưa đăng ký:** GET `/api/v1/me/contracts/:contractId/renewal-context`, chỉ KHACH_THUE, không nhận tenantId/roomId từ query/body/header; assertOwned(contract), kiểm chuỗi contract.ma_khach_thue = JWT → phòng → căn. Missing/foreign cùng 404 RESOURCE_NOT_FOUND, sai role 403. Response whitelist dự kiến: `{contractId, currentEndDate, contractStatus, eligible, reasonCode, allowedPackages:[{months,expectedEndDate}], pendingRequest:{id,status}|null}`. Chỉ server tính ngày/gói/cửa sổ; không ghi DB, không lộ khách khác. Lý do cần: GET hợp đồng chưa có eligibility/pending/ngày mới tính theo server, GET request chưa có detail; UI phải tránh tự tính thời hạn. Nếu không duyệt API mới, cần mở rộng endpoint đọc hiện có với cùng thông tin, không làm công thức phía client.
+
+Tái dùng POST/GET/PATCH `/requests`; GET bổ sung whitelist detail gia hạn cho khách theo JWT (requestId/contractId/room/status/content/current/proposed dates và lý do/ngày xử lý phù hợp), giữ response hợp lệ mà Chủ trọ đang dùng. Không thêm API ghi hợp đồng cho khách, không tạo hệ thống request song song.
+
+| File dự kiến | Lý do / giới hạn |
+|---|---|
+| backend src/routes/mvp.routes.js | Delegate gia hạn/context, role/scope GET/PATCH, validation; nhánh trả phòng/đề xuất giữ nghiệp vụ hiện có |
+| backend src/services/renewalRequest.service.js (mới) | Eligibility, packages, server dates theo quyết định được duyệt, khóa chống pending trùng, transaction/thông báo Chủ trọ, whitelist đọc; không service tiền |
+| backend src/services/contractLifecycle.service.js (chỉ nếu được duyệt) | Dùng chung tính ngày/gói, xử lý cuối tháng theo quyết định; không tự đổi quy tắc |
+| backend src/utils/requestBuildingScope.js (nếu cần) | Tái dùng quan hệ request → đúng hợp đồng/phòng; lọc server trước response, không theo mọi căn của cùng một khách |
+| frontend src/modules/tenant/tenant-requests.tab.js | Form gói/context, kết quả/lý do, loading/empty/error/retry/double-submit/401; không đụng nghiệp vụ trả phòng KT-10 |
+| frontend src/modules/tenant/rental-info.tab.js | Action điều hướng gia hạn từ đúng hợp đồng nếu đủ điều kiện server, giữ UI chỉ đọc hợp đồng |
+| frontend src/modules/tenant/tenant-renewal.model.mjs (mới) | Mapping/render/escape/validation UI, chỉ format ngày server, không cộng tháng |
+| frontend src/modules/residents-contracts/requests.tab.js (cần duyệt riêng mức tối thiểu) | Chỉ nếu cần hiển thị gói/ngày để Chủ trọ đối chiếu theo UC-16; không đổi quyết định giá/ngày; chưa sửa |
+| backend tests/kt09-renewal-request.test.js + .integration.test.js (mới) | Validation, scope, race/rollback/history/notification/regression |
+| frontend tests/kt09-renewal-request.test.mjs (mới) | Render state, escape, gói/ngày server, không cho nhập ngày tùy ý, lỗi/401/double-submit |
+| backend tests/contract-lifecycle-transfer.integration.test.js | Fixture/expectation hiện cho tạo request DANG_HIEU_LUC rồi mới chặn approve; khi siết create đúng FR-088 test này phải viết lại theo acceptance mới, không nới assertion để xanh. Chỉ đổi sau khi duyệt |
+| backend tests/authz-route-manifest.test.js + docs/AUTHZ_MATRIX.md | Nếu thêm context route, cập nhật số/digest/phạm vi cùng nhóm/commit; kiểm kê GET/PATCH request nay được bảo vệ |
+| khachthue.md | Quyết định, bằng chứng thật, giới hạn và checklist; giữ backlog cũ |
+
+Không đề xuất sửa schema/migration/data2/.env/service tiền/cron ở Bước 1. ownership/propertyAccess/auth/session/api client/view/tab factory dùng lại, chưa thấy cần thay middleware chung. Phần owner UI tùy nhu cầu được duyệt, không tự mở scope.
+
+### 20.6 Kế hoạch test và báo cáo theo §6
+
+- Unit eligibility: DANG_HIEU_LUC còn xa, SAP_HET_HAN hợp lệ, stale hết hạn, HET_HAN/DA_THANH_LY, không hợp đồng; null/malformed gói; thiếu/sai months/content; ngày theo gói server; 29/30/31/cuối tháng/năm nhuận theo quyết định được chốt; không tự đổi giá.
+- Integration: hai khách cùng Chủ trọ, khác Chủ trọ, một khách có hai hợp đồng/hai chủ; JWT scope không bị tenantId/roomId/header ghi đè; missing/foreign cùng 404 và cấu trúc (trừ correlationId), role 403, token hết hiệu lực 401. GET list/đọc không ghi DB. Owner list không trả B; owner A không duyệt/từ chối B, snapshot DB/audit/thông báo bất biến khi từ chối.
+- Pending duplicate: POST tuần tự và hai POST đồng thời, một request/detail chờ đúng hợp đồng; không nhân thông báo. Hai approve đồng thời một thành công; stale request/contract thay ngày trong lúc chờ có kết quả rõ, không âm thầm đổi gói. Fault injection lưu detail/notification/history thất bại rollback toàn bộ.
+- Duyệt/từ chối: ngày đúng gói cho phép, không tạo hợp đồng mới, trạng thái về DANG_HIEU_LUC, giá/điện/nước/phí/cọc/phiếu không đổi; có lịch sử và thông báo đúng người; reason bắt buộc khi từ chối, tenant thấy status/reason, hợp đồng không đổi. Hồi quy Chủ trọ căn mình, TRA_PHONG/đề xuất trên cùng list/PATCH không đổi nghiệp vụ, direct renew vẫn khóa.
+- Frontend: context/date server, chọn gói, pending/accepted/rejected/null/empty, error/retry, giữ text khi lỗi thường, 401 dùng session KT-01 (không mở task phục hồi modal), escape nội dung/lý do/tên, chống double click, mobile/browser do người dùng kiểm sau triển khai.
+- Phủ định dự kiến: bỏ guard SAP_HET_HAN/ngày; bỏ khóa/pending check; bỏ JWT/request ownership GET/PATCH; bỏ package whitelist/server-date binding → test mục tiêu phải đỏ, khôi phục xanh. Nếu chạm filesystem thì chỉ OS-temp và canary uploads thật trước/sau mọi lượt; không vô hiệu hóa guard khi đích là uploads thật.
+- Khi được duyệt: unit giữ đúng 13 baseline theo tên; frontend/build/syntax/diff; integration chỉ runner guarded + disposable được duyệt vắng trước/dọn sau, 28 invariants trước/sau 0. Không kết nối DB trong Bước 1.
+
+**Báo cáo Bước 1:** chỉ khachthue.md thay đổi trong lượt này. Backend unit, integration, invariants, frontend test, build, phép thử phủ định và UI/mobile **CHƯA CHẠY theo yêu cầu**; regression chỉ đọc source/test, chưa chứng minh động. DB dev/thật/test và uploads **KHÔNG đụng đến**. KT-09 chưa triển khai, giữ TODO; **BLOCKED triển khai** tới khi chủ dự án duyệt phạm vi và quyết định tại §20.4. Không làm KT-10/commit/push. Dừng chờ duyệt.
+
+### 20.7 Bước 2 được duyệt — cổng chặn lưu gói trước khi triển khai (29/10/2026)
+
+**Git trước khi bắt đầu:** nhánh main, HEAD `519da5b`; KT-08A đã commit mã/test/guard `026c093` và tài liệu `519da5b`. Không còn file KT-08A chưa commit. Working tree chưa hoàn toàn sạch: chỉ `M khachthue.md`, đúng phần §20 và dòng KT-09 Bước 1 được chủ ý giữ ngoài commit KT-08A. Không tự commit/reset/stash/xóa phần này. Lượt này chỉ bổ sung §6/§20.7, không sửa mã/test/.env/schema/migration, không chạy test/build/integration hoặc kết nối DB/OCR, không thao tác uploads.
+
+**Sáu quyết định đã duyệt, thay các đề xuất chờ tương ứng ở §20.4:**
+
+1. Scope server GET/PATCH requests theo căn Chủ trọ, assertOwned trước tiết lộ trạng thái/ghi; foreign/missing cùng 404 RESOURCE_NOT_FOUND, sai role 403; hồi quy mọi loại request dùng chung.
+2. POST gia hạn nhận packageMonths 6/12, server tính ngày; requestedEndDate hoặc trường ngày do client gửi phải bị từ chối 400 với mã riêng.
+3. Cộng tháng lịch, **kẹp ngày cuối tháng** (31/08 +6 → cuối tháng 02, gồm năm nhuận). Đây là quyết định đã chốt, không còn câu hỏi giữ JS rollover.
+4. HopDong.goi_gia_han_cho_phep=null → cả 6/12; có cấu hình → đúng các gói đó. Kiểm SRS/validation đã đọc không thấy định nghĩa null ngược lại; source cũ chưa diễn giải null tại luồng gia hạn, quyết định này bổ sung nghĩa rõ ràng.
+5. Giữ runtime contractWarningDays mặc định 30, server đánh giá ngày và trạng thái thực tại thời điểm gửi/duyệt, không phụ thuộc cờ cron; không sửa cron/ngưỡng. **30 ngày so với một tháng lịch** vẫn là backlog riêng.
+6. Pending duy nhất theo từng hợp đồng bằng transaction/lock, không DDL chỉ để chống trùng. Context chỉ đọc **liệt kê hợp đồng của chính JWT**, không dùng API context nhận contractId tùy ý như đề xuất cũ §20.5; nhiều hợp đồng chọn từ tập được phép, không tin tenantId/roomId. Lúc duyệt kiểm lại điều kiện và tính lại ngày từ ngày hợp đồng hiện tại + **đúng gói khách đã chọn**; không còn hợp lệ →409, không tự hủy pending; giữ hợp đồng và giá, lịch sử/thông báo trong transaction.
+
+**Cổng chặn đã xác minh tĩnh:** models/schema.js:143 và data2.md phần YeuCauGiaHan chỉ có maYeuCau, maHopDong, ngayKetThucDeXuat. Không có packageMonths, gói đã chọn hoặc ngày kết thúc gốc; các migration hiện có không bổ sung cột lưu gói ở bảng này. LichSuGiaHanHopDong.soThang chỉ được tạo **sau duyệt**, không lưu ý định của yêu cầu đang chờ. HopDong.goiGiaHanChoPhep là tập gói được phép, không phải lựa chọn của request. Với quyết định tính lại trên ngày hợp đồng hiện tại, chỉ ngày đề xuất không đủ để giữ lựa chọn.
+
+Ví dụ: request chọn **12 tháng**, ngày hợp đồng lúc gửi **30/10/2026**, lưu ngày dự kiến **30/10/2027**. Sau đó hợp đồng được sửa thành **30/04/2027**, yêu cầu vẫn chờ. Khi đủ cửa sổ tháng 04/2027, suy từ ngày dự kiến cũ và ngày hợp đồng hiện tại sẽ ra **6 tháng**; thực tế đúng gói khách chọn phải là **12 tháng →30/04/2028**. Không được tự đổi ý định 12 thành 6, duyệt theo ngày cũ, hoặc yêu cầu Chủ trọ gửi lại packageMonths thay khách. Dùng nội dung người dùng/audit làm nơi lưu package mà chưa được duyệt cũng đổi hợp đồng dữ liệu, nên chưa thực hiện.
+
+**Đề xuất thiết kế DDL tối thiểu — CHƯA thực hiện, chờ phê duyệt riêng:** chỉ thêm **một cột** vào bảng hiện có, không thêm bảng/index, không bắt buộc thêm ngày gốc vì quy tắc duyệt dùng ngày hiện tại:
+
+```sql
+-- Chỉ minh họa thiết kế để duyệt, KHÔNG phải lệnh đã chạy.
+ALTER TABLE `YeuCauGiaHan`
+  ADD COLUMN `goiGiaHanThang` TINYINT UNSIGNED NULL;
+ALTER TABLE `YeuCauGiaHan`
+  ADD CONSTRAINT `ck_YeuCauGiaHan_goiGiaHanThang`
+  CHECK (`goiGiaHanThang` IS NULL OR `goiGiaHanThang` IN (6, 12));
+```
+
+Nếu được duyệt thiết kế: request mới bắt buộc ghi gói 6/12, server tự tính ngayKetThucDeXuat lúc gửi; duyệt đọc cột gói và tính lại bằng helper clamp. NULL chỉ để giữ dữ liệu legacy, không phải mặc định gói 6/12 của request. **Đề xuất legacy cần chốt:** không tự backfill/suy gói khi thiếu ngày gốc đáng tin; chặn duyệt request thiếu gói với 409 RENEWAL_PACKAGE_MISSING, Chủ trọ từ chối có lý do rồi khách gửi lại. Không tự từ chối/hủy các request cũ hàng loạt. Có thể chọn quy trình xử lý legacy khác, nhưng phải được chủ dự án duyệt.
+
+DDL trên chỉ là thiết kế, migration thật phải idempotent qua INFORMATION_SCHEMA/prepared statement, đồng bộ schema/model/data2/schema contract và kiểm MySQL/MariaDB theo AGENTS.md. Danh sách file phải mở thêm migrations + schema.js/models/index.js (nếu cần metadata) + data2.md + schema-contract test ngoài §20.5. **Duyệt thiết kế không đồng nghĩa cho phép chạy migration trên DB dev/thật**; cần kế hoạch sao lưu/áp dụng và xác nhận riêng. Hiện chưa tạo file migration hoặc sửa schema, chưa kết nối DB nào.
+
+**Báo cáo theo §6:** KT-09 **BLOCKED trước code**, không ghi PENDING_VERIFY vì chưa triển khai. Chỉ khachthue.md cập nhật quyết định và đề xuất review được. Test/unit/integration/invariants/frontend/build/phủ định/browser **CHƯA CHẠY**; không có tác động DB/filesystem upload, không commit/push, không KT-10. Dừng đúng ràng buộc người dùng: “nếu cần lưu riêng gói/ngày gốc: chỉ trình đề xuất để duyệt, không làm”. Cần người dùng duyệt một cột lưu gói và cách xử lý request legacy, hoặc chốt một cách lưu bền vững khác không DDL, trước khi tiếp tục triển khai đồng bộ toàn KT-09.
+
+### 20.8 Bước 2 — triển khai sau phê duyệt DDL, chưa kiểm được DB (29/10/2026)
+
+**Task / FR / UC:** KT-09, UC-13, FR-087…090/185; chỉ các phần shared request được duyệt, không KT-10. **HEAD / branch trước-sau:** `519da5b` / `main`, KT-08A đã commit `026c093`/`519da5b`; đầu lượt chỉ khachthue.md phần KT-09 chưa commit. Không commit/push. Quyết định DDL mới của người dùng mở cổng §20.7: thêm đúng goiGiaHanThang, integer nhỏ nullable, CHECK 6/12/NULL, không default/index/bảng; không backfill. Không cần thêm ngày gốc.
+
+#### 20.8.1 File và thay đổi
+
+| Nhóm / file | Thay đổi thực tế |
+|---|---|
+| data2.md; backend src/models/schema.js | Một cột goiGiaHanThang TINYINT UNSIGNED NULL trong YeuCauGiaHan; model goi_gia_han_thang, validation 6/12, CHECK trong DDL. Số bảng định nghĩa vẫn 39. Không thêm DEFAULT/index/FK khác |
+| backend migrations/018_renewal_request_package.sql; migrations/rollback/018_renewal_request_package.sql (mới) | Forward kiểm cột/CHECK tồn tại qua INFORMATION_SCHEMA/prepared statement; rollback kiểm tồn tại, DROP CONSTRAINT MariaDB / DROP CHECK MySQL, chỉ bỏ CHECK/cột 018. Không CREATE/DROP database trong SQL |
+| backend scripts/verify-migrations.js; scripts/run-test-suite.js | Thêm mode `--kt09-existing-disposable` và cờ TEST_VERIFY_KT09_MIGRATION=true: verifier chỉ dùng DB allowlist do runner đã tạo, không tự CREATE/DROP DB. Chuẩn bị thử rollback hai lần/forward hai lần, CHECK nhận 6/12/NULL và từ chối 7 trong transaction rollback, giữ row legacy, 39 bảng. Chế độ verifier lịch sử mặc định giữ tách riêng, không được chạy cho lượt KT-09 |
+| backend src/models/index.js | Đăng ký association YeuCauGiaHan/YeuCauTraPhong → hopDong và DeXuatBanCungPhong → phongTro cho ownership mapper đã có; không thêm schema FK. Đã báo bổ sung file trước sửa |
+| backend src/services/contractLifecycle.service.js | Helper addRenewalMonths kẹp ngày cuối tháng; renewalMonths dùng chung helper, nhận cả 31/08 +6 →28/29 tháng 02. Giữ audit/lịch sử hiện hành |
+| backend src/services/renewalRequest.service.js (mới) | Context theo JWT, packages null→6/12, eligibility dựa trạng thái và ngày runtime; validate payload, khóa contract rồi kiểm pending; lưu gói/ngày server, request/detail/audit/thông báo đúng Chủ trọ trong transaction; approve revalidate và cộng đúng gói đã lưu vào ngày HIỆN TẠI, không đổi giá; legacy409; whitelist tenant list và owner room scope |
+| backend src/routes/mvp.routes.js | GET me/renewal-context mới KHACH_THUE; POST GIA_HAN reject ngày client/query/header scope, delegate service; GET list scoped server mọi loại; PATCH assertOwned trước trạng thái/ghi, delegate approval gia hạn; giữ PATCH từ chối/thông báo/audit chung và các nhánh duyệt loại khác |
+| backend tests/authz-route-manifest.test.js + docs/AUTHZ_MATRIX.md | Đồng bộ 131 route/digest và scope GET/PATCH/POST request + context. Hai file thuộc cùng nhóm, chưa commit |
+| backend tests/schema-contract.test.js | Khóa cột/mapping nullable, inventory migration đến 018; giữ assert 39 bảng |
+| backend tests/contract-lifecycle-transfer.integration.test.js | Fixture gia hạn gửi packageMonths/contractId; hợp đồng đặt trong cửa sổ thật. Ca cũ cho tạo DANG_HIEU_LUC còn xa rồi mới chặn duyệt đổi thành FR-088 từ chối ngay lúc tạo theo quyết định đã duyệt, không nới assertion |
+| backend tests/kt09-renewal-request.test.js; .integration.test.js (mới) | 9 unit (date/package/eligibility/validation/legacy/scope/pending) và fixture HTTP hai chủ/nhiều khách/nhiều hợp đồng/race/legacy/recompute/snapshot/hồi quy. Integration mới chưa chạy được vào test body |
+| frontend src/modules/tenant/tenant-requests.tab.js; tenant-renewal.model.mjs (mới) | Chọn hợp đồng/gói, ngày server chỉ đọc, trạng thái đủ/không đủ/pending, lịch sử/lý do; không input ngày, thẻ/nhãn/badge/nút theo helper/token có sẵn; escape, draft trong bộ nhớ khi lỗi thường/refresh, gate chống gửi đôi, loading/error/retry/aria-live; session401 dùng API chung. Yêu cầu khác tiếp tục dùng renderFormPage + endpoint cũ, không bổ sung nghiệp vụ trả phòng |
+| frontend src/modules/tenant/rental-info.tab.js | Liên kết mở màn gia hạn; không tự suy điều kiện ở tab hợp đồng |
+| frontend src/modules/residents-contracts/requests.tab.js | Thông báo rõ yêu cầu legacy thiếu gói: không thể duyệt, từ chối để khách gửi lại; vẫn PATCH status/reason như cũ |
+| frontend tests/kt09-renewal-request.test.mjs (mới) | 4 test: ngày server/không nhập ngày, XSS/status/legacy/empty, payload/validation, double-submit/retry |
+| docs/KT09_RENEWAL_MIGRATION.md (mới); khachthue.md | SQL forward/rollback để người dùng tự chạy, SELECT trước/sau chỉ đọc, lưu ý legacy/rollback mất gói; kết quả/bằng chứng/giới hạn lượt này |
+
+**API mới:** GET `/api/v1/me/renewal-context` không query/body hoặc header tenant/room/contract; response `{today, contracts:[{contractId,roomName,buildingName,currentEndDate,contractStatus,eligible,reasonCode,pendingRequest,allowedPackages:[{months,expectedEndDate}]}]}`. Chỉ hợp đồng của JWT. Sai role403. POST gia hạn `{type:"GIA_HAN",contractId,packageMonths:6|12,content}`, contractId phải assertOwned (không phải ID tùy ý có quyền); không nhận tenant/room từ client; ngày do client gửi400 CLIENT_RENEWAL_DATE_FORBIDDEN. Legacy409 LEGACY_RENEWAL_PACKAGE_MISSING, từ chối vẫn được; pending theo hợp đồng chỉ CHO_XU_LY nên từ chối xong gửi lại được. Approve không còn điều kiện409 RENEWAL_NO_LONGER_ELIGIBLE, giữ request chờ để Chủ trọ từ chối, không tự hủy.
+
+**Quyết định đã chốt:** null cấu hình hợp đồng cho cả6/12, explicit chỉ gói đó; cộng tháng **kẹp cuối tháng** và năm nhuận; approve dùng gói lưu + ngày hợp đồng hiện tại, không suy gói từ ngày dự kiến cũ. **Quyết định còn chờ:** 30 ngày runtime so với một tháng lịch, giữ nguyên cron/ngưỡng ở KT-09. GET context không ghi trạng thái; DANG_HIEU_LUC trong cửa sổ được gửi dù cron chưa đổi cờ, stale SAP_HET_HAN đã quá ngày bị từ chối.
+
+#### 20.8.2 Kiểm chứng đã chạy và lỗi môi trường
+
+| Kiểm tra | Kết quả thực tế |
+|---|---|
+| Backend unit | `node --env-file=.env.test.local scripts/run-test-suite.js unit`: **210/223 đạt**, **đúng tên 13 lỗi cũ**, 0 skip, exit1 baseline. Trước KT-09:201/214. KT-09 mới **9/9**. So đầy đủ tên lỗi với log guard KT-08A, không sửa assertion baseline/previousIncidentId |
+| Frontend | `node --test --test-concurrency=1 tests/*.test.mjs` (truyền danh sách tương đương): **112 đạt, 0 lỗi, 1 skip**; trước108/1skip; 4 mới xanh. `npm run build`: **PASS**, 92 modules |
+| Syntax/diff | `node --check` **17 file JS/MJS** sửa/thêm PASS; `git diff --check` PASS. Không mất file tracked/test.env.template |
+| Phủ định không DB | Bỏ scope PATCH, bỏ chặn pending, bỏ kiểm eligibility create, bỏ legacy409 → mỗi test mục tiêu đỏ, khôi phục **9/9 xanh**. Thực hiện bằng module mutant trong bộ nhớ + preload trong OS-temp do upload session cấp, không giữ mã sai trong working tree; test mock sequelize.query để cấm truy vấn DB |
+| Phủ định CHECK | Thay CHECK thành biểu thức luôn đúng khi đọc bản SQL trong tiến trình test → test contract SQL đỏ → khôi phục xanh. **Chỉ là phủ định tĩnh**; thử CHECK thật/giá trị7 trong DB và phủ định constraint động chưa chạy được |
+| Integration/migration | Guard xác nhận ql_phong_tro_tmp_kt01_ci **chưa tồn tại** trước lượt. Runner log CREATE đúng DB tại127.0.0.1:3306, sau đó kết nối mất; có log ý định DROP nhưng không có bằng chứng DROP thành công. Wrapper `read ECONNRESET`; runner kết thúc `connect ECONNREFUSED 127.0.0.1:3306`. Test HTTP, kết quả migration018/rollback/idempotence và CHECK thật **CHƯA XÁC MINH**, không báo pass |
+| Retry/kết thúc DB | Tính lần lỗi đầu và4 lần thử lại cách10giây: đủ **5 lần**, vẫn ECONNREFUSED. Dừng mọi kết nối DB, không khởi động lại XAMPP, không xóa/tạo DB thủ công. **Chưa xác nhận DB disposable đã dọn** hoặc còn trên đĩa. Khi MariaDB hoạt động lại phải kiểm guard; nếu DB còn tồn tại thì dừng, không dùng lại/xóa |
+| Invariants | **CHƯA CHẠY được** 28 nhóm trước/sau; không lấy kết quả KT-08A làm chứng minh KT-09 |
+| Engine/schema runtime | Chưa có kết quả verify MySQL hoặc MariaDB cho018. 39 bảng/mapping được unit kiểm trên source; **chưa xác nhận runtime sau migration**. Không mở kết nối ql_phong_tro_test/phong_tro/phong_tro_copy_ci/DB dev |
+
+Log OS-temp: kt09-unit-initial.log (207/220 ở lúc mới6test), kt09-unit-final.log (210/223), kt09-frontend-initial.log và kt09-frontend-final.log, kt09-build.log và kt09-build-final.log, kt09-integration-initial.log. Frontend/build cuối chạy lại sau bổ sung escape giá trị option gói, vẫn cùng kết quả xanh. Không có thông tin để kết luận nguyên nhân dịch vụ MariaDB dừng; log chỉ chứng minh mất kết nối, không tự gán do migration/runner hoặc hành động người dùng. Lượt verify dừng trước khi có báo cáo018 nên không khẳng định migration đã được áp trong disposable.
+
+**Canary uploads thật trước/sau tất cả lượt unit/frontend/build/integration thất bại và phủ định:** đều **1 file**, tổng SHA-256 **db5cda83020be259b7844e75a1b4637f27cd21fcc49d933fcfc2e44b7fed41cd**. Không thay đổi bytes/tên/số file, không ghi/xóa/di chuyển dữ liệu thật. Root fixture/preload nằm OS-temp. Canary không bảo đảm finally khi kill cưỡng bức/mất điện; backlog chuyển upload ra ngoài repo giữ nguyên. Không OCR thật.
+
+**Giới hạn code/test còn phải kiểm động:** race hai POST, chuỗi legacy409→từ chối→gửi lại, revalidation sau đổi ngày, snapshot mọi loại GET/PATCH, rollback forward hai lần và CHECK thực trên engine, 28 invariants. Fixture HTTP có các assertion nhưng chưa thực chạy nên không dùng làm bằng chứng an toàn nhiều Chủ trọ. Test hồi quy đề xuất dùng đường canonical POST /co-tenants rồi shared GET/PATCH; nhánh POST /requests DE_XUAT_BAN_CUNG_PHONG hiện gọi propose thiếu actorId là khoảng trống có sẵn khi payload đầy đủ (audit cần actor), không tự vá nghiệp vụ ngoài KT-09 trong lượt này.
+
+#### 20.8.3 Áp dụng cho người dùng và checklist trình duyệt
+
+**Không restart ứng dụng KT-09 trên DB dev trước khi tự áp migration018 có sao lưu.** Model/startup schema mới đòi cột mới; tác nhân không được phép áp lên DB dev hoặc các DB được giữ lại. Hướng dẫn và SELECT chỉ đọc trước/sau/rollback ở **docs/KT09_RENEWAL_MIGRATION.md**, trỏ đúng hai file SQL. Rollback xóa thông tin gói, cần backup và ứng dụng tương thích; không tự backfill legacy.
+
+Sau khi môi trường disposable được khôi phục và integration/migration xanh, người dùng tự kiểm:
+
+1. Khách có hợp đồng trong cửa sổ: chọn6 rồi12 tháng, đối chiếu ngày server, gửi thành công; hợp đồng nhiều căn chọn đúng hợp đồng, không có input ngày.
+2. Còn xa/đã hết hạn/không có hợp đồng: lý do/empty rõ, không gửi được; null cấu hình có cả6/12, cấu hình giới hạn chỉ gói được phép.
+3. Gửi hai lần/gửi đồng thời: chỉ một CHO_XU_LY, không nhân thông báo; refresh/lỗi mạng/retry giữ text lỗi thường, không gửi đôi.
+4. Chủ trọ đúng căn duyệt/từ chối; khách thấy kết quả/lý do. Legacy thiếu gói báo rõ409 khi duyệt, từ chối rồi khách gửi lại được.
+5. Hợp đồng đổi ngày trong lúc chờ: duyệt tính lại bằng đúng gói ban đầu, không đổi giá. Không còn điều kiện thì409, không tự hủy pending.
+6. DevTools gửi requestedEndDate/ngày tự nhập bị400; đổi contractId sang khách khác/Chủ trọ khác hoặc ID không có đều404 RESOURCE_NOT_FOUND; Chủ trọ không list/duyệt/từ chối yêu cầu căn khác.
+7. Kiểm cuối tháng/năm nhuận, escape nội dung/lý do, token401 theo KT-01, responsive/mobile và luồng Chủ trọ còn hoạt động. Ghi browser/mobile/thao tác chưa kiểm, không tự coi đã đạt.
+
+**Báo cáo theo §6:** KT-09 **PENDING_VERIFY**. Chỉ code/tài liệu chưa commit; baseline unit giữ nguyên13 lỗi; frontend/build/syntax/diff đạt. Integration/migration/invariants và browser chưa đạt bằng chứng do MariaDB không sẵn sàng; cần người dùng khôi phục dịch vụ/cho biết DB disposable còn hay không, sau đó chạy lại đúng guard. Không cần quyết định nghiệp vụ mới, không KT-10, không commit/push, không tự áp DDL ngoài disposable. Dừng chờ môi trường và nghiệm thu.
+
+### 20.9 Chỉnh giao diện yêu cầu Khách thuê — chỉ frontend (29/10/2026)
+
+**Task / FR / UC:** KT-09, UC-13/FR-087…090/185; chỉ UI /#/tenant/requests. HEAD/branch `519da5b` / `main`, không commit/push. Giữ nguyên các thay đổi KT-09 có sẵn; không sửa backend/service/route/migration/schema/quy tắc gia hạn/màn Chủ trọ. **Quyết định người dùng:** nút “Yêu cầu khác” được thay bằng hai tab “Gia hạn” (mặc định) và “Trả phòng”. Trả phòng thuộc **KT-10**, hiện **chỉ placeholder** “Chức năng yêu cầu trả phòng sẽ có trong bản tiếp theo”, không form/nút gửi, chuyển tab không khởi phát API. Không triển khai KT-10; mô tả renderFormPage cho yêu cầu khác tại §20.8.1 là lịch sử trước quyết định này.
+
+| File sửa/thêm riêng lượt UI | Kết quả |
+|---|---|
+| frontend src/modules/tenant/tenant-requests.tab.js | Hai tab dùng module-tabs/module-tab sẵn có; role tablist/tab/tabpanel, aria-controls/labelledby/selected, roving tabindex, ArrowLeft/Right/Home/End và native Enter/Space. Panel hidden được ẩn cả trên CSS; tab Gia hạn giữ draft khi chuyển tab/lỗi thường, reload có loading/chặn double click; submit khóa fieldset/nút, không gửi khi chưa đủ điều kiện hoặc đang ở placeholder; API/401 dùng chung. Request đang gửi xong khi người dùng chuyển Trả phòng không tự gọi refresh ở placeholder, đợi trở về Gia hạn |
+| frontend src/modules/tenant/tenant-renewal.model.mjs | Dùng formatter **datePadded của view.js**, dd/mm/yyyy. Card thông tin/field dùng form-control, nhãn đúng control, một hợp đồng hiển thị tĩnh, nhiều hợp đồng mới có select; lưới Căn/Phòng/ngày hiện tại/ngày dự kiến server. Chưa chọn gói: “Chọn gói để xem ngày dự kiến”. Banner giải thích reasonCode server, không suy ngày/eligibility ở client; không đủ điều kiện vẫn giữ thông tin và vô hiệu hóa gói/nội dung/nút gửi. Kết quả là card có badge chữ Chờ xử lý/Đã duyệt/Từ chối, gói/ngày/lý do, empty state có kiểu; mọi dữ liệu động escape |
+| frontend src/modules/tenant/tenant-requests.css (mới) | Bố cục scoped .tenant-requests: padding card24px/16px mobile, khoảng cách theo space token, thẻ/nút/form-control/badge/tab dùng hệ UI hiện có, banner dùng nền/border token; không đổi token/global CSS. Control/nút cao tối thiểu44px, select/textarea không tràn; lưới ba cột xuống một cột ở ≤640px. Focus dùng quy tắc chung dự án |
+| frontend tests/kt09-renewal-request.test.mjs | Từ4 lên **13 test**: format ngày có số0, banner/ineligible/disabled, một-nhiều hợp đồng, đủ trạng thái/empty/legacy/lý do và XSS, hai tab/aria/bàn phím/placeholder không form/API, lỗi mạng/retry, giữ draft, reload/submit double click, 401 và chặn submit programmatic khi server nói không đủ điều kiện |
+| khachthue.md | §6/§20.9 kết quả, quyết định placeholder và checklist kiểm lại; không thay kết quả backend/integration lịch sử |
+
+**Kiểm chứng thực chạy:**
+
+- Frontend `node --test --test-concurrency=1 tests/*.test.mjs` (danh sách file tương đương): **121 đạt, 0 lỗi, 1 skip**, trước112 đạt/1skip; test KT-09 **13/13**. Có harness DOM giả kiểm handler/transport, **không coi là kiểm browser thật**.
+- `npm run build`: **PASS**, 93 modules. `node --check` ba file JS/MJS sửa/thêm: **PASS**; `git diff --check`: **PASS**. Log OS-temp: kt09-ui-frontend-final.log, kt09-ui-build.log, kt09-ui-unit.log.
+- Backend unit chỉ kiểm hồi quy, qua runner có upload guard: **210/223 đạt, đúng tên 13 lỗi cũ, 0 skip**, so toàn bộ tên với mốc trước, không sửa assertion/lỗi backend. SHA-256 **257 file backend/schema/ngoài phạm vi**, gồm data2.md, AUTHZ_MATRIX và frontend requests.tab.js Chủ trọ, không đổi so đầu lượt.
+- Phủ định XSS (bỏ escape tên phòng) và double-submit gate trong module mutant bộ nhớ: assertion tương ứng **đỏ**, bản nguyên gốc **xanh**; không sửa file sản phẩm để tạo mutant, không giữ mã sai. Các test dương nằm trong test frontend nói trên.
+- Canary uploads thật trước/sau mỗi lượt frontend/unit/build: **1 file**, hash **db5cda83020be259b7844e75a1b4637f27cd21fcc49d933fcfc2e44b7fed41cd**, không đổi; không ghi/xóa/di chuyển upload thật. Không kết nối DB, không OCR. **Không cần/chưa chạy integration trong lượt UI vì backend không đổi**; khoản kiểm chứng migration/integration/invariants chưa hoàn tất ở §20.8 vẫn còn, không gán thành đã đạt.
+
+**Checklist trình duyệt bổ sung — người dùng tự kiểm, tác nhân chưa chạy:**
+
+1. Mặc định Gia hạn; card/tiêu đề có padding, control có kiểu, nút primary/secondary rõ; một hợp đồng tĩnh, nhiều hợp đồng có select.
+2. Ngày hiển thị **31/03/2027** và cùng dd/mm/yyyy ở kết quả; chưa chọn gói có lời nhắc, chọn6/12 hiển thị đúng ngày API, không ô nhập ngày.
+3. Hợp đồng chưa đủ điều kiện: banner có lý do, thông tin vẫn thấy, gói/nội dung/gửi disabled; vẫn chọn được hợp đồng khác.
+4. Kết quả rỗng/Chờ xử lý/Đã duyệt/Từ chối có badge chữ và lý do; nội dung dài/HTML hiển thị an toàn.
+5. Chuyển Trả phòng: chỉ thông báo bản tiếp theo; DevTools Network không có request mới do tab, không form/nút gửi. Quay lại Gia hạn giữ nội dung chưa gửi. Kiểm phím Tab, mũi tên, Home/End, Enter/Space, focus nhìn thấy.
+6. Lỗi mạng khi tải/gửi: thông báo + retry, giữ nội dung/gói khi lỗi gửi; bấm nhanh reload/gửi không nhân request. 401 theo phiên KT-01.
+7. Mobile/màn hình hẹp: lưới xếp dọc, textarea/select không tràn ngang, nút đủ lớn. Báo tên browser/mobile và mục lỗi/chưa kiểm.
+
+**Kết luận theo §6:** KT-09 giữ **PENDING_VERIFY**. Chỉ5 file trên thay đổi trong lượt này, không sửa API/backend hay làm form trả phòng KT-10. Chưa có ảnh chụp/nghiệm thu trực tiếp browser/mobile; không tự ghi đạt. Không commit/push, dừng chờ kiểm UI.
+
+### 20.10 Lượt đề nghị đóng KT-09 — test đạt, chưa đóng do MariaDB mất kết nối trong cleanup (29/10/2026)
+
+**Task / FR / UC:** chỉ đóng KT-09, UC-13/FR-087…090/185; không KT-10. **HEAD/branch:** `519da5b` / `main`, không đổi, chưa stage/commit/push/merge. Đầu lượt các file sửa/thêm đúng nhóm KT-09 backend/migration/schema/test, frontend và tài liệu; không có file KT-07 sửa hiển thị cần tách, không có file ngoài phạm vi. models/index.js có association phục vụ ownership chung nên giữ nguyên file trong nhóm schema/models, không tách hunk. Chưa thực hiện kế hoạch commit vì điều kiện bước2/3 chưa hoàn tất.
+
+**Nghiệm thu do người dùng thực hiện:** người dùng cho biết đã kiểm browser và trả lời **“đã đạt hết”**. Ghi nhận các mục đã kiểm đều đạt; không tự suy 10/10 khi thông tin trước đó nêu rõ **legacy NULL chưa kiểm thật do không có dữ liệu cũ; chéo Chủ trọ chưa kiểm thật do chỉ có một tài khoản**. Hai mục này chỉ có bằng chứng tự động của fixture hai Chủ trọ/legacy. Số dòng N/10, tên browser và mobile chưa được cung cấp rõ; không ghi mobile đạt. Người dùng xác nhận **đã tự áp migration018 lên DB dev, đã Export dự phòng**; tác nhân không kết nối DB dev và không tự xác minh/ap dụng migration ở đó.
+
+#### 20.10.1 Các lượt runner và sửa fixture
+
+Mọi lượt đều qua run-test-suite.js có guard với đích duy nhất ql_phong_tro_tmp_kt01_ci TCP127.0.0.1:3306, TEST_DB_DISPOSABLE=true/TEST_DB_ALLOWED_NAME khớp, upload root OS-temp. Guard xác nhận database vắng trước từng CREATE; không DROP thủ công hoặc đổi tên DB để né lỗi. Cờ TEST_VERIFY_KT09_MIGRATION=true chạy verifier mới trên DB do chính runner tạo. Không chạy verifier lịch sử mặc định, không OCR.
+
+| Lượt / log OS-temp | Kết quả và cleanup thực tế |
+|---|---|
+| kt09-close-integration.log | Lỗi bootstrap `Table 'ql_phong_tro_tmp_kt01_ci.taikhoan' already exists` dù schema vắng trước CREATE. Runner dọn DB vừa tạo, guard xác nhận vắng sau; metadata InnoDB của đúng disposable sau dọn rỗng. Source chỉ có một CREATE TaiKhoan; chưa đủ bằng chứng xác định nguồn gốc dấu vết môi trường, không tự kết luận do mã gia hạn |
+| kt09-close-integration-retry.log | Verifier018 **đạt**: MariaDB10.4.32, forward2/rollback2,39 bảng, invalidPackageRejected=true, giữ3 dòng legacy. Integration đỏ do fixture đặt DA_THANH_LY thiếu ngayThanhLy (CHECK ck_HopDong_6); DB dọn, guard xác nhận vắng |
+| kt09-close-integration-fixture.log | Bổ sung ngay_thanh_ly khi fixture DA_THANH_LY và xóa khi trở lại DANG_HIEU_LUC; **không đổi assertion/schema/quy tắc sản phẩm**. Ca HTTP **1/1 đạt**, invariants28 nhóm trước/sau0, runner exit0; DB dọn và guard xác nhận vắng |
+| kt09-close-integration-final.log | Bổ sung duyệt gói6 qua HTTP và3 ca ngày đặc biệt qua production service + DB, clock giả chỉ ở tiến trình test, transaction rollback mỗi ca. Assertions xanh nhưng process test giữ pool với timestamp tương lai; đã dừng **chỉ child test PID18456** sau kiểm parent/command để runner finally dọn DB. Guard xác nhận DB vắng sau. Không coi lượt bị dừng này là đạt hậu kiểm |
+| kt09-close-integration-verified.log | Thêm test.after sequelize.close() để teardown pool sau clock giả; **ca KT-09 1/1 đạt**, verifier018 đạt, 28 nhóm invariants trước/sau đều0. DROP cuối lượt chờ **Closing tables** (connection221, đã quan sát160 giây), sau đó runner **exit1, read ECONNRESET**; guard hậu kiểm **connect ECONNREFUSED 127.0.0.1:3306**. Có footer uploads after/hash không đổi, nhưng **không có bằng chứng DB đã dọn**. Dừng không thử lại theo yêu cầu người dùng |
+
+Chỉ sửa thêm **tests/kt09-renewal-request.integration.test.js** và tài liệu trong lượt đóng: dữ liệu fixture thanh lý hợp lệ, khẳng định duyệt6 tháng, ca calendar và teardown test. Không sửa mã sản phẩm hay nới assertion. Ba ca calendar:31/08/2026+6→28/02/2027,31/08/2027+6→29/02/2028,29/02/2028+12→28/02/2029; gọi service thật/ghi DB trong transaction rồi rollback, không phải đổi clock của backend HTTP hoặc máy. Lịch sử số tháng/ngày mới được đối chiếu trong cùng transaction.
+
+Ca KT-09 xuyên suốt đã kiểm: gói6/12, ngày client400, null/gói hạn chế, ngoài cửa sổ/hết hạn/thanh lý, duplicate/concurrent chỉ1 request, nhiều hợp đồng/hai khách/hai chủ, owner list/PATCH opaque404 và snapshot không ghi khi từ chối, duyệt tính lại từ ngày hiện tại/không đổi giá, stale409 giữ pending, legacy409→từ chối→gửi lại, lý do và thông báo; hồi quy TRA_PHONG và đề xuất người ở cùng qua shared PATCH, direct renew vẫn409, token401. Đây là **một ca** nhiều assertion, không tăng số test theo checkpoint. Suite contract-lifecycle-transfer riêng **chưa chạy lại trong lượt đóng** vì chưa được chạy DB tiếp sau cleanup đang chờ.
+
+#### 20.10.2 Bộ kiểm tổng, uploads và DB được giữ lại
+
+- Backend unit **210/223 đạt, đúng tên13 lỗi cũ,0skip**, so toàn bộ tên với log guard KT-08A; frontend **121 đạt/1skip**; build **PASS**, syntax17 file và git diff --check **PASS**. Log OS-temp kt09-close-unit.log, kt09-close-frontend.log, kt09-close-build.log. Không sửa lỗi Chủ trọ/previousIncidentId hoặc assertion baseline.
+- Uploads thật đầu lượt/sau các lượt runner, unit/frontend/build và lần đọc độc lập: **1 file**, hash **db5cda83020be259b7844e75a1b4637f27cd21fcc49d933fcfc2e44b7fed41cd** không đổi. Footer runner cuối và wrapper sau lỗi cũng xác nhận cùng mốc; canary đạt không đồng nghĩa DROP đạt. Không ghi/xóa/di chuyển upload thật.
+- ql_phong_tro_test kiểm bằng transaction READ ONLY: **39 bảng**, hash dữ liệu **4ab00d659c9d20d7ed0ac4383988a64bbc9845ebc652265ec3a6097d866879c0**, hash schema **4b2230d3e9ccf23b4936be9e0cf33b7e7848dab89b22d10e6373911e669f0f92**. Snapshot đầu và hậu kiểm các lượt đầu trùng nhau; **lần snapshot cuối sau lượt calendar bị `Query inactivity timeout`**, nên chưa khẳng định hậu kiểm cuối đã hoàn thành. Không có lệnh ghi vào DB này; không kết nối DB dev/phong_tro/phong_tro_copy_ci.
+- Dừng các lượt DB tiếp theo sau timeout; khi runner báo mất kết nối thì **không thử kết nối lại**. Không tự restart XAMPP, KILL SQL, xóa thư mục DB hoặc tạo DB mới. Cuối lượt runner và client đọc snapshot đều đã thoát lỗi; không còn tuyên bố cleanup đang chạy hoặc đã thành công. Chưa đủ bằng chứng kết luận vì sao MariaDB mắc Closing tables rồi mất kết nối; không đổ lỗi cho nghiệp vụ hoặc khẳng định môi trường ổn định.
+
+#### 20.10.3 Điểm dừng và backlog giữ nguyên
+
+**KT-09 vẫn PENDING_VERIFY, chưa DONE và chưa commit.** Điều kiện người dùng yêu cầu bước2/3 xanh chưa thỏa vì chưa chứng minh cleanup/DB vắng và snapshot cuối. Cần kiểm tra tình trạng MariaDB/cleanup đang chờ, sau đó mới tiếp tục từ guard; nếu DB còn tồn tại thì dừng không dùng lại/xóa. Không thử lặp nhiều lần khi mất kết nối, không mở KT-10. Việc user đã áp018 DB dev được ghi nhận riêng, không cho phép agent sửa DB dev.
+
+Giữ backlog:30 ngày so với một tháng lịch; **kẹp cuối tháng đã chốt** (ghi nhận, không phải quyết định còn thiếu); legacy thiếu gói cần Chủ trọ từ chối; KT-08B idempotency/tách ảnh tạm-minh chứng/xem ảnh lịch sử; chuyển upload ra ngoài repo; canary không bảo đảm mất điện/kill; gộp nợ sau thanh lý và bốn khác biệt /debt–billing-summary; thiếu snapshot đơn giá/sản lượng; hoàn vượt cọc vs CHECK, cọc>0 vs≥0; co-tenants list toàn hệ thống;13 lỗi Chủ trọ; bốn việc tách KT-02; fixture meter cũ, kỳ khóa bởi phiếu M+1 không có đường gỡ; OCR thật chưa kiểm. Hai mục browser legacy/cross-owner không được ghi đạt kiểm thật chỉ từ test tự động.
+
+### 20.11 Đóng và commit KT-09 theo xác nhận người dùng (29/10/2026)
+
+**Task / FR / UC:** KT-09 / UC-13, FR-087…090/185. Người dùng xác nhận nguyên văn: **“db đã kết nối lại và test đạt hãy commit KT09 và đánh done”**. Theo xác nhận/ủy quyền này, KT-09 chuyển **DONE**, thay kết luận chờ môi trường của §20.10. Các lỗi môi trường, lần dừng và kết quả chưa hoàn tất trước đó được giữ làm lịch sử, không sửa thành đã đạt ở chính những lượt đó.
+
+**Nguồn bằng chứng:** các kết quả test nghiệp vụ/migration/28 invariants tại §20.10 do tác nhân đã chạy; việc DB phục hồi và test sau phục hồi đạt là **người dùng xác nhận**. Lượt commit không chạy lại integration, tạo/xóa DB, truy vấn DB dev hay các DB được giữ lại; không tự ghi đã kiểm lại cleanup/snapshot SQL sau phục hồi khi chưa chạy. Migration018 trên DB dev do **người dùng tự áp, có Export dự phòng**, không phải tác nhân áp. MySQL8 chưa được kiểm động018 trong các lượt này; kết quả engine thực được ghi là MariaDB10.4.32.
+
+**Nghiệm thu trình duyệt:** người dùng trước đó trả lời “đã đạt hết”; ghi các mục đã kiểm đều đạt. **Legacy NULL** (không có dữ liệu cũ) và **chéo Chủ trọ** (chỉ một tài khoản) vẫn **chưa kiểm thật, chỉ có bằng chứng tự động**. Không tự suy thành10/10 hoặc mobile đạt; N/10, tên browser, trạng thái mobile chưa cung cấp rõ. Tab Trả phòng tiếp tục chỉ placeholder thuộc KT-10, không form/API.
+
+**Git / nhóm commit:** đầu lượt main/`519da5b`, chỉ đúng các nhóm KT-09; không có KT-07 ngoài phạm vi. Không tách hunk của file dùng chung; schema/models/helper/verifier và schema-contract cùng nhóm; route/service/unit/integration/fixture/manifest/AUTHZ_MATRIX cùng nhóm; frontend gồm owner legacy notice/rental-info/tenant requests/model/CSS/test cùng nhóm; docs riêng. git add theo đường dẫn cụ thể, xem cached stat/check trước từng commit.
+
+| Commit | Nội dung |
+|---|---|
+| `4705f0e` | Migration018 + rollback, data2/model/association, helper clamp, runner/verifier disposable, schema-contract test |
+| `3df13c9` | Server context/package/lock/scope/approval, test KT-09, fixture regression, route manifest cùng AUTHZ_MATRIX |
+| `5f208bf` | UI hai tab, ngày server/formatter, trạng thái/lý do, placeholder Trả phòng, legacy notice Chủ trọ và frontend test |
+| Tài liệu (xem git log) | khachthue.md DONE và docs/KT09_RENEWAL_MIGRATION.md; hash bổ sung sau kiểm cuối |
+
+**Kiểm tra trước commit:** backend `node --env-file=.env.test.local scripts/run-test-suite.js unit` **210/223 đạt, đúng13 lỗi cũ,0skip**, so toàn bộ tên với mốc KT-08A; frontend `node --test --test-concurrency=1 tests/*.test.mjs` (danh sách file tương đương) **121 đạt,0lỗi,1skip**; build **PASS**, syntax17 file/diff **PASS**. Không sửa assertion/lỗi baseline. Canary uploads thật trước/sau các lần kiểm: **1 file**, hash **db5cda83020be259b7844e75a1b4637f27cd21fcc49d933fcfc2e44b7fed41cd** không đổi. Không sửa mã sản phẩm/test/.env trong lượt commit; chỉ cập nhật tài liệu và stage/commit nhóm đã duyệt. Log OS-temp kt09-commit-unit.log/frontend.log/build.log.
+
+Backlog §20.10.3 giữ nguyên:30 ngày vs một tháng lịch; quy tắc kẹp cuối tháng đã chốt; request legacy cần Chủ trọ từ chối; KT-08B; di chuyển upload ra ngoài repo/canary mất điện; gộp nợ sau thanh lý/bốn khác biệt debt-summary; thiếu snapshot lịch sử; hoàn vượt cọc vs CHECK/cọc>0 vs≥0; co-tenants list;13 lỗi Chủ trọ/bốn việc KT-02; fixture meter cũ/khóa phiếu M+1; OCR thật chưa kiểm. Không làm KT-10, không push/merge; chờ lệnh tiếp theo.
