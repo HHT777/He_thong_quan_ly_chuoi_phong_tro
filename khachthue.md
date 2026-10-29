@@ -1,6 +1,6 @@
 # KẾ HOẠCH TRIỂN KHAI CHỨC NĂNG KHÁCH THUÊ — CODEX TASKS
 
-> Trạng thái: **KT-00 đến KT-05 DONE**. Người dùng xác nhận checklist KT-05 **23/23 đạt** sau lượt vá alias SQL (§15.6); kiểm trình duyệt do người dùng thực hiện. Hash commit KT-05 và kiểm chứng cuối ghi ở §6/§15.6. KT-04 đã commit backend `1780c8d`, frontend `bdd1660`, docs `7bf5eb8`/`2cf935e`. Kết quả KT-00 ở §8, KT-01 ở §9, KT-02 ở §10, KT-03 ở §11, KT-04 ở §12–§13; kiểm kê KT-05 ở §14. Không triển khai KT-06.
+> Trạng thái: **KT-00 đến KT-07 DONE**. Người dùng xác nhận “đạt KT06 và 07”; ghi nhận và giới hạn nghiệm thu tại §18.10. KT-06 là chore test đối chiếu + nút cập nhật số liệu (§17); KT-07 gửi ảnh/OCR không nhập tay (§18). Chỉnh nhỏ ảnh/phóng to trong lượt đóng đã kiểm tự động, chưa có kết quả kiểm lại trình duyệt riêng. Không triển khai KT-08.
 >
 > Repository: https://github.com/HHT777/He_thong_quan_ly_chuoi_phong_tro
 >
@@ -55,6 +55,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - Nhiều bảng liên quan: một transaction cho nghiệp vụ, audit và notification; không để dữ liệu nửa chừng. Notification có `khoaSuKien` chống trùng qua unique insert; audit helper không ghi token/password/CCCD vào payload log.
 - Race/retry: idempotency khi API có `Idempotency-Key`; hai request đồng thời không được tạo hai bản ghi; không đọc rồi insert thiếu khóa/transaction.
 - Chỉ chủ trọ ghi nhận tiền đã thu. Minh chứng của khách (nếu API hỗ trợ) là **chờ xác nhận**, tuyệt đối không cập nhật sổ tiền/công nợ như đã nhận.
+- **Quyết định chủ dự án 29/10/2026, KT-07:** Khách thuê không nhập tay/sửa số điện, kể cả OCR lỗi; chỉ gửi qua ảnh/OCR, server lấy giá trị từ kết quả OCR đã ký và gắn đúng JWT/phòng/kỳ. OCR không sẵn sàng/không đọc được thì báo liên hệ Chủ trọ, không có fallback nhập số. Chủ trọ giữ luồng nhập tay hiện hành. Đây là thay đổi đã được người dùng chỉ định so với SRS UC-09 A2/FR-060/Q-09; không tự sửa SRS hoặc đổi kỳ/hạn/giá điện.
 - Schema change nếu được duyệt: migration idempotent có INFORMATION_SCHEMA; đồng bộ schema/model/data2/schema contract và kiểm MySQL 8 + MariaDB theo AGENTS.md.
 
 ### 2.3 Frontend/UI
@@ -134,27 +135,28 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - Đọc service tính tiền từ Chủ trọ để reuse, không duplicate công thức ở client. Giữ giá lịch sử, partial payments và điều chỉnh.
 - Test nhiều kỳ, partial payment, discount/adjustment, quá hạn, chưa có phiếu, hiển thị chính xác từng nguồn; cross-tenant tests; tiền hiển thị nhất quán Chủ trọ.
 
-### KT-06 Công nợ và đối chiếu thu — `TODO`
+### KT-06 Công nợ và đối chiếu thu — `DONE`
 **SRS:** UC-12, UC-23 phần quyền đọc, BR-12/13. **Phụ thuộc:** KT-05.
 
 - Đọc `GET /api/v1/debt` theo tài khoản hiện hành; tách còn thiếu kỳ này, nợ cũ, trạng thái và các lần đã ghi nhận.
 - Chỉ hiển thị số authoritative backend, không tính tiền/thu nợ client-side; không tạo quyền thay đổi công nợ.
 - Test: nợ qua kỳ, thu bổ sung sau chốt, nợ 0, khoản chưa xác nhận; đối chiếu contract với màn Chủ trọ và invariant.
 
-### KT-07 Chỉ số điện — bối cảnh và form tay — `TODO`
+### KT-07 Chỉ số điện — bối cảnh và gửi bằng ảnh/OCR — `DONE`
 **SRS:** UC-09, FR-055…062, BR-04; **phụ thuộc:** KT-03.
 
-- Dùng context me-scoped từ `GET /api/v1/me/meter-reading-context`; lấy phòng, chỉ số trước và trạng thái. Hiện `submissionWindowOpen` luôn `true`, context chưa trả hạn thực; xác định và thực thi quy tắc kỳ ở backend trước khi hiển thị hạn/mở nhập như dữ liệu thật. Không cho chọn tùy ý phòng khách khác.
-- Hiển thị nhập tay khi OCR không sẵn sàng (theo fallback backend); validate giá trị/kỳ/điều kiện đã gửi; server quyết định kỳ hợp lệ.
+- Dùng context me-scoped từ `GET /api/v1/me/meter-reading-context`; lấy phòng, chỉ số trước và trạng thái. Server chọn kỳ cũ nhất còn hợp lệ theo giờ Việt Nam; `submissionWindowOpen` tính từ dữ liệu thật, không deadline giả. Không cho chọn tùy ý phòng khách khác.
+- Theo quyết định chủ dự án ngày 29/10/2026: **không có nhập tay/sửa số cho Khách thuê**, kể cả fallback; chỉ nhận ảnh/OCR. Khi không đọc được hoặc OCR không sẵn sàng, báo “Hiện chưa gửi được chỉ số, vui lòng liên hệ Chủ trọ”, không lưu chỉ số bằng số tự gõ. Luồng Chủ trọ giữ nguyên.
+- Pha A và ánh xạ kỳ ở §18.1–§18.6 là lịch sử xác minh trước code; các quyết định đã được duyệt và triển khai ở §18.7. Chỉ số kỳ M bị khóa bởi phiếu M+1 kể cả Nháp hoặc chỉ số đã xác nhận; không đổi công thức tiền.
 - Test: ngoài kỳ, số nhỏ hơn trước, duplicate, chưa có hợp đồng, khách A/B, nhập lặp; không tạo bản ghi khi validation lỗi.
 
-### KT-08 Ảnh công tơ, OCR, sửa tay và gửi an toàn — `TODO`
+### KT-08 Ảnh công tơ, OCR và gửi an toàn — `TODO`
 **SRS:** UC-09, NFR OCR; **phụ thuộc:** KT-07.
 
-- Dùng multipart endpoint preview `POST /api/v1/me/meter-reading-ocr-previews`, hiển thị ảnh/giá trị OCR/độ không chắc chắn nếu response thực có; khách được chỉnh số sau OCR.
+- Dùng multipart endpoint preview `POST /api/v1/me/meter-reading-ocr-previews`, hiển thị ảnh/giá trị OCR/độ không chắc chắn nếu response thực có; theo quyết định 29/10/2026 **khách không chỉnh số**, chỉ tải lại ảnh hoặc liên hệ Chủ trọ. Đồng bộ phạm vi với KT-07 khi được duyệt; chưa triển khai KT-08.
 - Submit `POST /api/v1/me/meter-readings` bằng `uploadToken` và `Idempotency-Key` đúng contract; controller hiện chỉ kiểm tra sự hiện diện của header, service chưa gắn khóa với nội dung. Bổ sung bảo đảm idempotency ở backend trước khi cho retry an toàn; không tự suy diễn OCR là đã được Chủ trọ xác nhận.
 - Xử lý ảnh sai định dạng/kích thước, OCR timeout/fail, uploadToken hết hạn, số OCR sai, double-click/concurrent; không mở URL ảnh riêng tư công khai.
-- Test: happy path ảnh + sửa số; fail OCR → nhập tay; tamper token/user, duplicate ID key, hai tenant, file invalid; kiểm tra regression luồng duyệt điện Chủ trọ. Có thể dùng stub OCR trong integration, không gọi model thật để tránh flaky.
+- Test: happy path ảnh + gửi nguyên kết quả OCR; sửa số/tự nhập phải bị chặn; OCR fail → thông báo không gửi được, không bản ghi; tamper token/user, duplicate ID key, hai tenant, file invalid; hồi quy Chủ trọ vẫn nhập tay. Có thể dùng stub OCR trong integration, không suy stub đạt thành model thật đã nghiệm thu.
 
 ### KT-09 Yêu cầu gia hạn hợp đồng — `TODO`
 **SRS:** UC-13, FR-087…090, FR-185. **Phụ thuộc:** KT-03.
@@ -216,7 +218,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - [ ] Không có route frontend tenant mồ côi, menu/role đúng, hai vai trò không đọc chéo.
 - [ ] UC-07 xem hợp đồng/tiền cọc chính xác; không thay giá hợp đồng bằng niêm yết.
 - [ ] UC-12 xem khoản phải trả, thanh toán đã ghi nhận, dư nợ và kỳ lịch sử chính xác.
-- [ ] UC-09 bối cảnh kỳ, OCR + ảnh, sửa tay, gửi an toàn, idempotency, chủ trọ duyệt riêng.
+- [ ] UC-09 bối cảnh kỳ, OCR + ảnh, Khách thuê không nhập/sửa số tay theo quyết định 29/10/2026, gửi an toàn, idempotency, Chủ trọ duyệt/nhập tay riêng.
 - [ ] UC-13/14 gia hạn, trả phòng, ngoại lệ trả sớm, duyệt/phản hồi đồng bộ.
 - [ ] UC-08 người ở cùng đầy đủ hồ sơ + kiểm trạng thái, không tự tăng người ở.
 - [ ] UC-18 sự cố đúng phòng/ảnh/quyền, tiến độ theo backend.
@@ -235,8 +237,8 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 | KT-03 | DONE | §11; `kt03-contract-read.integration.test.js` 1/1 trên DB disposable, 28 nhóm bất biến sau test bằng 0; `kt03-rental-contract.test.mjs` 5/5; backend unit 153/166 đúng 13 lỗi cũ, frontend 77 đạt/1 skip, build đạt; ba phép thử phủ định đỏ rồi khôi phục xanh; người dùng báo checklist trình duyệt **14/14 đạt** | `688ff1c` (backend), `099a007` (frontend), `8845efc` (tài liệu); commit xác minh cuối (hash xem `git log`) | Kiểm tra trình duyệt do **người dùng tự thực hiện**; tên trình duyệt và phương thức/trạng thái mobile chưa cung cấp. Ngưỡng 30 ngày hay một tháng lịch còn chờ quyết định; `co-tenants` list tách task. Mục điều tra `test.env.template` đã đóng theo xác nhận người dùng (§12) |
 | KT-04 | DONE | §12 kiểm kê; §13–§13.1: unit KT-04 7/7, toàn unit 160/173 đúng 13 lỗi cũ; frontend 85 đạt/1 skip (KT-04 8/8), build đạt; integration KT-04 9/9 trên disposable, 28 nhóm bất biến trước/sau bằng 0; 3 phép thử phủ định đỏ rồi khôi phục xanh; người dùng báo trình duyệt **17/17 đạt** | `1780c8d` (backend + ma trận quyền), `bdd1660` (frontend), `7bf5eb8` (tài liệu KT-04 và §14 kiểm kê KT-05); commit ghi hash/xác minh cuối (hash xem git log) | Trình duyệt do **người dùng tự kiểm**, tên trình duyệt/phương thức và trạng thái mobile chưa cung cấp; số liệu bất thường cụ thể chưa được người dùng cung cấp. Không triển khai mã KT-05. Hoàn vượt cọc vs CHECK và cọc > 0 vs ≥ 0 chờ chủ dự án chốt ở task riêng |
 | KT-05 | DONE | §14–§15.6: unit 169/182 đúng 13 lỗi cũ, KT-05 unit 9/9; frontend 93 đạt/1 skip (KT-05 8/8), build PASS; integration 8/8 và 28 nhóm bất biến 0 trước/sau (§15.5); 4 phép thử phủ định đỏ → xanh, alias SQL/HTTP đỏ trước vá → xanh sau vá; người dùng xác nhận checklist 23/23 đạt | `689edf1` (backend + fix alias + ma trận quyền), `7c49783` (frontend), `a4cd997` (tài liệu); commit docs ghi hash/xác minh cuối xem git log | Trình duyệt do người dùng tự kiểm; tên trình duyệt, trạng thái mobile và kết quả tách từng tab chưa cung cấp. Alias ORDER BY là LỖI CÓ SẴN trước KT-05, phát hiện qua trình duyệt, test ban đầu bỏ sót list phân trang Chủ trọ. Backlog §15.3 giữ nguyên; không mở KT-06 |
-| KT-06 | TODO | — | — | |
-| KT-07 | TODO | — | — | |
+| KT-06 | DONE | §16–§17; 4 unit mới, 3 frontend mới; integration trước lượt đóng 1/1, 28 nhóm bất biến 0 trước/sau, 3 phủ định đỏ → xanh. Xác minh chung §18.10: unit 184/197 đúng 13 lỗi cũ; frontend 108 đạt/1 skip, build PASS. Người dùng xác nhận đạt KT-06 | Chờ ghi hash sau commit theo nhóm | Chore nhỏ, không API/màn/debt list mới; nghiệm thu trình duyệt do người dùng thực hiện, không cung cấp số dòng/tên trình duyệt/mobile. Nợ sau thanh lý riêng; backlog giữ nguyên |
+| KT-07 | DONE | §18.7–§18.10; 11 unit KT-07, 12 frontend KT-07; integration trước lượt đóng 1/1 với OCR giả lập, 28 nhóm bất biến 0 trước/sau; 4 phủ định backend, XSS và contain frontend đỏ → xanh. Unit chung 184/197 đúng 13 lỗi cũ; frontend 108 đạt/1 skip, build PASS. Người dùng xác nhận đạt KT-07 | Chờ ghi hash sau commit theo nhóm | Người dùng tự nghiệm thu; chưa cung cấp số dòng/browser/mobile/kết quả OCR thật. Phần A ảnh/phóng to mới chỉ kiểm tự động, chưa có kiểm lại trình duyệt riêng. Giữ backlog bảo mật Chủ trọ, fixture cũ và khóa phiếu M+1; không KT-08 |
 | KT-08 | TODO | — | — | |
 | KT-09 | TODO | — | — | |
 | KT-10 | TODO | — | — | |
@@ -989,3 +991,424 @@ Không dự kiến sửa model/schema/migration, cấu hình môi trường, `pa
 **Trạng thái:** **KT-05 DONE** theo test và xác nhận checklist 23/23 của người dùng. Không động DB dev/thật hoặc DB test. Dừng chờ lệnh KT-06; không tự triển khai task tiếp theo.
 
 **Hoàn tất commit và kiểm chứng sau commit:** `689edf1` — `feat(FR-081): tenant billing read APIs and scope guards` (8 file backend/quyền, gồm fix alias theo ngoại lệ gộp); `7c49783` — `feat(FR-081): tenant finance view` (3 file frontend); `a4cd997` — `docs: close KT-05 and record verification results`. Đã `git add` theo từng đường dẫn cụ thể và kiểm cached stat/name/check trước mỗi commit. Sau `a4cd997` chạy lại đúng lệnh unit/frontend/build ở bảng trên: **169/182 unit, đúng 13 tên lỗi cũ, 0 skip**; frontend **93 pass, 0 fail, 1 skip**; build **PASS** (89 modules); `git diff --check` **PASS**. Working tree sạch trước/sau toàn bộ kiểm chứng, không file tracked bị mất/sửa; không kết nối DB hoặc chạy integration/invariants trong lượt đóng. Commit docs nhỏ tiếp theo chỉ ghi các hash/kết quả này; hash tự thân xem git log. KT-05 vẫn **DONE**, chưa làm KT-06, không push/merge.
+
+## 16. KT-06 Bước 1 — Công nợ và đối chiếu thu (29/10/2026)
+
+**Task / FR / UC:** KT-06, UC-12 và UC-23 phần đọc dữ liệu của chính khách, BR-12/13; đối chiếu FR-076/079/081–083/165/171–174/189/196, BR-19/25/33/34/46/47. UC-23 trong SRS có actor **Chủ trọ**; không sao chép quyền thu nợ, nhắc nợ, xuất báo cáo hoặc quản lý khách sang Khách thuê. Lượt này chỉ xác minh/lập kế hoạch, không KT-07.
+
+**HEAD / branch trước và sau:** `dc8be6d` / `main`; ba lệnh mở lượt xác nhận **working tree sạch**. Log: `dc8be6d`, `a4cd997`, `7c49783`, `689edf1`, `2cf935e`. KT-00…KT-05 DONE, mã KT-05 và fix alias đã commit. Chỉ `khachthue.md` được cập nhật trong Bước 1 này, không commit/push/merge.
+
+**Ý kiến về gộp nợ sau thanh lý:** prompt còn chỗ điền, chưa có quyết định mới thực tế. **Giữ hiện trạng tách riêng**, không coi mẫu prompt là phê duyệt cộng vào tổng chính. Không sửa quy tắc tiền.
+
+### 16.1 Source thật đã đọc và đường dữ liệu
+
+- `AGENTS.md`; `khachthue.md` §2/§3/§6/§8/§9/§14–§15 và KT-06; SRS UC-12/UC-23, FR/BR nêu trên. Các ghi nhận thiếu sót trong §8/§14 là lịch sử trước KT-05, không dùng thay source hiện tại.
+- `src/app.js` mount `/api/v1` → `src/routes/mvp.routes.js` (router.use auth); `middleware/auth.js`, `authorize.js`, `config/roleAccess.js`, `utils/queryValidation.js`; scope trong `ownership.service.js`/đường FK đã xác minh KT-05.
+- `services/debtLifecycle.service.js`, `tenantBilling.service.js`, `khoanPhaiThu.service.js`, `thanhToan.service.js`, `paymentConfirmation.service.js`, `paymentLifecycle.service.js`, `billAdjustment.service.js`; `jobs/cron.jobs.js`, model/schema và CHECK ThanhToan trong `data2.md`; chỉ đọc tệp, không thực thi module kết nối DB.
+- Frontend `modules/tenant/tenant-finance.tab.js`, `tenant-billing.model.mjs`; Chủ trọ `modules/finance/debts.tab.js`, `bills-v2.js`, payment/stat và adjustment read paths đã đối chiếu KT-05. UI tenant hiện gọi summary + danh sách/chi tiết phiếu + payment/list; **không gọi `/v1/debt`**. Màn Chủ trọ Công nợ gọi `/v1/debt` rồi lấy tên căn; ghi thu qua API chính thức, không phải read API tổng hợp mới.
+- Test đọc: `kt05-tenant-billing.test.js`/`.integration.test.js`, frontend `kt05-tenant-billing.test.mjs`, `billing-lifecycle.integration.test.js`, `finance.integration.test.js`, `zz-overdue-sync.integration.test.js`, `stage4-finance-rules.test.js`, manifest; `scripts/check-invariants.js`. **Không chạy các test/script này trong lượt Bước 1.**
+
+### 16.2 Bảng đối chiếu yêu cầu KT-06 với KT-05
+
+| Yêu cầu KT-06 | Đã có ở KT-05 / source | Còn thiếu hoặc giới hạn thật |
+|---|---|---|
+| Đọc `/debt` theo tài khoản hiện hành | Route lấy `req.user.ma_khach_thue`, listDebt lọc HopDong, debtViews kiểm lại JWT/visibility/whitelist. Integration KT-05 gọi `/debt` và kiểm không lộ nháp/khác khách/tương lai | Tab tenant hiện **không gọi `/debt`**, dùng summary + lịch sử phiếu. Nếu bắt buộc hiển thị trực tiếp endpoint này, cần duyệt bổ sung nhỏ vào tab; không thể ghi đã có lời gọi UI |
+| Tách còn thiếu kỳ này, nợ cũ và tổng cần trả | Summary `current.remainingAmount`, `oldDebt.remainingAmount`, `totalRemainingDue`; UI summaryMarkup định dạng nguyên số server. BR-33 không nhập nợ cũ thành dòng tiền của kỳ mới | Không thiếu KPI; không tạo một tổng client thứ hai |
+| Trạng thái/đang quá hạn | `ThanhToan.trang_thai`; `isOverdue` dùng actionDue + ngày VN/cấu hình, không dùng cờ cron làm kết luận. Bill history/detail có nhãn | `/debt` tenant không có debtAgeDays/debtGroup sau whitelist; không tự suy tuổi nợ/ngày đến hạn ở client. UC-23 tuổi nợ là yêu cầu Chủ trọ, chưa có yêu cầu tenant mới |
+| Các lần đã ghi nhận | Bill detail và `/payment/list` đọc từng GiaoDichThanhToan, nguồn THU_TIEN/KHAU_TRU_COC, trạng thái/ngày; UI có lịch sử và phân trang | `/debt` không include giao dịch nên DTO `giaoDichs:[]` không có nghĩa chưa từng trả. Phải dùng API lịch sử có sẵn |
+| Nợ qua kỳ | Summary phân loại kỳ cũ/current theo ngày server, giữ dư kỳ gốc; lịch sử chọn kỳ. KT-05 có old/future/multiple contracts | Chưa có một ca nối thời gian chuyển kỳ rồi đối chiếu cùng phiếu ở `/debt` + summary + Chủ trọ |
+| Thu bổ sung sau chốt | createThanhToan → giao dịch DA_XAC_NHAN + KhoanThu → updateBillStatus trong transaction; không chặn da_chot_cong_no. Không ghi đè snapshot. Mark/cancel/adjust cũng cập nhật số dư hiện hành | KT-05 fixture tiền chủ yếu đặt trực tiếp số lưu, chưa có ca **chốt → thu partial → thu hết → đối chiếu cả ba nguồn**. Test lifecycle có chốt và thu/hủy riêng, chưa thay thế ca này |
+| Nợ bằng 0 | listDebt chỉ `so_tien_con_no>0`, phiếu hết nợ rời danh sách; summary có 0; lịch sử/detail vẫn đọc phiếu DA_THANH_TOAN. KT-05 có khách không phiếu/empty | Khách chưa có phiếu khác khách đã trả hết; cần test “trả hết sau chốt” vẫn còn lịch sử và snapshot không đổi |
+| Khoản chưa xác nhận/null/hủy/bù cọc | Summary cash/deposit chỉ DA_XAC_NHAN, pendingCount riêng kỳ hiện tại; history ghi CHO_XAC_NHAN/null. KT-05 đã test 125 và null không vào cash, hủy không tính | Cần test lại cùng ca nợ cũ sau chốt; không lấy pendingCount kỳ hiện tại đại diện toàn bộ lịch sử |
+| Nợ sau thanh lý | Summary nhóm riêng, `/debt` tenant giữ SAU_THANH_LY còn dư đến kỳ hiện tại; detail đọc được dù da_gui=false | Chưa quyết định gộp vào tổng chính. Sau thanh lý cuối account khóa vẫn không được đọc; giữ chính sách cũ |
+| Đối chiếu Chủ trọ và invariant | Chung nguồn ThanhToan/GiaoDichThanhToan; KT-05 test hai chủ, cùng khách có hợp đồng ở hai chủ, số phiếu detail/list/summary; 28 nhóm invariant của lượt KT-05 bằng 0 | Chưa có equality xuyên endpoint sau giao dịch thật/khép nợ. Không được suy “28 nhóm bằng 0” là đã so hết số dư phiếu với sổ giao dịch |
+| Màn đang mở khi Chủ trọ thu thêm | GET tiếp theo đọc số dư mới, requestLoader có chống trùng và bỏ response cũ | Tab chỉ load summary khi render; lọc lịch sử không reload summary. Không có push/polling/cập nhật tự động. Đề xuất nút “Cập nhật số liệu” để tải lại summary + lịch sử đang chọn, không hứa realtime |
+
+### 16.3 Định nghĩa response và điều kiện đối chiếu
+
+| API/field | Nguồn/nghĩa thực tế | Không được hiểu thành |
+|---|---|---|
+| GET `/api/v1/debt` tenant, `data[]` | Chỉ phiếu dư dương của JWT tenant, DINH_KY đã gửi hoặc SAU_THANH_LY, loại kỳ tương lai qua debtViews; mảng không phân trang | Toàn bộ phiếu kỳ/lịch sử hoặc sổ giao dịch |
+| DTO tenant của `/debt` | Whitelist các ID phiếu/hợp đồng, kỳ/loại, tổng/đã thanh toán/còn nợ/trạng thái, ngày lập/gửi, isOverdue; hopDong chỉ ID và phòng {ma_phong,so_phong,ma_can}; chiTiets/giaoDichs trả [] do query không nạp chúng | DTO Chủ trọ có khách/actor/snapshot/debtGroup/debtAgeDays; [] không chứng minh không có dòng hay lần thu |
+| Summary `currentPeriod`, `businessDate` | Ngày VN từ businessDate, kỳ hiện tại server | Kỳ bộ lọc lịch sử của người dùng hoặc ngày đồng hồ client |
+| `current.totalDue`, `settledAmount`, `remainingAmount` | Tổng các cột tương ứng đã lưu trên **mọi DINH_KY đã gửi trong kỳ hiện tại**, kể cả phiếu dư 0; server dùng helper roundedMoney hiện có | Tổng của chỉ các phiếu còn nợ, hoặc “đã thu tiền mới” |
+| `current.cashReceived`, `depositOffset`, `pendingCount` | Lần trả thuộc phiếu kỳ hiện tại: DA_XAC_NHAN/THU_TIEN, DA_XAC_NHAN/KHAU_TRU_COC, và đếm CHO_XAC_NHAN riêng | Tiền thực nhận trong tháng theo ngày ghi nhận của mọi kỳ; snapshot chốt nợ; tiền pending |
+| `oldDebt` | Dư dương DINH_KY các kỳ trước hiện tại: count/remainingAmount/isOverdue | Chỉ nợ đã chạy cron hoặc tổng snapshot so_tien_chot_cong_no |
+| `postLiquidationDebt` | Dư dương SAU_THANH_LY đến kỳ hiện tại, count/remainingAmount/bills; tách tổng chính | Nợ tương lai, chi phí/tiền cọc hoặc tiền được cộng thêm vào kỳ mới |
+| `totalRemainingDue`, `isOverdue` | Tổng dư current + old DINH_KY; quá hạn từ nhóm current/old còn dư | Tổng của mọi hàng `/debt` khi chưa loại post, hoặc gồm toàn bộ kỳ tương lai |
+| `/debt` Chủ trọ | ThanhToan dư dương trong căn sở hữu; có snapshot/khách và debtAgeDays/debtGroup; **không loại kỳ tương lai** ở listDebt | Cùng tập dữ liệu mặc định với tenant hoặc ageDays là số ngày trễ hạn chính xác; ageDays đang tính từ 01/tháng kỳ theo UTC |
+| `/v1/bills/summary` Chủ trọ | Lọc kỳ/căn/search/issuance, DINH_KY: totalDue/totalPaid gồm các phiếu trong filter; totalDebt chỉ hàng đã gửi; `totalPaid` là đã thanh toán có thể gồm bù cọc | Summary tổng toàn tenant, hoặc totalPaid = tiền mặt/thực nhận tách bù cọc |
+| Payment stats / cashflow Chủ trọ | Stats nhóm giao dịch xác nhận theo **thời điểm ghi nhận** và scope căn; cashflow dùng KhoanThu hiệu lực + nguồn khấu trừ quyết toán theo quy tắc báo cáo | Cùng trục kỳ phiếu với current.cashReceived; không lấy tổng doanh thu toàn căn so trực tiếp một khách |
+
+**Hai endpoint không trả cùng số trong mọi tình huống.** Không thể khẳng định bằng source rằng mọi GET riêng luôn cùng snapshot. Các khác biệt:
+
+1. Phiếu kỳ hiện tại 1.000 đã trả hết: summary vẫn totalDue=1.000/settled=1.000/remaining=0, `/debt` không có hàng. Đây là khác nghĩa/tập phiếu, không phải sai tiền.
+2. Còn thiếu kỳ này 650 + cũ 400 + post 200: tổng chính summary=1.050; tổng mọi hàng `/debt`=1.250. Muốn đối chiếu tổng chính phải **loại post**, không sửa công thức thành 1.250. Phép cộng đối chiếu chỉ nằm trong test/backend, không sản phẩm client.
+3. Chủ trọ `/debt` có thể chứa kỳ tương lai mà tenant đã loại. Chủ trọ summary có thể chứa nháp và nhiều khách; phải lọc cùng khách/hợp đồng, loại/issuance, kỳ và căn trước so từng phiếu/số hợp lệ. Khách có hợp đồng ở hai chủ có tổng của mình lớn hơn phần mà một chủ được xem: đúng scope.
+4. Thu hôm nay cho phiếu kỳ cũ: remaining của phiếu/nợ cũ giảm, nhưng current.cashReceived cho phiếu kỳ hiện tại không tăng; báo cáo tiền thực nhận theo ngày thu có tăng. Không đồng nhất hai trục kỳ.
+5. Summary dùng transaction REPEATABLE_READ cho phiếu/giao dịch; `/debt` lấy rows rồi chiếu/context riêng, hai HTTP GET không có asOf/revision chung. Có thể lệch tạm khi thu/hủy/điều chỉnh xen giữa hoặc qua 00:00 VN/chuyển kỳ; đối chiếu test phải cố định thời điểm, cấu hình và không có ghi xen kẽ.
+6. Summary bắt buộc chuỗi HopDong → PhongTro → CanTro; `/debt` tenant chỉ bắt buộc HopDong, phòng là optional. Dữ liệu hỏng FK/legacy bị tắt ràng buộc có thể làm lệch tập. Schema/FK chuẩn + nhóm invariant billBuilding/contractBuilding phải bảo đảm; không tự sửa/che dữ liệu thật.
+7. Trong dữ liệu hợp lệ, số còn nợ cùng một phiếu là **cùng ThanhToan.so_tien_con_no**, không có công thức nợ thứ hai. Cột tong_da_thanh_toan là bản tổng lưu, giao dịch là nguồn sổ chi tiết; dữ liệu ghi ngoài quy trình có thể làm chúng không khớp. Đây là vấn đề toàn vẹn cần phát hiện, không để UI tự sửa số.
+
+**Nguồn authoritative đề xuất duy nhất:** giữ `ThanhToan` (phiếu kỳ gốc) cho tổng phải thu/đã thanh toán/còn nợ/trạng thái đã lưu, cập nhật bởi service ghi chính thức; `GiaoDichThanhToan` cho từng lần trả/nguồn/trạng thái. Trong **UI tenant**, dùng duy nhất `tenantBilling.getSummary` cho KPI; `/debt` là tập hàng dư nợ để đối chiếu hoặc danh sách, không tạo KPI/công thức client thứ hai. Không thay số dư bằng snapshot/cờ cron, không ép báo cáo theo ngày thu thành tiền kỳ phiếu. Không đề nghị đổi công thức tiền hoặc service tính/ghi.
+
+### 16.4 Scope, rò rỉ và HTTP
+
+| Đường đọc/ghi liên quan | Guard/scope thật | Kết luận tĩnh / test dự kiến |
+|---|---|---|
+| `/api/v1/debt` | `router.use(auth)`; cả hai vai trò hợp lệ được đọc. Route chỉ nhận query rỗng (query khác → 400), tenantId lấy JWT, không lấy client. debtViews ép lại đúng tenant, ẩn nháp/tương lai, whitelist | Chưa thấy đường HTTP trả nợ khách khác hoặc ghi chú Chủ trọ. Collection không nhận ID nên không áp 404-resource cho query; tenantId client bị 400. Cần bổ sung cross-tenant cụ thể và đối chiếu từng hàng |
+| `/api/v1/me/billing-summary` | authorize KHACH_THUE; tenantScope; query/body bất kỳ → 400; scope HopDong/room/building | Chủ trọ → 403 đúng vai trò; không kỳ vọng `/debt` Chủ trọ là 403 vì đó là API dùng chung. Không thiếu claim/fingerprint/khóa account nào được bỏ qua |
+| Bill/payment detail, outstanding theo tenantId | assertOwned từ JWT/căn, ẩn nháp, whitelist; outstanding Chủ trọ đã scope căn KT-05 | Khách khác cùng chủ/khác chủ và ID không tồn tại cùng 404 RESOURCE_NOT_FOUND; sai quyền ghi → 403. Giao dịch nháp cũng 404. Không đề xuất đổi hợp đồng này |
+| `/v1/bills/summary`, payment/stats, reports/cashflow, GET billing-adjustments | Guard Chủ trọ; từng service scope hiện hành | Tenant → 403; không dùng để dựng UI tenant bằng mở quyền. Giữ hồi quy Chủ trọ; không sửa 13 lỗi baseline |
+| POST payment/create/confirm, mark-paid, cancel, adjustment, jobs/debt | Guard Chủ trọ | Tenant không được ghi công nợ; test snapshot trước/sau request bị chặn. Không thêm nút gửi minh chứng/thu nợ |
+
+Auth kiểm JWT chữ ký/hết hạn, account tồn tại/hoạt động, vai trò khớp DB, fingerprint và tenant liên kết; tenant thiếu profile/claim sai không tới query nợ mà 401. Must-change password vẫn chặn bằng 403 PASSWORD_CHANGE_REQUIRED theo KT-02. `listDebt` service nội bộ còn phụ thuộc **đối số tenantId**; chỉ truyền requester tenant mà bỏ tenantId không tự scope. Route HTTP hiện truyền đúng và DTO kiểm lại, nên chưa phải đường rò HTTP được chứng minh. Không tái dùng service sai đối số. Nếu muốn ép principal ngay listDebt, phải duyệt sửa shared service cùng regression, chưa nằm trong đề xuất nhỏ mặc định.
+
+### 16.5 Chốt nợ và tiền — điều gì đã rõ, điều gì cần quyết định
+
+- **Đã rõ theo BR-19/47 và source, không cần sáng tác quy tắc mới:** qua kỳ không tạo bản nợ trùng; khoản nợ gắn phiếu gốc. Cron `processOne` chỉ cập nhật cờ/ngày/snapshot một lần, trong transaction/audit/named lock; không đóng băng phiếu. `so_tien_chot_cong_no` là ảnh số dư lúc chốt. Sau đó thu partial/thu hết/hủy/điều chỉnh hợp lệ cập nhật số dư hiện hành, không ghi đè snapshot chốt. Schema CHECK bảo đảm `remaining = total - paid` và trạng thái phù hợp trong một hàng; không bảo đảm cross-table tổng paid bằng sổ giao dịch.
+- **Ví dụ test đề xuất, không phải số liệu thật:** phiếu cũ chốt 900; Chủ trọ thu bổ sung 200 thì snapshot vẫn 900, dư 700; thu nốt 700 thì dư 0, `/debt` mất hàng, lịch sử hai lần thu còn. Pending/null không giảm 700; hủy lần thu hiệu lực làm dư tăng lại theo service cũ. Test phải assert số dư và snapshot riêng, không sửa service ghi để đạt số kỳ vọng.
+- **Cần người dùng chốt:** có gộp post vào tổng chính không? Chưa có ý kiến mới → giữ riêng theo KT-05. Nếu đổi, là thay quyết định tiền, cần phạm vi riêng, không tự làm ở KT-06.
+- “Nợ qua kỳ/chốt nợ/thu thêm sau chốt” đã có nghĩa rõ ở trên; đề nghị xác nhận tiếp tục áp dụng, không đặt thêm freeze, phí/phạt, chuyển nợ thành dòng kỳ mới hoặc quy tắc làm tròn. Nếu muốn thay, dừng xin phạm vi tiền riêng.
+- Tuổi nợ/ngày ghi nợ chính xác cho tenant, snapshot số dư theo thời điểm quá khứ, đồng bộ tức thời giữa các tab/tài khoản đều chưa có hợp đồng UI tenant; không tự mở rộng. Chưa đề nghị DDL. Tài khoản thanh lý cuối bị khóa vẫn không xem lịch sử; Chủ trọ có thể thu nợ kỳ gốc theo quyền cũ.
+
+### 16.6 Kết luận phạm vi và file đề xuất — chờ duyệt
+
+**Khuyến nghị (e)(i): KT-06 chỉ còn bổ sung nhỏ/test đối chiếu**, tái dùng tab tài chính KT-05 theo hướng (iii), **không cần màn Công nợ tenant riêng (ii)**. SRS UC-12 đã đặt nợ cũ/tổng cần trả/lịch sử cùng màn; một tab mới dễ trùng KPI và nhầm quyền UC-23 vốn của Chủ trọ.
+
+Phương án khuyến nghị nếu vẫn giữ KT-06: thêm test hợp đồng xuyên `/debt` → summary → số Chủ trọ sau chốt/thu bổ sung/trả hết; tùy phê duyệt thêm nút chỉ đọc **Cập nhật số liệu** trên tab hiện tại để tải lại summary và lịch sử đang chọn. Không đổi công thức, service tiền, cron hoặc UI Chủ trọ. Không thêm filter hoặc tổng tiền client-side.
+
+**Điểm cần duyệt về literal “Đọc GET /debt” trong backlog KT-06:** hiện chỉ test/API có đọc, UI dùng summary. Nếu chấp nhận tái dùng UI KT-05, đổi tiêu chí thành `/debt` là contract đối chiếu, không thêm request/UI trùng. Nếu yêu cầu UI phải trực tiếp đọc `/debt`, phương án bổ sung nhỏ là danh sách “Các phiếu còn nợ” ngay tab tài chính, dùng DTO của `/debt`, mở chi tiết/lần thu bằng API hiện có và **không cộng tổng ở client**; không màn/endpoint mới. Phải chốt trước code, không âm thầm bỏ tiêu chí hoặc tự thêm danh sách.
+
+| Nhóm | File dự kiến khi được duyệt | Lý do / giới hạn |
+|---|---|---|
+| Contract unit | Mới `phong-tro-backend/tests/kt06-debt-reconciliation.test.js` | Đối chiếu các projection cùng dữ liệu, kỳ/ngày/cấu hình cố định; không thay implementation để phản chiếu test |
+| Contract integration | Mới `phong-tro-backend/tests/kt06-debt-reconciliation.integration.test.js` | Giao dịch thật trên disposable trong phạm vi fixture: sau chốt/thu thêm/trả hết/hủy, snapshot các GET và quyền hai chủ/khách. Không seed/migrate DB thật |
+| UI nhỏ nếu duyệt | `phong-tro-frontend/src/modules/tenant/tenant-finance.tab.js`; mới `phong-tro-frontend/tests/kt06-debt-reconciliation.test.mjs` | Nút tải lại đồng thời summary + lịch sử hiện chọn; nếu duyệt literal `/debt` thì thêm list chỉ đọc tại đây. Tái dùng tenant-billing.model.mjs; **chỉ đề xuất sửa thêm module này nếu list cần renderer mới**, không tự đổi danh sách file |
+| Tài liệu | `khachthue.md` | Tiêu chí KT-06 sau chốt, kết quả, dữ liệu đối chiếu và giới hạn |
+
+Không dự kiến sửa backend service/route/schema/model/.env/runner/ma trận quyền (không route mới), không DDL, không màn Chủ trọ. Nếu test phát hiện lỗi phải sửa shared service tiền/Chủ trọ ngoài bắt buộc, **dừng nêu lỗi/phạm vi rồi hỏi**, không sửa lén để xanh. API mới: **không đề xuất**, do dữ liệu đọc đủ ở summary, debt, bill detail, payment/list; không cần request/response mới. Nếu sau này yêu cầu một snapshot chung có revision/asOf hoặc tuổi nợ mới thì phải duyệt thiết kế riêng trước.
+
+**Lựa chọn của người dùng:** (A) giữ KT-06 thành chore nhỏ về test đối chiếu + cập nhật số liệu (khuyến nghị); (B) coi phần hiển thị đã được KT-05 đáp ứng, điều chỉnh tiêu chí gọi `/debt`, chấp nhận khoảng trống test sau chốt để đóng KT-06 bằng tài liệu; hoặc (C) yêu cầu list dư nợ đọc `/debt` tích hợp vào tab hiện tại. **Chưa tự đóng KT-06**, chưa triển khai phương án nào.
+
+### 16.7 Test dự kiến và điểm dừng
+
+1. Fixture hai tenant cùng chủ, khác chủ, tenant có nhiều hợp đồng/hai chủ; gọi `/debt`, summary, bill detail, payment/list và Chủ trọ với cùng tập phiếu/thời điểm, normalize DECIMAL string vs JSON number trong test. Không so tổng toàn chủ với một khách hoặc so ngày thu với kỳ phiếu.
+2. Phiếu kỳ trước chuyển thành nợ cũ, kỳ hiện tại partial, future bỏ khỏi tổng tenant, post riêng; nháp ẩn mọi đường; đổi qua 00:00 VN và tháng/năm; cấu hình overdueDay khác mặc định. Cùng bill ID/cùng trạng thái đọc thì dư và isOverdue phải khớp các projection.
+3. Chốt thật/fixture chốt hợp lệ → thu bổ sung bằng API Chủ trọ vào kỳ gốc → trả hết. Assert snapshot vẫn số chốt, remaining/paid/trạng thái cập nhật, `/debt` rời hàng khi 0, summary còn phiếu paid trong tổng kỳ, history không mất; hủy thu/điều chỉnh hợp lệ đối chiếu lại. Không dựa vào fixture chỉ đặt sẵn paid để tuyên bố luồng đã được kiểm.
+4. Pending 125/null, giao dịch hủy, bù cọc: không lẫn tiền thực nhận/đã thanh toán; pending cũ vẫn chỉ là lịch sử. Receipt/GiaoDich/ThanhToan nhất quán; null không suy thành tiền đã trả.
+5. 401 account/token sai/khóa; Chủ trọ me-summary 403; tenant route ghi/stats/owner summary/report 403. Cross-tenant bill/payment detail và ID thiếu cùng 404 RESOURCE_NOT_FOUND; query scope giả tới debt/summary 400; collection chỉ đúng JWT, không count/ID/owner note lộ. Không biến `/debt` Chủ trọ hợp lệ thành 403.
+6. Assertions invariant trong test: tổng signed lines = total, paid = tổng giao dịch DA_XAC_NHAN còn hiệu lực gồm bù cọc, remaining = total − paid; so cashReceipt/offset theo **đúng nguồn**. `check-invariants.js` có billDetailTotals/receipt/FK/report 28 nhóm nhưng chưa có check tổng paid cross-table đầy đủ; **không tự đổi script** ngoài phạm vi, bổ sung assertion cục bộ. Chạy script chuẩn trước/sau khi được phép integration, snapshot mọi GET không ghi DB; POST tenant bị chặn không ghi.
+7. Nếu UI nhỏ được duyệt: loading/error/retry/empty, tải lại nhận số mới sau thu mà không mất kỳ/trang đang xem, click đôi/response cũ/401, escape XSS; không tính tổng và không nút thu nợ. Hồi quy Chủ trọ Phiếu thu/Thanh toán/Điều chỉnh/Công nợ; giữ test alias phân trang, không sửa 13 lỗi §9.3.
+8. Phép thử phủ định khi được duyệt Bước 2: tạm bỏ scope/ẩn nháp/whitelist làm đúng ca đỏ; thay projection dư bằng snapshot sau chốt hoặc trộn pending/bù cọc vào cash phải đỏ; bỏ loại future/tách post phải đỏ. Khôi phục byte/mã xanh; không sửa luồng tiền Chủ trọ để làm phủ định. Lượt Bước 1 này **không thực hiện mutation**.
+
+**Kết quả theo template §6:** chỉ đọc và sửa tài liệu Bước 1. Backend unit/frontend/integration/build/invariants/phủ định/UI-mobile: **CHƯA CHẠY theo yêu cầu**. Không kết nối bất kỳ DB nào; không schema/seed/migration, không sửa mã/test/`.env`, không commit/push. Baseline KT-05 gần nhất **169/182 unit đúng 13 lỗi cũ, frontend 93 đạt/1 skip, build đạt; integration 8/8 và 28 nhóm bất biến 0** là bằng chứng lịch sử §15.5/§15.6, không phải test chạy lại KT-06. KT-06 **TODO, Bước 1 hoàn tất**, chờ duyệt phương án/phạm vi; dừng, không KT-07. Backlog KT-05 và các quyết định tiền khác giữ nguyên.
+
+## 17. KT-06 Bước 2 — Chore đối chiếu và cập nhật số liệu (29/10/2026)
+
+**Task / FR / UC:** KT-06 / UC-12, UC-23 phần đọc / BR-12/13, đối chiếu FR-076/079/081–083/174/196. Người dùng đã duyệt chore nhỏ: không màn Công nợ riêng, không API/danh sách `/debt` ở UI, không sửa service tiền/route/schema/Chủ trọ. Không KT-07.
+
+**HEAD / branch trước và sau:** `dc8be6d` / `main`, không đổi. Đầu lượt chỉ `khachthue.md` đang sửa từ Bước 1 (§16), giữ nguyên phần này rồi bổ sung kết quả; các tệp khác sạch. Năm file đúng phạm vi dưới đây, không commit/push/merge, không reset/clean/checkout/stash.
+
+**Source + test đã đọc:** quy định AGENTS.md, §2/§3/§6/§14–§16; mvp.routes.js `/debt`/me-summary, debtLifecycle/tenantBilling/khoanPhaiThu/thanhToan/paymentLifecycle/cron và schema/ownership đã xác minh ở Bước 1; KT-05 unit/integration, integration-api helper, guarded run-test-suite; tenant-finance.tab.js và tenant-billing.model.mjs/requestLoader. Không thêm một nguồn KPI hoặc công thức nợ khác.
+
+### 17.1 File và thay đổi
+
+| FR / phạm vi | File sửa/thêm | Bằng chứng / mục đích |
+|---|---|---|
+| Scope/contract đọc | Mới `phong-tro-backend/tests/kt06-debt-reconciliation.test.js` | 4 test: route `/debt` chuyển scope JWT, query giả bị chặn trước service, body/header không chọn khách; projection/current/old/post/paid/future ở ranh giới tháng; nháp/tương lai/khách khác bị loại. Gọi handler thật và service thật với transport/model mock; không DB trong unit |
+| Đối chiếu luồng ghi hiện có | Mới `phong-tro-backend/tests/kt06-debt-reconciliation.integration.test.js` | Một test xuyên suốt nhiều checkpoint; bất kỳ assertion lệch số nào làm dừng luồng. Hai Chủ trọ riêng, hai khách cùng chủ/khác chủ, khách có hợp đồng lịch sử ở chủ thứ hai. Chốt bằng debt.run và thu/hủy bằng API Chủ trọ thật, không chỉ đặt sẵn paid rồi tuyên bố đã kiểm luồng |
+| FR-081/083/174 UI nhỏ | `phong-tro-frontend/src/modules/tenant/tenant-finance.tab.js` | Nút “Cập nhật số liệu” tải lại summary + danh sách API cũ, giữ kỳ và trang đang chọn; disabled/aria-busy/nhãn đang cập nhật chống click đôi. Dùng loading/error/retry và stale-response guard hiện có; không tính tiền, không thêm `/debt`, không đổi cấu trúc màn hoặc module renderer |
+| Acceptance frontend | Mới `phong-tro-frontend/tests/kt06-debt-reconciliation.test.mjs` | 3 test chạy tab/renderer thật với DOM transport tối thiểu (bỏ CSS import trong harness): reload hai nguồn đọc đúng kỳ/trang, không gửi trùng, số mới sau thu, lỗi mạng/retry/escape thông báo, giữ một nguồn KPI và không có đường ghi tiền |
+| Bàn giao | `khachthue.md` | §6/§17 bằng chứng mới, khác biệt có chủ ý, checklist và PENDING_VERIFY; giữ kết quả Bước 1 và backlog |
+
+Không sửa backend service/route, shared money logic, schema/model/migration, `.env`, test.env.template, AUTHZ_MATRIX/manifest, module KT-05 hoặc màn Chủ trọ. Các lần vô hiệu hóa guard chỉ là phép thử tạm có khôi phục byte (§17.3).
+
+### 17.2 Số đối chiếu thật trong fixture disposable
+
+Đơn vị tiền theo số lưu trong fixture, **không phải dữ liệu dev/thật**. Phiếu cũ của khách A: tổng 900, snapshot chốt 900; có hai hàng CHO_XAC_NHAN số tiền 125/null. Phiếu hiện tại tổng 1.000, offset cọc 50, dư 950; pending 125/null không vào đã thu. Cọc offset là fixture ledger lưu đúng nguồn rồi gọi updateBillStatus, không tuyên bố đã kiểm cả nghiệp vụ quyết toán trả phòng. Khách A còn phiếu cũ 300 ở Chủ trọ B, post 200 riêng; future 777, nháp 888 phải bị ẩn khỏi nợ tenant.
+
+| Checkpoint phiếu cũ A | Snapshot chốt | Đã thanh toán hiệu lực | Dư kỳ gốc (tenant/Chủ trọ) | Tổng chính summary A |
+|---|---:|---:|---:|---:|
+| Sau chốt | 900 | 0 | 900 | 2.150 = 950 + 900 + 300 |
+| Chủ trọ thu bổ sung 200 | 900 | 200 | 700 | 1.950 |
+| Thu nốt 700 | 900 | 900 | 0, phiếu rời `/debt` | 1.250; lịch sử 2 thu + 2 pending còn |
+| Hủy lần thu 200 | 900 | 700 | 200 | 1.450; KhoanThu tương ứng DA_HUY |
+
+Mỗi checkpoint đọc `/debt` tenant/Chủ trọ, me-summary, bill detail hai vai trò, payment/list; kiểm paid bằng tổng giao dịch hiệu lực, signed lines bằng tổng 900, remaining + paid bằng tổng, snapshot không đổi. Payment detail trả đúng lần thu 200. Chủ trọ chỉ thấy các phiếu trong căn mình; A có tổng nợ qua hai chủ nhưng mỗi chủ không thấy phần của chủ kia. Summary post vẫn 200 riêng; cash kỳ hiện tại=0, depositOffset=50, pendingCount=2.
+
+Khách B được Chủ trọ thu đủ 5.000 bằng API: summary totalRemainingDue=0, current.count=1, `/debt` rỗng nhưng detail DA_THANH_TOAN và payment history còn (một thu + một pending). Không đánh đồng khách hết nợ với chưa có phiếu.
+
+Ranh giới 00:00 VN tháng sau được cố định qua đối số service nội bộ, không mở query thời gian cho client: trước đổi kỳ current.remaining=950/old=500, sau đổi kỳ current=777/old=1.450; tổng DINH_KY còn dư từ projection `/debt` khớp summary. Snapshot tất cả model trước/sau mỗi GET và các service đọc đều không đổi. Không phát hiện chênh lệch thật cần sửa service tiền hoặc xin quyết định ngoài post đã tách.
+
+**Rủi ro tenantId:** route hiện hữu reject query `tenantId`, `khachThueId`, `ma_khach_thue` bằng **400**, nên giữ assert fail-closed, không nới thành 200 để đáp ứng câu “vẫn chỉ trả dữ liệu của mình”. `/debt` với GET body/header giả vẫn trả đúng JWT; me-summary từ chối body bằng 400, header giả không đổi tổng của A. Integration dùng HTTP transport cho GET body vì fetch không cho phép body ở GET. Phạm vi me được kiểm ở KT-06 là **me/billing-summary**, không suy thành đã kiểm mọi endpoint me của các task khác. Token hết hạn → 401; Chủ trọ gọi me-summary → 403; bill của khách khác cùng chủ/khác chủ hoặc ID không tồn tại cùng 404 RESOURCE_NOT_FOUND; payment detail khác khách/không tồn tại cùng cấu trúc 404.
+
+### 17.3 Kết quả kiểm chứng và phép thử phủ định
+
+| Kiểm chứng | Lệnh / kết quả thực chạy |
+|---|---|
+| Baseline đối chiếu | Mốc KT-05 đã commit: unit 169/182 đúng 13 lỗi cũ; frontend 93 đạt/1 skip. So đủ tên lỗi unit mới với log baseline KT-05, không chỉ so số lượng |
+| Backend unit | `node --env-file=.env.test.local scripts/run-test-suite.js unit`: **173/186 pass, đúng 13 fail cũ, 0 skip**, exit 1 baseline; KT-06 mới **4/4**. Không sửa assertion/lỗi Chủ trọ |
+| Frontend test | `node --test --test-concurrency=1 tests/*.test.mjs`: **96 pass, 0 fail, 1 skip**, KT-06 mới **3/3** |
+| Build | `npm run build`: **PASS**, Vite 5.4.21, 89 modules |
+| Integration | Guarded `node scripts/run-test-suite.js integration kt06-debt-reconciliation`: **1/1 pass, 0 fail, 0 skip**, toàn bộ checkpoint §17.2 và scope/HTTP trong cùng một ca; không chạy toàn integration |
+| Invariants | Runner chạy check-invariants ở fixture chuẩn và sau integration: **28 nhóm, 0 vi phạm** trước/sau; thêm assertion cross-table/history riêng trong test. Không sửa script invariant |
+| Syntax / diff / status | `node --check` 4 file JS/MJS sửa/thêm và `git diff --check`: **PASS**. Status trước/sau test/runner đúng 5 đường dẫn, không file ngoài phạm vi, không mất test.env.template. Backend src không có diff sau khôi phục phép thử |
+| UI thực tế / mobile | **CHƯA CHẠY bởi tác nhân**. DOM harness không phải bằng chứng trình duyệt; chờ người dùng kiểm §17.5 |
+
+**Đích DB:** chỉ disposable `ql_phong_tro_tmp_kt01_ci`, TCP `127.0.0.1:3306`. Admin chỉ đọc INFORMATION_SCHEMA để kiểm đích chưa tồn tại, không gắn DB được bảo vệ. Wrapper nạp test.env.template rồi .env.test.local nhưng không sửa tệp; truyền `TEST_DB_NAME=TEST_DB_ALLOWED_NAME=ql_phong_tro_tmp_kt01_ci`, host 127.0.0.1, port 3306, `TEST_DB_DISPOSABLE=true`, `TEST_KEEP_DATABASE=false`, `TEST_CHECK_SEED_INVARIANTS=true`; user/password từ môi trường không in bí mật. Runner tự tạo/bootstrap fixture chuẩn và dọn DB do lượt đó tạo; kiểm lại DB đã không còn. Không seed/migration/sync độc lập hoặc sửa schema; không truy cập/ghi `ql_phong_tro_test`, `phong_tro`, `phong_tro_copy_ci` hay DB dev khác.
+
+**Ba phép thử phủ định thực chạy unit, không DB:** (1) route `/debt` bỏ tenantId JWT trước truy vấn → `KT-06 debt route always forwards JWT tenant scope…` đỏ, phát hiện query không scope ngay cả khi projection còn lọc. (2) route chấp nhận query tenantId thay vì reject → `KT-06 scope query hints are rejected…` đỏ trước service. (3) debtViews bỏ visibility + loại future → `KT-06 debt projection excludes hidden drafts…` đỏ. Mỗi lần có ERR_ASSERTION đúng test, khôi phục byte gốc rồi chạy cùng test xanh. Tệp route/service sau cùng không diff so HEAD; không giữ mã sai. Đây là ngoại lệ mutation đã được người dùng yêu cầu, không phải sửa backend triển khai.
+
+### 17.4 Bốn khác biệt có chủ ý và nguồn authoritative
+
+1. **Trả hết:** phiếu dư 0 bị loại khỏi `/debt`, nhưng vẫn nằm trong totalDue/settledAmount kỳ tương ứng của summary và lịch sử.
+2. **Post:** `/debt` tenant có nợ sau thanh lý; summary tách postLiquidationDebt, **không cộng totalRemainingDue**. Không cộng mọi hàng debt rồi dùng làm tổng chính ở client.
+3. **Future:** `/debt` Chủ trọ có thể có kỳ tương lai; tenant `/debt` và KPI nợ summary loại tương lai. Khi đổi kỳ, phiếu tương lai trở thành kỳ hiện tại theo ngày server.
+4. **Thời điểm:** hai HTTP GET độc lập không có revision/asOf chung; thu/hủy xen giữa hoặc chuyển ngày/kỳ có thể gây lệch tạm. Đối chiếu test cố định thời điểm và thứ tự, không tự “sửa” số từ response khác.
+
+UI tenant chỉ có **billing-summary** làm KPI; **ThanhToan của kỳ gốc** là số dư, **GiaoDichThanhToan** là từng lần trả, trạng thái/nguồn. Snapshot chốt và qua_han cron không thay số dư hiện tại. **Báo cáo theo ngày thu không so trực tiếp với tiền theo kỳ phiếu**: thu hôm nay cho kỳ cũ tăng báo cáo ngày thu nhưng không tăng cashReceived của phiếu kỳ hiện tại. Không thay công thức/làm tròn/kỳ thu hoặc quyền ghi tiền.
+
+Giữ backlog §15.3: quyết định gộp post vào tổng chính; thiếu snapshot giá/sản lượng; hoàn vượt cọc vs CHECK; cọc >0 vs ≥0; 30 ngày vs một tháng; co-tenants list; 13 lỗi Chủ trọ; bốn việc tách KT-02. Không thêm quyền gửi minh chứng hoặc mở lại account sau thanh lý cuối.
+
+### 17.5 Checklist trình duyệt — người dùng thực hiện
+
+1. Sau khi Chủ trọ thu một phần cho phiếu đã chốt, khách bấm **Cập nhật số liệu**: dư kỳ gốc/nợ cũ/tổng chính khớp phiếu Chủ trọ, tiền thực nhận tách bù cọc; snapshot chốt không bị dùng thay dư.
+2. Thu đủ sau chốt: khách cập nhật thấy nợ phiếu đó bằng 0, còn lịch sử từng lần trả; khách đã trả hết mọi phiếu có tổng 0 và lịch sử vẫn còn.
+3. Chọn một kỳ/trang lịch sử, bấm cập nhật và click đôi: giữ lựa chọn, nút có loading/disabled, không tải trùng; không xuất hiện danh sách Công nợ hoặc nút thu/ghi tiền mới.
+4. Pending/null/hủy và nợ sau thanh lý vẫn đúng nhãn, không cộng pending vào đã thu hoặc post vào tổng chính; kỳ tương lai không thành nợ hiện tại.
+5. Mất mạng rồi cập nhật: lỗi và Thử lại hoạt động, không hiện tổng 0 giả; có mạng lại cập nhật được; hết phiên xử lý theo KT-01.
+6. Kiểm bố cục trên trình duyệt/mobile, báo tên trình duyệt và mobile thật/DevTools/chưa. Kiểm lại màn Chủ trọ liên quan; không ghi mobile/trình duyệt đạt từ kết quả test tự động.
+
+**Báo cáo §6 / trạng thái:** KT-06 **PENDING_VERIFY**, chờ người dùng kiểm trình duyệt; không tự DONE. Git chưa commit/push; DB dev/thật **KHÔNG tác động**. Regression tự động hai vai trò trong test mới, 13 lỗi baseline giữ nguyên. Dừng, không KT-07.
+
+## 18. KT-07 Pha A — Xác minh ảnh/OCR không nhập tay (29/10/2026)
+
+**Task / FR / UC:** KT-07 / UC-09, FR-055…062, BR-04. Quyết định mới chỉ cho Khách thuê gửi ảnh/OCR đã được chủ dự án chỉ định, ưu tiên hơn dòng fallback nhập tay cũ; không coi mâu thuẫn FR-060 về sửa tay là lý do hỏi lại quyết định này. **Có cổng chặn kỳ/hạn thực tế, nên dừng trước Pha B.** Không KT-08, không ghi PENDING_VERIFY như thể mã đã triển khai.
+
+**HEAD / branch:** `dc8be6d` / `main`, không đổi. Log đầu lượt: `dc8be6d`, `a4cd997`, `7c49783`, `689edf1`, `2cf935e`. Đầu lượt có 5 đường dẫn KT-06 chưa commit: `khachthue.md`, frontend `tenant-finance.tab.js`, hai backend `kt06-debt-reconciliation` test, frontend `kt06-debt-reconciliation.test.mjs`. Không sửa/stage/commit bốn file mã/test này; chỉ bổ sung mục KT-07/08/quy tắc và §18 trong tài liệu dùng chung, giữ nguyên nội dung §16–§17 của KT-06.
+
+**Đã đọc source thật:** `src/app.js`, meterReading.routes/controller/service, roleAccess/auth/authorize/ownership, `models/schema.js`/`data2.md` phần ChiSoDien, `jobs/cron.jobs.js`, `systemConfig.service.js`, `billGeneration.service.js`; tenant-meter.tab.js, operations/meter-readings.tab.js; `meter-reading.integration.test.js`, `meter-reading-types.*`, `ocr-landlord.integration.test.js`; `docs/OCR_SETUP.md`, `scripts/start-with-ocr.js`; SRS UC-09/10, FR-055…070, BR-04, Q-09, SEC-09/NFR-019. Chỉ đọc, chưa kiểm động DB/OCR/trình duyệt.
+
+### 18.1 Endpoint / guard / scope hiện tại
+
+Các path dưới đây đã mount `/api/v1`; router.use(auth) kiểm JWT/account theo KT-01/02. `dienNuoc.read/write` cho **cả CHU_TRO và KHACH_THUE**, không phải guard tenant-only; một số controller tự kiểm landlord.
+
+| Endpoint | Vai trò/scope source hiện tại | Phát hiện / yêu cầu khi được duyệt |
+|---|---|---|
+| GET `/me/meter-reading-context?period=...` | Đọc tenant từ JWT; period query hoặc businessMonth mặc định; tenantContract tìm DANG_HIEU_LUC/SAP_HET_HAN mới nhất | Chưa tenant-only ở controller/route; Chủ trọ không có ma_khach_thue có thể vào rồi báo thiếu hợp đồng, không bảo đảm 403. Chưa có guard kỳ/whitelist query đầy đủ |
+| POST `/me/meter-reading-ocr-previews` | Multipart file + period; controller truyền **body.roomId** vào createPreview; service ưu tiên `roomId || contract.ma_phong` | Tenant có thể override phòng ảnh OCR dù đã có contract JWT; thiếu assertOwned. Cần bắt buộc phòng từ contract, chặn client room/tenant scope trước xử lý ảnh; phát hiện tĩnh, chưa thử với DB |
+| POST `/me/meter-readings` | Header Idempotency-Key chỉ bắt có; payload `{period,readingValue,uploadToken}`; contract từ JWT | **Có nhận số nhập tay**. uploadToken tùy chọn; có token cũng không ép value bằng OCR, không bắt RECOGNIZED, không so preview.roomId với contract.ma_phong. Chặn ở service/controller, không chỉ bỏ ô input |
+| POST `/meter-readings/ocr-previews`, `/meter-readings/ocr-submit` | Controller landlord(req) → tenant 403; owner chọn roomId, uploadToken ký actor/room/period | Luồng Chủ trọ có OCR + nhập/sửa readingValue. Chưa thấy scope căn của owner trong createPreview/submitForLandlord. Không tự sửa hành vi/response owner khi chưa duyệt ranh giới guard |
+| POST `/meter-readings/manual` | Controller landlord(req), lấy tenantContract(body.tenantId), nhận period/readingValue | Tenant 403 hiện hữu. Chủ trọ nhập tay/xác nhận; chưa assertOwned phòng/hợp đồng ở đây. Phải giữ happy path của chính Chủ trọ |
+| GET `/meter-readings`, `/:readingId`, `/private-files/:id` | Tenant list theo phòng từng có hợp đồng, detail/file canRead chỉ kiểm từng có hợp đồng phòng đó. Chủ trọ list không scope căn, canRead trả ngay | Không đạt nhiều Chủ trọ. Tenant lịch sử chưa ràng thời hạn hợp đồng (phòng tái sử dụng cần test). Missing/foreign đang dùng `READING_NOT_FOUND`, không phải chuẩn RESOURCE_NOT_FOUND |
+| PATCH/DELETE `/:readingId`, POST `/:readingId/confirmations`, `/correction-requests` | Controller chỉ landlord(req), không đủ ownership căn trong các nhánh đã đọc | Tenant 403; owner khác chủ chưa bảo đảm 404. Đây là shared owner guard có thể cần sửa bắt buộc để đạt ma trận yêu cầu; phải chốt phạm vi trước, không tự mở rộng toàn luồng |
+
+`tenantContract()` không có hợp đồng trả 404 **ACTIVE_CONTRACT_NOT_FOUND**; `findReading()`/canRead không thấy trả 404 **READING_NOT_FOUND**. Cần thống nhất missing/foreign RESOURCE_NOT_FOUND theo yêu cầu, không mô tả source hiện tại đã đạt. Các endpoint không nhận ID tài nguyên không tự đổi lỗi ngoài kỳ/validation thành 404; sai vai trò phải 403 trước truy cập tài nguyên.
+
+### 18.2 Context, kỳ/hạn và cổng chặn
+
+Context trả `{period,submissionWindowOpen:true,room:{id,code,buildingName},previousReading:{value,recordedAt:null},current,imagePolicy:{mimeTypes,maxBytes}}`. current DTO có chỉ số/loại/trạng thái/đơn giá/ảnh riêng tư/ngày ghi/xác nhận và giá trị tiêu thụ nếu previousReading có; không có deadline, allowedPeriod, OCR health hoặc confidence. Phòng/contract thiếu liên kết có thể gây null error, cần test nhưng chưa sửa.
+
+`parsePeriod` chỉ regex YYYY-MM, không kiểm kỳ hiện tại/quá khứ/tương lai hoặc khoảng thời gian hợp đồng. `getContext`, preview và submit dùng kỳ client; default context là tháng hiện tại VN. `previousReading()` lấy chỉ số DA_XAC_NHAN chưa xóa mới nhất trước ngày chỉ định hoặc 01/tháng kế tiếp của period, không nhất thiết đúng hàng tháng liền trước. Thiếu baseline trả INITIAL_READING_REQUIRED/422.
+
+SRS WF-04 nói từ 01 hằng tháng, UC-09 nói đã đến kỳ nhưng chưa cho ngày đóng/ngoại lệ rõ. Catalog cấu hình và initCronJobs hiện không có guard đóng/mở gửi điện; cron hợp đồng/giữ phòng/trả phòng/billing/debt không tạo hạn meter thực. Không lấy ngày cron hay nhắc làm deadline. **`billGeneration` kỳ T lấy chỉ số DINH_KY đã xác nhận của T−1**; vì thế việc chọn kỳ gửi tháng hiện tại hay tháng trước ảnh hưởng phiếu tiền điện sẽ dùng, không được tự quyết định.
+
+**Cổng chặn đã kích hoạt:** để viết test “ngoài kỳ”/phủ định bỏ kiểm kỳ và bảo đảm server quyết định kỳ, phải được chốt tập kỳ hợp lệ/cửa sổ gửi. Chỉ ẩn deadline giả không tạo ra guard ngoài kỳ. Không tự hiểu “ngoài kỳ” chỉ là tháng 13 để vượt cổng. Cần chủ dự án quyết định:
+
+1. Ví dụ ngày **29/10/2026**, khách được gửi kỳ **2026-10**, **2026-09**, hay cả hai với điều kiện nào? Có cấm kỳ trước khi bắt đầu hợp đồng/kỳ tương lai không?
+2. Kỳ đó mở từ ngày nào, đóng khi nào theo Asia/Ho_Chi_Minh; có cho gửi muộn hoặc thay ảnh bản CHO_XAC_NHAN không? Nếu không có hạn đóng, xác nhận rõ quy tắc đó để server thực thi, UI không hiển thị deadline.
+3. Duyệt guard sở hữu tối thiểu cho endpoint meter dùng chung Chủ trọ hay tách phần đó? Hiện đòi owner khác chủ 404 mà giữ nguyên quyền truy cập hiện tại ở các nhánh thiếu guard là không thể đồng thời. Đề xuất giữ nguyên thao tác hợp lệ của chính owner, chỉ chặn chéo căn và chuẩn hóa 404; chưa tự thực hiện.
+
+Không phát hiện nhu cầu DDL chắc chắn cho chặn nhập tay/OCR-token binding. Chưa thêm cột/bảng/index. Không phải cổng “không có luồng ảnh”: luồng preview/submit tenant có sẵn, nhưng cần siết an toàn; **chưa kiểm dịch vụ OCR thực trên máy nên không báo đang hoạt động**.
+
+### 18.3 OCR, ảnh và chống số tự gõ
+
+- `callOcr()` POST `{OCR_BASE_URL hoặc localhost:8000}/ocr`, timeout mặc định 30s; chỉ RECOGNIZED khi HTTP OK + `success:true` + `ocr_value` toàn chữ số. Abort → OCR_TIMEOUT, response sai/không đọc → OCR_FAILED, lỗi mạng → OCR_UNAVAILABLE. Ba lỗi đều trả MANUAL_REQUIRED, suggestedReading=null, canSubmit=false; **hiện lời nhắc vẫn bảo nhập tay**, cần thay riêng nhánh tenant để không đổi owner fallback.
+- Preview vẫn ký HMAC uploadToken cả khi MANUAL_REQUIRED. Token sống 15 phút, chứa actor, tenantId, roomId, period, fileName, ocrValue/ocrStatus/expiry; verify kiểm chữ ký/actor/tenant/period/expiry/path. **Submit chưa dùng claim OCR để quyết định số lưu**, nên token hiện không chứng minh readingValue gửi lên là OCR. Cần chỉ lấy số từ token RECOGNIZED, so room với contract; không nhận số tự gõ. Có thể bỏ readingValue khỏi contract tenant hoặc reject field này bằng mã riêng; cần ghi hợp đồng mới khi được làm Pha B.
+- Preview không insert ChiSoDien nhưng middleware đã lưu file tạm; OCR fail có thể còn file tạm/token, cleanup theo TTL. Phải phân biệt “không tạo chỉ số/ghi DB” với “không có file tạm”; không báo ảnh lỗi hoàn toàn không để lại artifact nếu chưa có cleanup riêng.
+- MIME JPEG/PNG ở multer và maxBytes từ DB (default 10 MiB; trần khẩn cấp 100 MiB), trả 415/413. MIME khai báo chưa chứng minh magic bytes/ảnh giải mã được; OCR hợp lệ mới chứng minh đọc ra số. Frontend dùng imagePolicy, không tự đặt giới hạn khác; kiểm nội dung ảnh thật theo SEC-09 là test cần có.
+- Không ping OCR từ browser rồi coi thành bảo đảm gửi được: dùng kết quả preview `ocrStatus/canSubmit/warnings` và lỗi mạng của API. Khi lỗi: “Hiện chưa gửi được chỉ số, vui lòng liên hệ Chủ trọ”; có thể cho tải lại ảnh/thử lại thật, không ô số hoặc bypass submit. `start-with-ocr.js`/docs có health check lúc startup, không đồng nghĩa luôn sẵn sàng sau đó.
+- `submit()` chưa gửi thông báo Chủ trọ/audit cho tenant. FR-062/UC09-AC1 yêu cầu thông báo; nếu đưa vào KT-07 cần transaction + notification helper chống trùng, giữ Chủ trọ duyệt riêng. Không tự tuyên bố đủ FR-055…062 chỉ bằng việc chặn input.
+
+**Lệch SRS cần đối chiếu sau, không sửa SRS lượt này:** UC-09 A2/UC09-AC4, FR-060, Q-09, EXT-01/WF-04 và scope nói fallback sửa tay. Quyết định 29/10/2026 thay phần tenant nhập/sửa số bằng tải lại ảnh/liên hệ owner; không bỏ ảnh, preview kiểm tra, so kỳ trước, CHO_XAC_NHAN hoặc owner xác nhận. Chủ trọ UC-10 nhập tay vẫn giữ.
+
+### 18.4 Duplicate, số nhỏ hơn trước và rủi ro tiền
+
+- Chỉ số nhỏ hơn baseline bị chặn READING_BELOW_PREVIOUS/422 ở submit tenant; preview canSubmit=false khi OCR < previous. Khi chặn số tay, phải so **số OCR đã ký** với baseline lại trong transaction, không chỉ tin canSubmit client.
+- DA_XAC_NHAN hiện chặn gửi lại bằng 409 READING_ALREADY_CONFIRMED. CHO_XAC_NHAN hiện **update ghi đè** bằng số mới, không lưu khóa idempotency; header chỉ kiểm có, không gắn nội dung hay replay response. Cùng key khác số hiện không bảo đảm 409. Test cũ replay bỏ ảnh/token vẫn mong 201, phải thay acceptance theo quyết định mới, không nới assertion để giữ bypass nhập tay.
+- Có unique `(maPhong,loaiChiSo,khoaNghiepVu)` trong schema hiện hành, khóa DINH_KY:YYYY-MM; transaction lock existing row không khóa được hàng chưa tồn tại trong mọi race. Cần test 2 submit đồng thời và xử lý duplicate-key thành phản hồi rõ, không 500. Không tự suy unique index đủ nghĩa idempotency theo payload; nếu yêu cầu replay bền vững cần thiết kế dùng dữ liệu hiện có trước, cần DDL thì trình duyệt riêng.
+- Hợp đồng hiện hành chọn theo trạng thái/mới nhất, chưa lọc ngày so với kỳ client. Nhiều hợp đồng/phòng, phòng đổi khách và meter DAU_HOP_DONG/CHOT_TRA_PHONG cùng tháng cần test; context/current query hiện chỉ room+year/month, chưa lọc loại/da_xoa, không mặc định mọi hàng trong tháng là DINH_KY.
+
+### 18.5 File dự kiến khi mở cổng Pha B
+
+Chỉ đề xuất, chưa sửa mã. Trước triển khai sẽ xác nhận lại danh sách sau quyết định kỳ/hạn/owner scope; không động các tệp KT-06.
+
+| File | Dự kiến thay đổi |
+|---|---|
+| `phong-tro-backend/src/services/meterReading.service.js` | Tenant-only: ảnh/OCR bắt buộc, value từ claim đã ký, ràng JWT/room/period, lỗi OCR không fallback, context thật, guard kỳ sau chốt; bảo vệ duplicate/monotonic; không đổi công thức điện/owner fallback |
+| `phong-tro-backend/src/controllers/meterReading.controller.js` | Chặn payload nhập tay/scope giả, role rõ, kỳ từ server sau chốt; chuẩn lỗi missing/foreign; guard owner dùng chung **chỉ nếu được duyệt** |
+| `phong-tro-backend/src/routes/meterReading.routes.js` | Role/validation tenant tại route, upload guard trước xử lý; nếu khai báo route thay đổi phải đồng bộ manifest/ma trận quyền |
+| Mới `phong-tro-backend/tests/kt07-meter-submission.test.js`, `tests/kt07-meter-submission.integration.test.js` | Guard số tay/scope/kỳ và các case Pha B, OCR stub, snapshot DB trước/sau từ chối, hồi quy owner |
+| `phong-tro-frontend/src/modules/tenant/tenant-meter.tab.js`; mới `tenant-meter.model.mjs` cùng thư mục; mới `phong-tro-frontend/tests/kt07-meter-submission.test.mjs` | Bỏ form tay, context/ảnh/preview/gửi có trạng thái/retry/escape/401, không ô số chỉnh sửa, không deadline giả; formatter/API client hiện có |
+| `phong-tro-backend/tests/authz-route-manifest.test.js`, `docs/AUTHZ_MATRIX.md` nếu route/guard khai báo thay đổi | Giữ inventory chính xác, không thêm API nếu endpoint đủ; test cùng thay đổi route |
+| `khachthue.md` | Quyết định, scope đã chốt, bằng chứng, giới hạn/checklist; không sửa SRS hoặc file KT-06 |
+
+Test cũ `meter-reading.integration.test.js` chấp nhận MANUAL_REQUIRED rồi tự chọn số và submit/replay không ảnh; tương lai cần duyệt cập nhật **fixture/acceptance cụ thể** cho tenant, tách khỏi hồi quy owner trong cùng file, hoặc ghi rõ fixture cũ không còn phù hợp. Không tự sửa test này trong Pha A. Không đụng `.env`, service hóa đơn/tính điện, schema/cron/khóa quyền owner rộng hơn đã duyệt.
+
+**Test dự kiến khi được duyệt:** reject số tay ở mọi tenant route/payload (snapshot DB không đổi); token OCR thiếu/fail/timeout/< previous/tamper actor/room/period/hết hạn; query/body/header tenantId/roomId không chọn scope; hai khách cùng chủ/khác chủ, chưa có hợp đồng, room tái sử dụng; missing/foreign ID cùng 404 chuẩn, wrong role 403; ngoài kỳ/cửa sổ và ranh giới VN sau khi chốt; replay/same-key khác payload/race, đã xác nhận; ảnh sai MIME/nội dung/dung lượng; XSS/loading/empty/retry/click đôi/401; owner vẫn nhập tay/ảnh bình thường. Phủ định bỏ chặn số tay, bỏ JWT scope, bỏ guard kỳ → mỗi ca đỏ → khôi phục xanh. Chưa thực hiện mutation.
+
+**Báo cáo §6 / kết quả thực chạy:** chỉ đọc source và cập nhật tài liệu quyết định/Pha A; unit/frontend/integration/build/node-check/invariants/phủ định/trình duyệt/mobile **CHƯA CHẠY**. Không kết nối DB/OCR, không startup dịch vụ, không seed/migrate/schema/.env, không commit/push. Giữ nguyên 13 lỗi baseline, KT-06 PENDING_VERIFY và các tệp KT-06. KT-07 **TODO — Pha A hoàn tất, chờ duyệt kỳ/hạn và phạm vi owner guard**; chưa Pha B, chưa PENDING_VERIFY, không KT-08.
+
+### 18.6 Cập nhật mở cổng và ánh xạ kỳ trước code (29/10/2026)
+
+**HEAD / branch:** `dc8be6d` / `main`; đúng 5 đường dẫn KT-06 chưa commit như đầu Pha A, không file mới ngoài phạm vi. Chỉ đọc và bổ sung tài liệu dùng chung; chưa sửa mã/test/`.env`, không commit/push, không kết nối DB/OCR hoặc chạy test/build.
+
+**Các quyết định mới đã nhận, thay điểm chờ cũ tương ứng ở §18.2:** không đặt deadline cứng/cron; chỉ một kỳ server chọn theo giờ Việt Nam; cấm tương lai/trước hợp đồng; gửi muộn chỉ khi chưa có chỉ số xác nhận và chưa có phiếu chặn; bản CHO_XAC_NHAN được thay ảnh qua preview mới, DA_XAC_NHAN → 409. Tenant không được nhập/sửa readingValue: body có readingValue tự gõ phải bị từ chối có mã riêng; submit hợp lệ chỉ lấy số từ token RECOGNIZED, ký/ràng actor–tenant–contract–room–period–value, kiểm lại monotonic trong transaction. Token MANUAL_REQUIRED không gửi được. Giữ một hàng phòng/kỳ bằng constraint/trạng thái hiện có, kiểm race, không DDL. Không thay giá/công thức lập phiếu. Cụm “bỏ qua số client” không được biến thành nhận số tự gõ: request hợp lệ không có readingValue, số lấy duy nhất từ token.
+
+**Backlog bảo mật Chủ trọ ưu tiên cao — không làm KT-07:** scope căn cho list/detail/private-files và kiểm ownership PATCH/DELETE/confirm (cùng các nhánh owner khác thiếu scope đã nêu). Không sửa owner chỉ để chuẩn hóa ma trận trong KT-07; giữ owner manual và response hiện hành. Nếu thay đổi shared code bắt buộc làm đổi owner, dừng hỏi. Đây là quyết định mới thay đề xuất mở rộng owner guard ở §18.2/§18.5.
+
+**Ví dụ ánh xạ từ source, không phải dữ liệu thật:** giả sử hợp đồng bắt đầu trước 10/2026, có chỉ số đã xác nhận trước đó 120; khách gửi ảnh ngày **29/10/2026**, OCR đọc 150.
+
+| Đường source | Hành vi thực tế | Ý nghĩa |
+|---|---|---|
+| `meterReading.controller.js:context` | Không truyền period thì dùng businessMonth() theo Asia/Ho_Chi_Minh → **2026-10** | Kỳ chỉ số mặc định là tháng hiện tại; không phải kỳ phiếu thu |
+| `meterReading.service.js:submit` | Lưu nam=2026, thang=10, chi_so_moi=150, CHO_XAC_NHAN; ngày ghi 29/10 | Số cuối của bản ghi chỉ số tháng 10; chưa được dùng tính tiền cho tới khi owner xác nhận |
+| `billGeneration.service.js:buildPreview` phiếu **2026-11** | previousDate là 10/2026; lấy ChiSoDien DINH_KY/DA_XAC_NHAN kỳ **2026-10**. previousReading trước ngày ghi của hàng đó lấy 120 nếu đó là baseline gần nhất | 150 là **số cuối**, 120 là **số đầu** tiền điện của phiếu tháng **11/2026**; sản lượng 30. Với đơn giá lưu 3.500 thì tiền điện 105.000 theo công thức hiện có |
+| Cùng buildPreview phiếu **2026-10** | Lấy chỉ số kỳ **2026-09**, không lấy kỳ 10 | Không gắn số 150 của kỳ 10 thành số cuối tiền điện phiếu tháng 10 |
+
+Ngoại lệ đã có: phiếu đúng tháng bắt đầu hợp đồng bỏ tiền điện kỳ trước (`firstPeriod`), không đổi ở KT-07. `previousReading` là bản xác nhận gần nhất trước ngày ghi của số cuối, không đảm bảo luôn đúng tháng liền trước nếu dữ liệu thiếu; không tự sửa thuật toán baseline.
+
+**Ánh xạ rõ nhưng còn hai điểm chính sách ảnh hưởng tiền cần chốt trước code theo mục 0:**
+
+1. Với chỉ số kỳ **M=10/2026**, phiếu **M+1=11/2026** mới là phiếu dùng số đó. Cụm “phiếu kỳ đó chưa được lập/gửi” ở quyết định có thể hiểu là phiếu M hoặc M+1. **Đề xuất khóa theo phiếu M+1 tiêu thụ chỉ số, kể cả Nháp đã lập**, để không đổi dữ liệu nguồn của tiền đã tính; không chỉ kiểm phiếu M. Chưa tự coi đề xuất này là quy tắc đã duyệt.
+2. “Chỉ một kỳ server xác định” nhưng cho gửi muộn có điều kiện chưa cho thứ tự lựa chọn: nếu ngày 29/10 cả kỳ 10 và kỳ 9 còn thiếu/xuất hiện CHO_XAC_NHAN, chưa có phiếu chặn, server chọn **kỳ gần nhất (hiện tại rồi lùi)** hay **kỳ cũ nhất còn hợp lệ**? Context cũ chỉ mặc định tháng hiện tại, không có thuật toán fallback. Client không được tự chọn kỳ để giải quyết thay server. Cần chốt thứ tự; không tự tạo chính sách bù kỳ.
+
+**Kết quả / điểm dừng:** dừng trước code theo yêu cầu mục 0 và quy tắc không suy đoán quyết định ảnh hưởng tiền. Chưa chạy baseline/unit/frontend/build/integration/invariants/mutation hoặc kiểm trình duyệt; không DB, không DDL, không gọi OCR thật. Bốn file mã/test KT-06 và nội dung §16–§17 được giữ nguyên. KT-07 vẫn TODO, không ghi PENDING_VERIFY khi chưa triển khai. Sau khi hai điểm trên được chốt sẽ báo lại danh sách file chính xác rồi mới code; backlog bảo mật owner giữ tách riêng, không KT-08.
+
+### 18.7 Pha B — quyết định đã duyệt, triển khai và bằng chứng (29/10/2026)
+
+**Task / FR / UC:** KT-07 / UC-09, FR-055…062, BR-04. **HEAD / branch trước và sau:** `dc8be6d` / `main`; không commit/push. Mục này thay trạng thái chờ ở §18.1–§18.6; giữ các mục đó làm lịch sử xác minh. KT-06 vẫn PENDING_VERIFY; bốn file mã/test KT-06 và nội dung §16–§17 đối chiếu SHA-256 không đổi.
+
+**Quyết định chủ dự án đã chốt trước code:**
+
+- Chỉ số tháng M là số cuối phần điện của phiếu M+1. Ví dụ gửi ngày 29/10/2026 cho kỳ 2026-10, số OCR 150 và số xác nhận trước đó 120: sau khi Chủ trọ xác nhận, phiếu 2026-11 dùng sản lượng 30 theo thuật toán lập phiếu hiện có; không sửa service tiền/giá điện.
+- Server chọn **kỳ cũ nhất** từ tháng bắt đầu hợp đồng đến tháng hiện tại theo Asia/Ho_Chi_Minh, chưa có chỉ số DINH_KY đã xác nhận và chưa có phiếu DINH_KY tháng M+1. Context chỉ trả một kỳ; kỳ muộn có nhãn/lý do. Không còn kỳ hợp lệ → `period:null`, `submissionWindowOpen:false`, UI báo “Chưa có kỳ nào cần gửi chỉ số”. Không có deadline cứng/cron mới.
+- Phiếu thực tế chỉ có trạng thái `CHUA_THANH_TOAN`, `THANH_TOAN_MOT_PHAN`, `DA_THANH_TOAN`; **cả ba đều khóa**, bất kể `da_gui`, kể cả Nháp. Schema/API hiện không có trạng thái hủy phiếu hay cơ chế đánh dấu phiếu đã hủy: chưa có bản ghi hủy thực tế để loại khỏi điều kiện khóa. Giao dịch thanh toán bị hủy không đồng nghĩa phiếu bị hủy. Ngoại lệ “phiếu đã hủy không khóa” chỉ áp dụng khi có mô hình hủy phiếu được duyệt ở task riêng; không tự thêm trạng thái/DDL trong KT-07.
+- Có thể thay ảnh cho bản `CHO_XAC_NHAN` qua preview mới, giữ cùng bản ghi; đã xác nhận → 409 `READING_ALREADY_CONFIRMED`. So số OCR với **bản xác nhận gần nhất theo chuỗi trước kỳ**, bao gồm baseline đầu hợp đồng khi phù hợp; không đòi dữ liệu đúng tháng liền trước khi thiếu nhiều kỳ.
+
+**Source + test đã đọc:** service/controller/routes meter hiện hành, model `ChiSoDien`/`ThanhToan` và unique khóa nghiệp vụ, service lập phiếu, business date, upload/notification/audit, ownership, auth/middleware KT-01/02, tab/API client frontend, ma trận/manifest; SRS và kiểm kê §18.1–§18.6. Không dùng HANDOFF cũ để quyết định kỳ.
+
+| FR | File sửa/thêm | Mô tả / bằng chứng | Trạng thái |
+|---|---|---|---|
+| FR-055…062 | `phong-tro-backend/src/services/meterReading.service.js` | Nhánh riêng tenant: chọn kỳ/khóa phiếu M+1; OCR bắt buộc, value chỉ từ token; bind actor–tenant–contract–room–period–value; kiểm lại baseline trong transaction; lock hợp đồng + unique hiện có chống race; audit/thông báo trong transaction | Tự động đạt; chờ trình duyệt |
+| FR-055…062 | `phong-tro-backend/src/controllers/meterReading.controller.js`, `src/routes/meterReading.routes.js` | Role tenant rõ; whitelist payload; từ chối readingValue và scope client; bỏ body.roomId preview; missing/foreign tenant detail cùng 404 RESOURCE_NOT_FOUND | Tự động đạt |
+| FR-055…062 | Mới `phong-tro-backend/tests/kt07-meter-submission.test.js`, `tests/kt07-meter-submission.integration.test.js` | Kỳ/chuỗi thiếu tháng, token, JWT, manual, OCR lỗi, snapshot, race/replay/thay ảnh/confirmed, hồi quy Chủ trọ | Unit 11/11; integration 1/1 |
+| FR-055…062 | `phong-tro-backend/tests/authz-route-manifest.test.js`, `docs/AUTHZ_MATRIX.md` | Khóa ba route me chỉ KHACH_THUE, đồng bộ ma trận; không API mới | Manifest đạt |
+| FR-055…062 | `phong-tro-frontend/src/modules/tenant/tenant-meter.tab.js`, mới `tenant-meter.model.mjs` cùng thư mục, mới `phong-tro-frontend/tests/kt07-meter-submission.test.mjs` | Context, ảnh JPEG/PNG, preview ảnh/OCR chỉ đọc, gửi token, tải lại/thử lại, chống gửi đôi, escape dữ liệu; API client/401 chung, không input số/deadline giả | 4/4; chờ trình duyệt |
+| Tài liệu | `khachthue.md` | Quyết định, trạng thái, bằng chứng và checklist; giữ nguyên phần KT-06 | PENDING_VERIFY |
+
+**Hợp đồng tenant / lỗi:** request submit hợp lệ chỉ có `period` (nếu có phải trùng server/token) và `uploadToken`, kèm Idempotency-Key; không nhận tenantId/roomId từ body/query/header. Có readingValue → 400 `TENANT_MANUAL_READING_FORBIDDEN`; thiếu token → 400 `OCR_UPLOAD_REQUIRED`; token OCR không RECOGNIZED → 400 `OCR_RECOGNITION_REQUIRED`. Khác kỳ server → 409 `TENANT_READING_PERIOD_MISMATCH`; tương lai/trước hợp đồng → 409 `TENANT_READING_PERIOD_INVALID`; phiếu khóa → 409 `READING_PERIOD_BILLED`. Token sai chữ ký/actor/tenant/hết hạn → 422; contract/room không khớp tài khoản → 404 RESOURCE_NOT_FOUND. Baseline nhỏ hơn → 422 READING_BELOW_PREVIOUS; xung đột duplicate/deadlock → 409 READING_SUBMISSION_CONFLICT. OCR fail không cấp token dùng được, không tạo ChiSoDien; UI báo liên hệ Chủ trọ. File upload tạm vẫn có thể tồn tại và được cleanup theo TTL, không tuyên bố không có artifact.
+
+**Backend unit:** `node --env-file=.env.test.local scripts/run-test-suite.js unit`: **184 đạt / 197 tổng, 13 lỗi cũ, 0 skip**; trước KT-07 (gồm KT-06 chưa commit) 173/186. Đối chiếu tự động **đúng tên 13 lỗi** với log KT-06 và §9.3; không sửa assertion/baseline, lỗi chức năng `previousIncidentId` vẫn giữ. Unit KT-07 11/11, không phải 11 integration độc lập.
+
+**Frontend:** `node --test --test-concurrency=1 tests/*.test.mjs`: **100 đạt, 0 lỗi, 1 skip**, trước 96 đạt/1 skip; KT-07 4/4. `npm run build` **PASS**, Vite 5.4.21, 90 modules. Test mới kiểm model/render XSS, chính sách ảnh, trạng thái OCR và guard trong source; chưa phải mô phỏng tương tác trình duyệt đầy đủ. `node --check` cho 9 file JS/MJS sửa/thêm **PASS**; `git diff --check` **PASS**.
+
+**Integration:** trước mỗi lượt kiểm chỉ tên DB disposable bằng INFORMATION_SCHEMA, DB **chưa tồn tại**. Runner có guard chạy `node --env-file=.env.test.local scripts/run-test-suite.js integration kt07-meter-submission`, truyền qua môi trường lệnh (không sửa .env): TEST_DB_NAME/TEST_DB_ALLOWED_NAME=`ql_phong_tro_tmp_kt01_ci`, TEST_DB_HOST=`127.0.0.1`, TEST_DB_PORT=`3306`, TEST_DB_DISPOSABLE=`true`, TEST_KEEP_DATABASE=`false`, TEST_CHECK_SEED_INVARIANTS=`true`, thông tin xác thực lấy từ môi trường, OCR_BASE_URL=`http://127.0.0.1:18087`. Provider OCR **giả lập** do fixture mở; không gọi OCR thật. Kết quả cuối **1/1 đạt**, **28 nhóm bất biến đều 0 trước/sau**; xác nhận DB disposable đã được dọn sau mỗi lượt. Không truy vấn/ghi DB dev, `ql_phong_tro_test`, `phong_tro`, `phong_tro_copy_ci`; không seed/migrate riêng, không đổi schema/.env. Runner tự bootstrap fixture trên DB dùng một lần đã duyệt.
+
+Integration có hai Chủ trọ và các khách cùng/khác chủ, chưa có hợp đồng; scope client bị từ chối; giả ảnh sai signature bị 415; OCR lỗi/MANUAL_REQUIRED không ghi; token sai contract/room/actor/value/period bị chặn; số nhỏ hơn baseline bị chặn; nhiều kỳ thiếu vẫn chọn cũ nhất. Hai submit song song cùng preview chỉ có **một** DINH_KY; replay không ghi thêm (snapshot); thay ảnh giữ ID; owner confirm xong gửi lại 409; context kế tiếp lấy baseline vừa xác nhận. Phiếu Nháp M+1 khóa cửa sổ. Owner vẫn dùng OCR-preview MANUAL_REQUIRED → nhập tay qua ocr-submit, lưu và xác nhận đúng giá trị; không sửa `submitForLandlord` (đã đối chiếu hàm với HEAD).
+
+**Lỗi fixture phát hiện:** lần integration đầu ca hồi quy owner gọi route manual cũ vào tháng đã có baseline đầu hợp đồng, nhận nguyên văn **409 PENDING_READING_EXISTS** thay vì 201. Chỉ sửa fixture sang luồng UI Chủ trọ thật đang dùng: OCR-preview lỗi → manual fallback qua ocr-submit ở kỳ chưa có bản ghi; giữ assertion 201, DA_XAC_NHAN và giá trị đã gửi. Không sửa logic Chủ trọ hoặc nới assertion. Lượt cuối xanh. Log kiểm thử lưu tạm `kt07-unit.log`, `kt07-frontend.log`, `kt07-build.log`, `kt07-integration-final.log` trong thư mục TEMP, không commit log/bí mật.
+
+**Phép thử phủ định:** tạm bỏ lần lượt (1) chặn readingValue, (2) so contract/room của token, (3) kiểm kỳ được server chọn, (4) where/check JWT tenant; mỗi lần chạy đúng unit mục tiêu **đỏ**, khôi phục byte nguồn gốc rồi chạy lại **xanh**. Mã sai không còn trong working tree. Đây là bốn probe guard cụ thể, không tuyên bố đã mutation mọi nhánh có thể có.
+
+**Giới hạn / backlog:** kiểm trình duyệt, mobile và độ chính xác OCR thật **CHƯA CHẠY**, thuộc nghiệm thu người dùng; không báo đủ nghiệm thu UC-09 thực tế. Chưa chạy toàn bộ integration: fixture cũ `meter-reading.integration.test.js` vẫn theo acceptance tenant nhập tay/future period và cần cập nhật riêng khi được duyệt; không sửa file đó hoặc che lỗi bằng nới test. Guard đầy đủ cho list/detail/private-files/PATCH/DELETE/confirm của **Chủ trọ** vẫn là task bảo mật riêng **ưu tiên cao**, chưa làm. Mâu thuẫn SRS cho tenant sửa tay đã ghi §18.3, không sửa SRS. Không DDL, không quy tắc tiền mới, không KT-08. **KT-07 PENDING_VERIFY** đến khi người dùng kiểm trình duyệt.
+
+### 18.8 Checklist trình duyệt KT-07 — người dùng thực hiện, CHƯA CHẠY
+
+1. Khách có hợp đồng: chỉ thấy phòng của mình, kỳ cũ nhất còn hợp lệ/nhãn gửi muộn và baseline đúng; không có ô nhập số hoặc deadline giả.
+2. Chọn ảnh JPEG/PNG hợp lệ, nhận dạng → xem ảnh/số OCR → gửi thành công, chờ Chủ trọ; thử ảnh sai loại/quá dung lượng.
+3. DevTools gửi readingValue, tenantId/roomId hoặc token sửa phòng/kỳ/số: bị từ chối, không tạo bản ghi; khách A không đọc chỉ số của B (404).
+4. OCR tắt/không đọc được: báo “Hiện chưa gửi được chỉ số, vui lòng liên hệ Chủ trọ”, không gửi được và không hiện nhập tay; lỗi mạng có thể thử lại.
+5. Chưa có hợp đồng: thông báo lỗi thật; không cho gửi. Không còn kỳ hợp lệ: “Chưa có kỳ nào cần gửi chỉ số”.
+6. Kỳ tương lai/trước hợp đồng/khác kỳ server hoặc đã có phiếu M+1 (kể cả Nháp) bị chặn. Nhiều kỳ thiếu chọn cũ nhất; số nhỏ hơn baseline bị chặn.
+7. Click gửi đôi/gửi lặp không tạo hai bản ghi. Thay ảnh khi chờ xác nhận giữ bản ghi; Chủ trọ xác nhận xong, gửi lại bị 409.
+8. Chủ trọ vẫn nhập tay dự phòng và xác nhận như trước; xem số của khách sau khi gửi. Phiên hết hiệu lực đi qua 401 chung.
+9. Kiểm trên mobile (máy thật/DevTools, ghi rõ), chọn ảnh/các nút/thông báo và bố cục. Gửi kết quả đạt/lỗi/chưa kiểm, tên trình duyệt và trạng thái mobile để nghiệm thu; không tự đánh dấu DONE.
+
+### 18.9 Sửa UI gửi chỉ số Khách thuê sau phản hồi nghiệm thu (29/10/2026)
+
+**Task / FR / UC:** KT-07 / UC-09, FR-055…062, BR-04; lượt này chỉ frontend `/#/tenant/meter`. Người dùng báo giao diện trước chưa đạt; không coi kết quả tự động §18.7 là nghiệm thu UI. **HEAD / branch trước và sau:** `dc8be6d` / `main`. Đầu lượt có 15 đường dẫn thay đổi của KT-06/07 từ trước; không stage/commit/push/merge.
+
+**Source + test đã đọc:** AGENTS.md, §2–§3/§6/§18, `operations/meter-readings.tab.js` và CSS của màn Chủ trọ; `rental-info.tab.js`, `rental-contract.model.mjs`, tab tài chính/mô hình hiển thị tenant (chỉ đọc); `view.js`, `tab-factory.js`, icons và styles design-system/ui2-shell/management; test KT-07 và harness KT-06 (chỉ đọc). Tab giữ shellPage và context.api hiện có; không tạo shell/API client hoặc hệ kiểu mới.
+
+| File sửa trong lượt UI | Lý do / kết quả |
+|---|---|
+| `phong-tro-frontend/src/modules/tenant/tenant-meter.tab.js` | Tái dùng nguyên CSS meter của Chủ trọ qua import, không sửa CSS đó. Thẻ có padding, tiêu đề và khoảng cách; giới hạn chiều rộng, bố cục con theo breakpoint sẵn có. Nút cập nhật phụ + icon refresh + disabled/aria-busy. Chọn ảnh qua nút, ảnh hiện ngay trước OCR; quản lý các bước/loading/gửi thành công, cập nhật huy hiệu chờ xác nhận. Dọn object URL khi thay ảnh/lỗi ảnh/cập nhật/gửi xong/rời màn/401; gỡ event listener và chặn response muộn sau rời màn |
+| `phong-tro-frontend/src/modules/tenant/tenant-meter.model.mjs` | Nhãn–giá trị bằng contract-detail-grid; meter-status có chữ rõ. Tách bốn bước chọn ảnh/xem trước và nhận dạng/kết quả chỉ đọc/gửi; nút primary/secondary, vùng meter-upload/meter-image theo Chủ trọ. Định dạng/dung lượng từ imagePolicy, không hard-code 10 MB; filename xuống dòng, dữ liệu động escape/textContent. Empty/error/chưa có hợp đồng/khóa đều có mô tả và thử lại/cập nhật thật |
+| `phong-tro-frontend/tests/kt07-meter-submission.test.mjs` | Giữ 4 test trước, thêm 6 test markup và chạy tab thật với DOM/API transport tối thiểu: states, ảnh, policy, double click, retry, pending, revoke URL, response muộn/401; không input số, không localStorage/sessionStorage |
+| `khachthue.md` | §6/§18.9 kết quả kiểm, mô tả trạng thái và checklist kiểm lại UI. Giữ nguyên §16–§17 KT-06 |
+
+**Hiện trạng xác minh:** mã UI trước đã có object URL/ảnh preview nhưng khối hiển thị thô và khó nhận biết; lượt này làm vùng xem ảnh rõ ràng và dọn vòng đời đầy đủ. Chuỗi “Gửi chỉ số từ ảnh” trong source trước vốn đã đúng dấu, không tìm thấy literal “Gửi chi số”; đã kiểm và giữ đúng nhãn này. Rà lại “Chọn ảnh công tơ”, “Nhận dạng ảnh”, “Kết quả đọc từ ảnh”, “Cập nhật trạng thái”, “Chờ xác nhận”, “Đã xác nhận”, thông báo lỗi và thành công. Không tuyên bố đã sửa một lỗi chính tả không có trong source.
+
+**Mô tả các trạng thái (chưa ảnh chụp):**
+
+| Trạng thái | Hiển thị / hành vi |
+|---|---|
+| Đang tải / cập nhật | Thẻ thông báo tải; nút phụ có icon, nhãn Đang cập nhật, aria-busy và disabled |
+| Chưa có hợp đồng khả dụng | Thẻ empty có tiêu đề, hướng dẫn liên hệ Chủ trọ và Thử lại; không form gửi |
+| Chưa gửi | Thông tin căn/phòng/kỳ/chỉ số trước, badge Chưa gửi; vùng chọn ảnh với JPEG/PNG và maxBytes thực từ server |
+| Đã chọn ảnh | Hiện ảnh ngay trước OCR, tên file bằng textContent, hướng dẫn bước tiếp theo; chưa cho gửi |
+| Đang nhận dạng | Nút và live region báo đang đọc; khóa chọn ảnh/gửi/cập nhật để tránh gửi đôi |
+| Nhận dạng thành công | Badge thành công, số trong output chỉ đọc, không ô sửa; cho gửi khi canSubmit do backend trả |
+| OCR lỗi / không đọc được | Nhãn Chưa đọc được chỉ số, thông báo liên hệ Chủ trọ đúng quyết định; không nhập tay, không gửi; có thể chọn ảnh/nhận dạng lại |
+| Đã gửi / chờ xác nhận | Badge Chờ xác nhận cập nhật sau response submit, thông báo thành công; dọn URL ảnh và token preview, cho chọn ảnh thay thế |
+| Đã xác nhận / khóa | Nếu context trả current.status=DA_XAC_NHAN thì badge và lý do khóa, không khối gửi; không tự suy ra trạng thái server không trả |
+| Không còn kỳ hợp lệ | Badge Chưa có kỳ cần gửi và thông báo rõ, chỉ cập nhật trạng thái; không tự tạo kỳ hay hạn |
+| Lỗi mạng / 401 | Lỗi hiển thị an toàn và thử lại; lỗi OCR/gửi giữ khả năng retry phù hợp. 401 theo API client KT-01, dọn URL và không vẽ lại response sau khi phiên kết thúc |
+
+**Kiểm thử trước/sau:**
+
+- Frontend `node --test --test-concurrency=1 tests/*.test.mjs`: trước **100 đạt/1 skip**, sau **106 đạt/0 lỗi/1 skip**; riêng KT-07 **10/10**. DOM harness kiểm tương tác handler thật nhưng không thay thế kiểm bố cục trên browser/mobile.
+- Backend `node --env-file=.env.test.local scripts/run-test-suite.js unit`: trước và sau **184/197 đạt, 13 lỗi cũ, 0 skip**; đối chiếu đủ tên 13 lỗi không đổi, giữ lỗi previousIncidentId và toàn bộ assertion baseline. Backend unit trả exit 1 do baseline, không ghi là toàn bộ xanh.
+- `npm run build`: **PASS**, Vite 5.4.21, 90 modules. `node --check` ba file JS/MJS frontend sửa và `git diff --check`: **PASS**. Bộ quét innerHTML chạy cùng unit: 0 vi phạm.
+- Phủ định XSS: tạm bỏ escapeHtml quanh OCR value trong renderer → test preview đỏ ERR_ASSERTION; khôi phục đúng byte rồi test xanh. Không giữ mã sai.
+- Status trước/sau test/build không phát sinh đường dẫn khác hoặc xóa tracked file. Đối chiếu SHA-256 **407 file ngoài phạm vi** không đổi, gồm toàn bộ backend trong snapshot, owner meter tab/CSS, test.env.template và bốn file mã/test KT-06; §16–§17 KT-06 được giữ nguyên. Không thay backend/API/service/route/guard/kỳ/token/luồng Chủ trọ; không sửa .env.
+- **Integration/invariants không chạy lại** vì chỉ sửa frontend; bằng chứng integration §18.7 là lịch sử trước lượt UI. Không mở kết nối DB hay gọi OCR thật, không seed/migrate/schema/.env, không commit/push. **Ảnh chụp, browser và mobile: CHƯA CHẠY**, chỉ cung cấp mô tả trên; không tự báo giao diện đã nghiệm thu.
+
+**Checklist bổ sung để người dùng kiểm lại UI:**
+
+1. Trên desktop và màn hẹp 320–390px: thẻ/tiêu đề/khoảng cách rõ, nhãn–giá trị không tràn; nút đủ lớn, bốn bước và ảnh dễ thấy, tên file dài xuống dòng.
+2. Dùng bàn phím Tab/Enter: chọn ảnh bằng nút, focus nhìn thấy; nhãn control đúng, thông báo tải/lỗi/kết quả được đọc; không dùng màu làm tín hiệu duy nhất.
+3. Kiểm chưa có hợp đồng, chưa gửi, không còn kỳ hợp lệ; không có input số/nhập tay, không deadline/kỳ giả.
+4. Chọn ảnh hợp lệ: ảnh hiện ngay trước gửi; kiểm dòng JPEG/PNG/max dung lượng khớp imagePolicy thật (ví dụ 10 MB khi server trả 10485760). Thử ảnh sai loại/quá dung lượng và đổi sang ảnh khác.
+5. Nhận dạng: trạng thái tải và nút disabled rõ, kết quả thành công chỉ đọc; OCR lỗi/không đọc được báo liên hệ Chủ trọ, có thể thử ảnh khác, không gửi số tự gõ.
+6. Gửi/click đôi: loading, badge Chờ xác nhận và thông báo thành công; chọn ảnh mới thay ảnh đang chờ; xác nhận xong cập nhật trạng thái khóa theo context server.
+7. Mất mạng khi tải/OCR/gửi rồi retry; hết phiên khi đang nhận dạng không vẽ kết quả muộn. Rời/quay lại màn, chọn nhiều ảnh không giữ object URL cũ; ảnh không lưu draft/localStorage.
+8. Mở lại màn Chỉ số điện Chủ trọ và tab tài chính KT-06 để kiểm hồi quy hiển thị; báo tên trình duyệt, trạng thái mobile thật/DevTools/chưa và mục lỗi/chưa kiểm. **KT-07 vẫn PENDING_VERIFY**, không KT-08.
+
+### 18.10 Chỉnh ảnh xem trước và đóng KT-06/KT-07 theo xác nhận người dùng (29/10/2026)
+
+**Task / FR / UC:** KT-06 chore đối chiếu/cập nhật UC-12, UC-23 phần đọc, FR-081; KT-07 gửi chỉ số ảnh/OCR UC-09, FR-055…062. Lượt này không sửa backend/service/route/guard/kỳ/token/Chủ trọ, chỉ commit phần đã làm từ các lượt trước và chỉnh nhỏ frontend theo phần A. Không KT-08.
+
+**HEAD / branch đầu lượt:** `dc8be6d` / `main`; status đúng 15 đường dẫn của hai nhóm KT-06/KT-07, không có file khác. File dùng chung **khachthue.md** chứa cả §16–§17 và §18, được commit toàn bộ trong nhóm docs theo yêu cầu, không tự tách hunk. Phần A thêm đúng một file `phong-tro-frontend/src/modules/tenant/tenant-meter.css`, đã báo trước; thuộc nhóm frontend KT-07.
+
+**Nghiệm thu do người dùng thực hiện:** sau khi được hỏi kết quả thực tế, người dùng trả lời nguyên văn **“đạt KT06 và 07”**. Ghi nhận hai task đạt theo xác nhận này; **không tự quy thành 16/16 hoặc 18/18**, không gán tên trình duyệt hay trạng thái mobile chưa được cung cấp. Không có dòng lỗi/số liệu lệch cụ thể được báo trong phản hồi này. OCR thật **chưa có kết quả xác nhận**, giữ trong backlog kiểm chứng; tác nhân không gọi OCR thật. Thay đổi ảnh/modal của phần A thực hiện sau xác nhận trên, chỉ có bằng chứng tự động, **chưa được người dùng kiểm lại riêng trên trình duyệt**, không ghi là đã visual pass.
+
+**Phần A / file thay đổi trong lượt:**
+
+- `tenant-meter.css` mới: selector `.tenant-meter`/`.tenant-meter-lightbox` tách riêng, dùng token nền nhạt/bo góc/khoảng cách hiện có. Khung ảnh kéo giãn theo chiều cao khối thao tác, tối thiểu clamp theo viewport; nút ảnh phủ khung và img width/height 100%, object-fit contain, object-position center, bỏ max-height 235px từ style chung. Mobile vẫn theo thứ tự DOM, ảnh dưới thao tác và chiều cao clamp riêng. Tên file có khoảng cách, một dòng ellipsis, không tràn.
+- `tenant-meter.model.mjs`: nút xem phóng to ảnh; tái dùng modal-overlay/modal-dialog/modal-header/modal-body/modal-close-btn, không tạo hệ modal/CSS token mới. Đóng bằng nút, nền hoặc Escape; giữ Tab trong modal một nút, trả focus về nút ảnh khi đóng. Không đưa URL/filename chưa escape vào innerHTML.
+- `tenant-meter.tab.js`: import CSS riêng sau CSS meter dùng chung; title giữ tên file đầy đủ, mở modal bằng object URL hiện tại; đóng modal trước khi revoke/thay ảnh/cập nhật/gửi xong/rời màn/401. Không sửa payload/API hoặc lưu ảnh vào draft/localStorage.
+- `tests/kt07-meter-submission.test.mjs`: thêm hai test khung contain/ellipsis/mobile và modal focus/Escape/cleanup, bổ sung assertion filename title. KT-07 frontend 12/12.
+- `khachthue.md`: cập nhật §6/trạng thái và bằng chứng mục này; lịch sử PENDING_VERIFY ở §17/§18 trước đây giữ nguyên như diễn tiến, trạng thái cuối lấy §6/§18.10.
+
+**Test trước commit:** backend `node --env-file=.env.test.local scripts/run-test-suite.js unit` **184/197 đạt, đúng tên 13 lỗi cũ, 0 skip**, exit 1 do baseline; frontend `node --test --test-concurrency=1 tests/*.test.mjs` **108 đạt, 0 lỗi, 1 skip**; `npm run build` **PASS** (91 modules); `node --check` ba file JS/MJS phần A và `git diff --check` **PASS**. So với trước phần A: unit không đổi, frontend tăng 106 → 108 đạt. Phủ định đổi contain sang cover → đúng test mới đỏ ERR_ASSERTION; khôi phục byte CSS rồi xanh. Đối chiếu SHA-256 407 file ngoài phần A không đổi, gồm backend/Chủ trọ và mã/test KT-06. Status không phát sinh file ngoài danh sách đã báo hoặc mất test.env.template.
+
+**Integration / invariants:** không chạy lại vì không đổi backend và lượt này cấm DB; kết quả KT-06 1/1 và KT-07 1/1 cùng 28 nhóm bất biến 0 trước/sau ở §17.3/§18.7 là bằng chứng lịch sử. Không kết nối DB, không OCR thật, không seed/migrate/schema/.env. Test unit chỉ mock DB theo runner unit hiện hữu; log giả lập guard DROP/CREATE trong unit không phải thao tác trên server DB.
+
+**Backlog giữ nguyên khi DONE:** gộp nợ sau thanh lý vào tổng chính chưa có quyết định mới (giữ tách riêng); bốn khác biệt có chủ ý /debt và billing-summary tại §17.4; thiếu snapshot đơn giá/sản lượng lịch sử; cờ cron qua_han/snapshot chốt không thay số dư; hoàn vượt cọc vs CHECK; cọc >0 vs ≥0; ngưỡng 30 ngày vs một tháng lịch; co-tenants list toàn hệ thống; đúng 13 lỗi Chủ trọ; bốn mục tách KT-02. **BẢO MẬT CHỦ TRỌ ƯU TIÊN CAO:** meter list/detail/private-files scope căn và kiểm sở hữu PATCH/DELETE/confirm vẫn chưa làm. Fixture meter cũ theo nhập tay chưa cập nhật/chưa chạy lại toàn integration; phiếu M+1 khóa chỉ số nhưng không có trạng thái hủy phiếu/đường gỡ khóa; OCR thật chưa xác nhận. Không tự thay quy tắc tiền hoặc xử lý các backlog này.
+
+**Nhóm commit đã duyệt:** (1) hai test backend KT-06; (2) tab tài chính và test frontend KT-06; (3) backend KT-07 + test + authz-route-manifest và AUTHZ_MATRIX cùng commit; (4) frontend KT-07 gồm CSS phần A; (5) khachthue.md duy nhất cho hai task, sau đó một docs nhỏ ghi hash/xác minh cuối. Stage từng đường dẫn, kiểm cached stat trước mỗi commit; không push/merge.
+
+**Kiểm trình duyệt bổ sung phần A:** ảnh dọc/ngang đều nằm trọn trong khung, không cắt số; mobile ảnh ở dưới và không tràn; tên dài có dấu …/title; bấm ảnh → modal, Escape/nút đóng, focus trở về ảnh; đổi ảnh/rời màn/hết phiên đóng modal và dọn URL. Đây là danh sách kiểm lại, không phải kết quả đã chạy. Hai task được đóng theo xác nhận người dùng; không tự triển khai KT-08.
