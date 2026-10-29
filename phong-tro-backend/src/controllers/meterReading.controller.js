@@ -6,6 +6,17 @@ const { ChiSoDien, HopDong, LichSuChinhSuaChiSoDien } = require("../models");
 const { writeAuditLog } = require("../services/auditLog.service");
 const service = require("../services/meterReading.service");
 const { businessMonth } = require("../utils/businessDate.util");
+const { notFoundError } = require("../services/ownership.service");
+
+function tenantInput(req, allowed = [], query = []) {
+  if (req.user.vai_tro !== "KHACH_THUE") throw { status: 403, code: "FORBIDDEN", message: "Chỉ Khách thuê được gửi chỉ số tại đây" };
+  if (Object.hasOwn(req.body || {}, "readingValue")) throw { status: 400, code: "TENANT_MANUAL_READING_FORBIDDEN", message: "Khách thuê chỉ được gửi chỉ số qua ảnh/OCR" };
+  if (Object.keys(req.body || {}).some((key) => !allowed.includes(key)) || Object.keys(req.query || {}).some((key) => !query.includes(key))
+    || ["tenantid", "khachthueid", "roomid", "x-tenant-id", "x-room-id", "ma_khach_thue", "ma_phong"].some((key) => req.headers?.[key] != null)) {
+    throw { status: 400, code: "TENANT_SCOPE_OVERRIDE_FORBIDDEN", message: "Không được tự chọn tài khoản hoặc phòng" };
+  }
+}
+const tenantReadError = (req, error) => req.user.vai_tro === "KHACH_THUE" && error.code === "READING_NOT_FOUND" ? notFoundError() : error;
 
 function header(req, name) {
   const value = req.get(name);
@@ -21,17 +32,18 @@ function readingValue(req) {
 async function canRead(req, row) {
   if (req.user.vai_tro === "CHU_TRO") return;
   const contract = await HopDong.findOne({ where: { ma_phong: row.ma_phong, ma_khach_thue: req.user.ma_khach_thue } });
-  if (!contract) throw { status: 404, code: "READING_NOT_FOUND", message: "Không tìm thấy chỉ số điện" };
+  if (!contract) throw notFoundError();
 }
 
 class MeterReadingController {
-  async context(req, res, next) { try { res.apiSuccess(await service.getContext(req.user.ma_khach_thue, req.query.period || businessMonth())); } catch (e) { next(e); } }
-  async preview(req, res, next) { try { if (!req.file) return res.apiError(400, "FILE_REQUIRED", "Vui lòng tải ảnh công tơ."); res.apiSuccess(await service.createPreview(req.user.vai_tro === "KHACH_THUE" ? req.user.ma_khach_thue : null, req.body.period, req.file, req.body.roomId, req.user.ma_tai_khoan)); } catch (e) { next(e); } }
+  async context(req, res, next) { try { tenantInput(req, [], ["period"]); res.apiSuccess(await service.getContext(req.user.ma_khach_thue, req.query.period)); } catch (e) { next(e); } }
+  async preview(req, res, next) { try { tenantInput(req, ["period"]); if (!req.file) return res.apiError(400, "FILE_REQUIRED", "Vui lòng tải ảnh công tơ."); res.apiSuccess(await service.createPreview(req.user.ma_khach_thue, req.body.period, req.file, undefined, req.user.ma_tai_khoan)); } catch (e) { next(e); } }
   async landlordPreview(req, res, next) { try { landlord(req); if (!req.file) return res.apiError(400, "FILE_REQUIRED", "Vui lòng tải ảnh công tơ."); res.apiSuccess(await service.createPreview(null, req.body.period, req.file, req.body.roomId, req.user.ma_tai_khoan)); } catch (e) { next(e); } }
   async submit(req, res, next) {
     try {
+      tenantInput(req, ["period", "uploadToken"]);
       header(req, "Idempotency-Key");
-      res.apiSuccess(await service.submit(req.user.ma_khach_thue, { period: req.body.period, readingValue: req.body.readingValue, uploadToken: req.body.uploadToken }, req.user.ma_tai_khoan), null, 201);
+      res.apiSuccess(await service.submit(req.user.ma_khach_thue, req.body, req.user.ma_tai_khoan), null, 201);
     } catch (e) { next(e); }
   }
   async landlordSubmit(req, res, next) { try { landlord(req); header(req, "Idempotency-Key"); res.apiSuccess(await service.submitForLandlord({ period: req.body.period, readingValue: req.body.readingValue, uploadToken: req.body.uploadToken }, req.user.ma_tai_khoan), null, 201); } catch (e) { next(e); } }
@@ -49,7 +61,7 @@ class MeterReadingController {
       res.apiSuccess(rows.map(service.toDto), { page, pageSize, totalItems: count, totalPages: Math.ceil(count / pageSize) });
     } catch (e) { next(e); }
   }
-  async detail(req, res, next) { try { const row = await service.findReading(req.params.readingId); await canRead(req, row); res.apiSuccess(service.toDto(row)); } catch (e) { next(e); } }
+  async detail(req, res, next) { try { const row = await service.findReading(req.params.readingId); await canRead(req, row); res.apiSuccess(service.toDto(row)); } catch (e) { next(tenantReadError(req, e)); } }
   async update(req, res, next) {
     try {
       landlord(req); header(req, "If-Match"); const reason = String(req.body.reason || "").trim(); if (!reason) return res.apiError(422, "REASON_REQUIRED", "Lý do chỉnh sửa là bắt buộc.");
@@ -102,7 +114,7 @@ class MeterReadingController {
     } catch (e) { next(e); }
   }
   async privateFile(req, res, next) {
-    try { const row = await service.findReading(req.params.id); await canRead(req, row); if (!row.anh_cong_to_url || !fs.existsSync(row.anh_cong_to_url)) return res.apiError(404, "FILE_NOT_FOUND", "Không tìm thấy minh chứng."); res.sendFile(path.resolve(row.anh_cong_to_url)); } catch (e) { next(e); }
+    try { const row = await service.findReading(req.params.id); await canRead(req, row); if (!row.anh_cong_to_url || !fs.existsSync(row.anh_cong_to_url)) return res.apiError(404, "FILE_NOT_FOUND", "Không tìm thấy minh chứng."); res.sendFile(path.resolve(row.anh_cong_to_url)); } catch (e) { next(tenantReadError(req, e)); }
   }
 }
 module.exports = new MeterReadingController();

@@ -37,6 +37,11 @@ test("authz route manifest: inventory changes require explicit review", () => {
   const documented = [...matrix.matchAll(/^\| ([A-Za-z]+\.routes\.js) \| (GET|POST|PUT|PATCH|DELETE) \| (\/[^| ]*) \|/gm)]
     .map((match) => `${match[1]} ${match[2]} ${match[3]}`);
   assert.equal(documented.length, 130, "Each route requires one explicit matrix row");
+  const meterRoutes = fs.readFileSync(path.join(routesDir, "meterReading.routes.js"), "utf8");
+  for (const route of ["/me/meter-reading-context", "/me/meter-reading-ocr-previews", "/me/meter-readings"]) {
+    assert.ok(meterRoutes.includes(`"${route}", authorize("KHACH_THUE")`));
+    assert.ok(matrix.includes(`| meterReading.routes.js | ${route.includes("context") ? "GET" : "POST"} | ${route} | KT-07:`));
+  }
   assert.ok(matrix.includes("| mvp.routes.js | GET | /me/billing-summary | KT-05 UC-12:"));
   assert.match(matrix, /^\| mvp\.routes\.js \| GET \| \/me\/contracts\/:contractId\/deposit \| KT-04 FR-049:/m);
   assert.match(matrix, /^\| mvp\.routes\.js \| GET \| \/dashboard\/insights \| UI-2a FR-132\/158:/m);

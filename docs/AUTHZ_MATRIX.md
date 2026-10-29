@@ -96,10 +96,10 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | management.routes.js | POST | /thu-chi | P2-2: tạo thu chi |
 | management.routes.js | PUT | /thu-chi/:id | P2-2: sửa thu chi |
 | management.routes.js | DELETE | /thu-chi/:id | P2-2: xóa mềm thu chi |
-| meterReading.routes.js | GET | /me/meter-reading-context | P2-3: khách tự xem |
-| meterReading.routes.js | POST | /me/meter-reading-ocr-previews | P2-3: OCR khách |
+| meterReading.routes.js | GET | /me/meter-reading-context | KT-07: KHACH_THUE; JWT contract/room, oldest eligible period, M+1 bill locks including draft; no deadline fiction |
+| meterReading.routes.js | POST | /me/meter-reading-ocr-previews | KT-07: KHACH_THUE; reject client scope, signed recognized OCR bound actor/tenant/contract/room/period/value |
 | meterReading.routes.js | POST | /meter-readings/ocr-previews | P2-2: OCR Chủ trọ |
-| meterReading.routes.js | POST | /me/meter-readings | P2-3: khách ghi điện |
+| meterReading.routes.js | POST | /me/meter-readings | KT-07: KHACH_THUE image-only; reject manual value, token/period/scope checks, contract lock serializes submissions; owner routes unchanged |
 | meterReading.routes.js | POST | /meter-readings/ocr-submit | P2-2: Chủ trọ ghi OCR |
 | meterReading.routes.js | GET | /meter-readings | P2-2: danh sách chỉ số |
 | meterReading.routes.js | GET | /meter-readings/:readingId | P2-2: chi tiết chỉ số |

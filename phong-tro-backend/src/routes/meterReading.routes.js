@@ -46,10 +46,10 @@ async function configuredFileLimit(req, res, next) {
 
 const router = express.Router();
 router.use(authMiddleware);
-router.get("/me/meter-reading-context", authorize("dienNuoc.read"), controller.context.bind(controller));
-router.post("/me/meter-reading-ocr-previews", authorize("dienNuoc.write"), upload.single("file"), uploadErrorHandler, configuredFileLimit, controller.preview.bind(controller));
+router.get("/me/meter-reading-context", authorize("KHACH_THUE"), controller.context.bind(controller));
+router.post("/me/meter-reading-ocr-previews", authorize("KHACH_THUE"), upload.single("file"), uploadErrorHandler, configuredFileLimit, controller.preview.bind(controller));
 router.post("/meter-readings/ocr-previews", authorize("dienNuoc.write"), upload.single("file"), uploadErrorHandler, configuredFileLimit, controller.landlordPreview.bind(controller));
-router.post("/me/meter-readings", authorize("dienNuoc.write"), controller.submit.bind(controller));
+router.post("/me/meter-readings", authorize("KHACH_THUE"), controller.submit.bind(controller));
 router.post("/meter-readings/ocr-submit", authorize("dienNuoc.write"), controller.landlordSubmit.bind(controller));
 router.get("/meter-readings", authorize("dienNuoc.read"), controller.list.bind(controller));
 router.get("/meter-readings/:readingId", authorize("dienNuoc.read"), controller.detail.bind(controller));
