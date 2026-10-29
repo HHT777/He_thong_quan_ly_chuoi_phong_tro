@@ -64,6 +64,9 @@ export default readOnlyTab({
   load: loadContracts,
   view: overviewMarkup,
   bind: (content, context) => {
+    const renewalLink = document.createElement("a");
+    renewalLink.className = "btn btn--secondary"; renewalLink.href = "#/tenant/requests";
+    renewalLink.textContent = "Yêu cầu gia hạn hợp đồng"; content.prepend(renewalLink);
     content.querySelectorAll("[data-contract-detail]").forEach((button) => {
       button.addEventListener("click", () => openContractDetail(context, button.dataset.contractDetail, button));
     });

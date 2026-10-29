@@ -15,6 +15,11 @@ export default {
       content.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Loại</th><th>Nội dung</th><th>Ngày gửi</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${data.map((item, index) => `<tr><td>${escapeHtml(item.loai_yeu_cau)}</td><td>${escapeHtml(item.noi_dung)}</td><td>${escapeHtml(date(item.ngay_gui))}</td><td>${escapeHtml(item.trang_thai)}</td><td>${item.trang_thai === "CHO_XU_LY" ? `${item.loai_yeu_cau === "DE_XUAT_BAN_CUNG_PHONG" ? "Cần đối chiếu hồ sơ định danh trước khi duyệt" : `<button data-approve="${index}">Duyệt</button>`} <button data-reject="${index}">Từ chối</button>` : item.loai_yeu_cau === "TRA_PHONG" && item.trang_thai === "DA_PHE_DUYET" ? `<button data-revoke="${index}">Rút duyệt</button>` : "—"}</td></tr>`).join("")}</tbody></table></div><p data-message role="status"></p>`;
       if (data.some((item) => item.loai_yeu_cau === "DE_XUAT_BAN_CUNG_PHONG" && item.trang_thai === "CHO_XU_LY")) content.insertAdjacentHTML("afterbegin", '<p><a href="#/residents-contracts/residents">Mở Cư dân để quản lý người ở cùng</a></p>');
       const message = content.querySelector("[data-message]");
+      if (data.some((item) => item.trang_thai === "CHO_XU_LY" && item.renewal?.legacyPackageMissing)) {
+        const notice = document.createElement("p"); notice.setAttribute("role", "status");
+        notice.textContent = "Có yêu cầu gia hạn cũ chưa lưu gói 6/12 tháng. Không thể duyệt; vui lòng từ chối kèm lý do để Khách thuê gửi lại.";
+        content.prepend(notice);
+      }
       content.addEventListener("click", async (event) => {
         const button = event.target.closest("[data-approve],[data-reject],[data-revoke]"); if (!button) return;
         const row = data[Number(button.dataset.approve ?? button.dataset.reject ?? button.dataset.revoke)];
