@@ -51,19 +51,35 @@ export default {
     activeDetail?.close();
     context.main.innerHTML = shellPage("Khoản phải trả", "Chỉ xem phiếu đã gửi và số dư Chủ trọ đã ghi nhận. Lịch sử kỳ hiển thị số dư hiện tại của phiếu, không phải số dư tại thời điểm quá khứ.");
     const content = context.main.querySelector("[data-content]");
+    const refreshButton = document.createElement("button");
+    refreshButton.type = "button"; refreshButton.className = "btn btn--secondary";
+    refreshButton.textContent = "Cập nhật số liệu";
+    content.before(refreshButton);
     content.innerHTML = '<section class="panel" data-summary></section><section class="panel"><h2>Lịch sử phiếu</h2><form class="mgmt-toolbar" data-period-form><label>Kỳ xem lịch sử <input type="month" name="period" aria-label="Kỳ xem lịch sử"></label><button type="submit" class="btn btn--secondary">Xem kỳ</button><button type="button" class="btn btn--secondary" data-all-periods>Tất cả kỳ</button></form><div data-bills></div></section><section class="panel" data-post-debt></section>';
     const summarySlot = content.querySelector("[data-summary]"); const postSlot = content.querySelector("[data-post-debt]");
     const loadSummary = sectionLoader(summarySlot, context.api, (result) => summaryMarkup(result.data), (_slot, result) => {
       postSlot.innerHTML = postDebtMarkup(result.data.postLiquidationDebt); bindDetails(postSlot, context);
     });
-    const form = content.querySelector("[data-period-form]"); let period = "";
+    const form = content.querySelector("[data-period-form]"); let period = ""; let page = 1;
     const loadBills = sectionLoader(content.querySelector("[data-bills]"), context.api, (result) => billsMarkup(result.data, result.pagination), (slot, result) => {
       bindDetails(slot, context);
-      slot.querySelector("[data-bill-prev]")?.addEventListener("click", () => loadBills(billListPath(period, result.pagination.page - 1)));
-      slot.querySelector("[data-bill-next]")?.addEventListener("click", () => loadBills(billListPath(period, result.pagination.page + 1)));
+      page = result.pagination?.page || 1;
+      slot.querySelector("[data-bill-prev]")?.addEventListener("click", () => { page = result.pagination.page - 1; loadBills(billListPath(period, page)); });
+      slot.querySelector("[data-bill-next]")?.addEventListener("click", () => { page = result.pagination.page + 1; loadBills(billListPath(period, page)); });
     });
-    form.addEventListener("submit", (event) => { event.preventDefault(); period = form.elements.namedItem("period").value; loadBills(billListPath(period)); });
-    content.querySelector("[data-all-periods]").addEventListener("click", () => { period = ""; form.reset(); loadBills(billListPath()); });
-    await Promise.all([loadSummary("/v1/me/billing-summary"), loadBills(billListPath())]);
+    form.addEventListener("submit", (event) => { event.preventDefault(); period = form.elements.namedItem("period").value; page = 1; loadBills(billListPath(period, page)); });
+    content.querySelector("[data-all-periods]").addEventListener("click", () => { period = ""; page = 1; form.reset(); loadBills(billListPath(period, page)); });
+    const refresh = async () => {
+      if (refreshButton.disabled) return;
+      refreshButton.disabled = true; refreshButton.textContent = "Đang cập nhật...";
+      refreshButton.setAttribute("aria-busy", "true");
+      try { await Promise.all([loadSummary("/v1/me/billing-summary"), loadBills(billListPath(period, page))]); }
+      finally {
+        refreshButton.disabled = false; refreshButton.textContent = "Cập nhật số liệu";
+        refreshButton.removeAttribute("aria-busy");
+      }
+    };
+    refreshButton.addEventListener("click", refresh);
+    await refresh();
   },
 };
