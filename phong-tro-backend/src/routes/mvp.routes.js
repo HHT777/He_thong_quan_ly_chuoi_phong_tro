@@ -28,6 +28,7 @@ const reservationService = require("../services/reservation.service");
 const { getOwnedBuildingIds, notFoundError, assertOwned } = require("../services/ownership.service");
 const contractViolationService = require("../services/contractViolation.service");
 const contractLifecycleService = require("../services/contractLifecycle.service");
+const renewalRequestService = require("../services/renewalRequest.service");
 const moveOutRequestService = require("../services/moveOutRequest.service");
 const { writeAuditLog } = require("../services/auditLog.service");
 const { listSystemConfig, saveSystemConfig } = require("../services/systemConfig.service");
@@ -243,16 +244,25 @@ router.delete("/assets/:id", landlord, async (req, res, next) => {
   try { const result = await sequelize.transaction(async (transaction) => { const row = await TaiSan.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE }); if (!row) throw fail(404, "Tài sản không tồn tại"); const [incidents, settlements] = await Promise.all([SuCoTaiSan.count({ where: { ma_tai_san: row.ma_tai_san }, transaction }), KhoanKhauTru.count({ where: { ma_tai_san: row.ma_tai_san }, transaction })]); if (incidents || settlements) throw fail(409, "Không thể xóa tài sản đã liên kết sự cố hoặc biên bản trả phòng"); await row.destroy({ transaction }); await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "ASSET_DELETED", entityType: "TaiSan", entityId: row.ma_tai_san, before: row }); return { deleted: true }; }); return data(res, result); } catch (e) { next(e); }
 });
 
+router.get("/me/renewal-context", tenant, async (req, res, next) => {
+  try {
+    if (Object.keys(req.query).length || Object.keys(req.body || {}).length || ["tenantid", "khachthueid", "roomid", "contractid", "x-tenant-id", "x-room-id", "x-contract-id"].some((key) => req.headers[key])) throw fail(400, "Chức năng không nhận thông tin phạm vi từ client", "INVALID_RENEWAL_CONTEXT_QUERY");
+    return data(res, await renewalRequestService.context(req.user));
+  } catch (e) { next(e); }
+});
 router.post("/requests", tenant, async (req, res, next) => {
   try {
     const type = req.body.type; if (!["GIA_HAN", "TRA_PHONG", "DE_XUAT_BAN_CUNG_PHONG"].includes(type)) throw fail(422, "Loại yêu cầu không hợp lệ");
+    if (type === "GIA_HAN") {
+      if (Object.keys(req.query).length || ["tenantid", "khachthueid", "roomid", "contractid", "x-tenant-id", "x-room-id", "x-contract-id"].some((key) => req.headers[key])) throw fail(400, "Thông tin phạm vi chỉ lấy từ phiên đăng nhập và hợp đồng sở hữu", "INVALID_RENEWAL_PAYLOAD");
+      return data(res, await renewalRequestService.create(req.user, req.body), 201);
+    }
     if (type === "DE_XUAT_BAN_CUNG_PHONG") {
       return data(res, await coTenantService.propose(req.user.ma_khach_thue, req.body), 201);
     }
     const contract = await HopDong.findOne({ where: { ma_khach_thue: req.user.ma_khach_thue, trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN"] } } }); if (!contract) throw fail(404, "Không có hợp đồng hiệu lực");
     const row = await sequelize.transaction(async (transaction) => {
       const request = await YeuCau.create({ loai_yeu_cau: type, noi_dung: req.body.content || type, trang_thai: "CHO_XU_LY", ma_khach_thue: req.user.ma_khach_thue }, { transaction });
-      if (type === "GIA_HAN") await YeuCauGiaHan.create({ ma_yeu_cau: request.ma_yeu_cau, ma_hop_dong: contract.ma_hop_dong, ngay_ket_thuc_de_xuat: req.body.requestedEndDate }, { transaction });
       if (type === "TRA_PHONG") await YeuCauTraPhong.create({
         ma_yeu_cau: request.ma_yeu_cau, ma_hop_dong: contract.ma_hop_dong,
         ngay_tra_du_kien: req.body.date || req.body.expectedMoveOutDate || null,
@@ -263,26 +273,14 @@ router.post("/requests", tenant, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 router.get("/requests", async (req, res, next) => {
-  try {
-    const requests = await YeuCau.findAll({ where: req.user.vai_tro === "KHACH_THUE" ? { ma_khach_thue: req.user.ma_khach_thue } : {}, order: [["ngay_gui", "DESC"]] });
-    if (!requests.length) return data(res, []);
-    const ids = requests.map((row) => row.ma_yeu_cau);
-    const where = { ma_yeu_cau: { [Op.in]: ids } };
-    const [renewals, moveOuts, proposals] = await Promise.all([
-      YeuCauGiaHan.findAll({ where, attributes: ["ma_yeu_cau", "ma_hop_dong"], raw: true }),
-      YeuCauTraPhong.findAll({ where, attributes: ["ma_yeu_cau", "ma_hop_dong"], raw: true }),
-      DeXuatBanCungPhong.findAll({ where, attributes: ["ma_yeu_cau", "ma_phong"], raw: true }),
-    ]);
-    const contractIds = [...new Set([...renewals, ...moveOuts].map((row) => row.ma_hop_dong))];
-    const contracts = contractIds.length ? await HopDong.findAll({ where: { ma_hop_dong: { [Op.in]: contractIds } }, attributes: ["ma_hop_dong", "ma_phong"], raw: true }) : [];
-    return data(res, attachRequestRooms(requests, renewals, moveOuts, proposals, contracts));
-  } catch (e) { next(e); }
+  try { return data(res, await renewalRequestService.list(req.user)); } catch (e) { next(e); }
 });
 router.patch("/requests/:id", landlord, async (req, res, next) => {
   try {
     const status = req.body.status === "DA_DUYET" ? "DA_PHE_DUYET" : req.body.status;
     if (!["DA_PHE_DUYET", "TU_CHOI"].includes(status)) throw fail(422, "Trạng thái không hợp lệ");
     const result = await sequelize.transaction(async (transaction) => {
+      await assertOwned(req.user, "request", req.params.id, { transaction });
       const row = await YeuCau.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!row) throw fail(404, "Yêu cầu không tồn tại");
       if (row.trang_thai !== "CHO_XU_LY") throw fail(409, "Yêu cầu này đã được xử lý");
@@ -294,17 +292,7 @@ router.patch("/requests/:id", landlord, async (req, res, next) => {
       }
       let automation = null;
       if (status === "DA_PHE_DUYET" && row.loai_yeu_cau === "GIA_HAN") {
-        const detail = await YeuCauGiaHan.findOne({ where: { ma_yeu_cau: row.ma_yeu_cau }, transaction, lock: transaction.LOCK.UPDATE });
-        if (!detail?.ngay_ket_thuc_de_xuat) throw fail(422, "Yêu cầu gia hạn thiếu ngày kết thúc đề xuất");
-        const contract = await HopDong.findByPk(detail.ma_hop_dong, { transaction, lock: transaction.LOCK.UPDATE });
-        if (!contract || contract.trang_thai !== "SAP_HET_HAN") throw fail(409, "Chỉ có thể gia hạn hợp đồng sắp hết hạn", "CONTRACT_NOT_EXPIRING");
-        if (String(detail.ngay_ket_thuc_de_xuat) <= String(contract.ngay_ket_thuc)) throw fail(422, "Ngày gia hạn phải sau ngày kết thúc hiện tại");
-        const oldEndDate = contract.ngay_ket_thuc;
-        const months = contractLifecycleService.renewalMonths(oldEndDate, detail.ngay_ket_thuc_de_xuat);
-        if (!months) throw fail(422, "Gia hạn chỉ chấp nhận gói 6 hoặc 12 tháng", "INVALID_RENEWAL_PACKAGE");
-        await contract.update({ ngay_ket_thuc: detail.ngay_ket_thuc_de_xuat, trang_thai: "DANG_HIEU_LUC" }, { transaction });
-        await contractLifecycleService.recordRenewal({ contract, oldEndDate, newEndDate: detail.ngay_ket_thuc_de_xuat, months, actorId: req.user.ma_tai_khoan, transaction });
-        automation = { type: "CONTRACT_RENEWED", contractId: contract.ma_hop_dong, endDate: contract.ngay_ket_thuc };
+        automation = await renewalRequestService.approve(row, req.user.ma_tai_khoan, transaction);
       }
       if (status === "DA_PHE_DUYET" && row.loai_yeu_cau === "TRA_PHONG") {
         automation = await moveOutRequestService.approve({
