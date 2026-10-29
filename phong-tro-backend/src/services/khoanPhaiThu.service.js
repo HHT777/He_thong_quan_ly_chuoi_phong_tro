@@ -8,6 +8,7 @@ const { assertOwned, getOwnedBuildingIds, notFoundError } = require("./ownership
 const { getPersistedSystemConfig } = require("./systemConfig.service");
 const { actionDue } = require("./debtLifecycle.service");
 const { businessDate } = require("../utils/businessDate.util");
+const tenantBilling = require("./tenantBilling.service");
 
 function splitPeriod(period) {
   const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period || "");
@@ -90,6 +91,7 @@ class KhoanPhaiThuService {
   }
 
   async getKhoanPhaiThuList(filters, pagination, requester) {
+    if (requester?.vai_tro === "KHACH_THUE") filters = { ...filters, ...tenantBilling.tenantScope(requester) };
     const { where, contractWhere, buildingId } = this.buildWhere(filters);
     const ownedBuildings = requester?.vai_tro === "CHU_TRO" ? await getOwnedBuildingIds(requester) : null;
     const include = billInclude.map((item) => item.as === "hopDong" ? {
@@ -110,13 +112,18 @@ class KhoanPhaiThuService {
       limit: pagination.limit,
       offset: pagination.offset,
       order: [
-        [{ model: HopDong, as: "hopDong" }, { model: PhongTro, as: "phongTro" }, "so_phong", "ASC"],
+        // A scoped room is joined inside Sequelize's bill pagination subquery.
+        // Its projected column alias exists at both levels; the table alias does not.
+        ...(buildingId || ownedBuildings
+          ? [[sequelize.literal("`hopDong.phongTro.so_phong`"), "ASC"]]
+          : [[{ model: HopDong, as: "hopDong" }, { model: PhongTro, as: "phongTro" }, "so_phong", "ASC"]]),
         ["nam", "DESC"],
         ["thang", "DESC"],
         ["ma_thanh_toan", "DESC"],
       ],
     });
-    return { count, total: count, data: rows };
+    const context = requester?.vai_tro === "KHACH_THUE" ? await tenantBilling.readContext() : null;
+    return { count, total: count, data: context ? rows.map((row) => tenantBilling.billView(row, context)) : rows };
   }
 
   async getSummary(filters, requester) {
@@ -136,13 +143,19 @@ class KhoanPhaiThuService {
     if (requester) await assertOwned(requester, "bill", id);
     const row = await ThanhToan.findByPk(id, { include: billInclude });
     if (!row) throw { status: 404, message: "Không tìm thấy khoản phải thu" };
-    if (requester?.vai_tro === "KHACH_THUE" && !row.da_gui) throw notFoundError();
+    if (requester?.vai_tro === "KHACH_THUE") {
+      if (!tenantBilling.isVisible(row)) throw notFoundError();
+      return tenantBilling.billView(row, await tenantBilling.readContext());
+    }
     return row;
   }
 
   async getOutstandingBills(tenantId, requester) {
     if (requester) await assertOwned(requester, "tenant", tenantId);
-    return ThanhToan.findAll({ where: { so_tien_con_no: { [Op.gt]: 0 }, da_gui: true }, include: [{ model: HopDong, as: "hopDong", required: true, where: { ma_khach_thue: tenantId }, include: [{ model: PhongTro, as: "phongTro" }] }], order: [["nam", "ASC"], ["thang", "ASC"]] });
+    const ownedBuildings = requester?.vai_tro === "CHU_TRO" ? await getOwnedBuildingIds(requester) : null;
+    const tenant = requester?.vai_tro === "KHACH_THUE";
+    const rows = await ThanhToan.findAll({ where: { so_tien_con_no: { [Op.gt]: 0 }, ...(tenant ? tenantBilling.visibilityWhere() : { da_gui: true }) }, include: [{ model: HopDong, as: "hopDong", required: true, where: { ma_khach_thue: tenantId }, include: [{ model: PhongTro, as: "phongTro", ...(ownedBuildings ? { required: true, where: { ma_can: { [Op.in]: ownedBuildings } } } : {}) }] }], order: [["nam", "ASC"], ["thang", "ASC"]] });
+    return tenant ? tenantBilling.debtViews(rows, requester) : rows;
   }
 
   async updateBillStatus(id, transaction) {
@@ -171,6 +184,7 @@ class KhoanPhaiThuService {
         ...(requester?.vai_tro === "KHACH_THUE" ? { where: { ma_khach_thue: requester.ma_khach_thue } } : {}),
         include: item.include.map((nested) => nested.as === "phongTro" && ownedBuildings
           ? { ...nested, required: true, where: { ma_can: { [Op.in]: ownedBuildings } } } : nested) } : item) });
+    if (requester?.vai_tro === "KHACH_THUE") return tenantBilling.debtViews(rows, requester, now);
     return rows.map((row) => ({ ...row.toJSON(), isOverdue: true }));
   }
 }

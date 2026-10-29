@@ -23,6 +23,7 @@ const debtLifecycleService = require("../services/debtLifecycle.service");
 const paymentLifecycleService = require("../services/paymentLifecycle.service");
 const tenantAccountService = require("../services/tenantAccount.service");
 const tenantDepositService = require("../services/tenantDeposit.service");
+const tenantBillingService = require("../services/tenantBilling.service");
 const reservationService = require("../services/reservation.service");
 const { getOwnedBuildingIds, notFoundError, assertOwned } = require("../services/ownership.service");
 const contractViolationService = require("../services/contractViolation.service");
@@ -43,6 +44,12 @@ const landlord = authorize("CHU_TRO");
 const tenant = authorize("KHACH_THUE");
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 const data = (res, value, status = 200) => res.status(status).json({ success: true, data: value });
+router.get("/me/billing-summary", tenant, async (req, res, next) => {
+  try {
+    if (Object.keys(req.query).length || Object.keys(req.body || {}).length) throw fail(400, "Chức năng này không nhận bộ lọc hoặc nội dung gửi lên", "INVALID_BILLING_SUMMARY_QUERY");
+    return data(res, await tenantBillingService.getSummary(req.user));
+  } catch (error) { next(error); }
+});
 router.get("/me/contracts/:contractId/deposit", tenant, async (req, res, next) => {
   try {
     if (Object.keys(req.query).length || Object.keys(req.body || {}).length) throw fail(400, "Chức năng này không nhận bộ lọc hoặc nội dung gửi lên", "INVALID_DEPOSIT_QUERY");
@@ -198,7 +205,8 @@ router.post("/bills/generate", landlord, async (req, res, next) => {
 router.get("/debt", async (req, res, next) => {
   try {
     validateQuery(req.query);
-    return data(res, await debtLifecycleService.listDebt({ tenantId: req.user.vai_tro === "KHACH_THUE" ? req.user.ma_khach_thue : undefined, requester: req.user }));
+    const rows = await debtLifecycleService.listDebt({ tenantId: req.user.vai_tro === "KHACH_THUE" ? req.user.ma_khach_thue : undefined, requester: req.user });
+    return data(res, req.user.vai_tro === "KHACH_THUE" ? await tenantBillingService.debtViews(rows, req.user) : rows);
   } catch (e) { next(e); }
 });
 router.post("/bills/:id/mark-paid", landlord, async (req, res, next) => { try { return data(res, await paymentLifecycleService.markPaid(req.params.id, req.get("Idempotency-Key"), req.user.ma_tai_khoan), 201); } catch (e) { next(e); } });

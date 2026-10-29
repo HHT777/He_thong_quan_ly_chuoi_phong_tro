@@ -6,6 +6,8 @@ const billService = require("./khoanPhaiThu.service");
 const { writeAuditLog } = require("./auditLog.service");
 const { buildSnapshot } = require("./receiptSnapshot.service");
 const { assertOwned, getOwnedBuildingIds } = require("./ownership.service");
+const tenantBilling = require("./tenantBilling.service");
+const { notFoundError } = require("./ownership.service");
 
 function deterministicUuid(value) {
   const hex = crypto.createHash("sha256").update(value).digest("hex").slice(0, 32).split("");
@@ -64,7 +66,8 @@ class ThanhToanService {
   async getThanhToanList(filters, pagination, requester) {
     const where = {};
     if (filters.ma_khoan_phai_thu || filters.ma_thanh_toan) where.ma_thanh_toan = filters.ma_khoan_phai_thu || filters.ma_thanh_toan;
-    const tenantWhere = filters.ma_khach_thue ? { ma_khach_thue: filters.ma_khach_thue } : undefined;
+    const tenantWhere = requester?.vai_tro === "KHACH_THUE" ? tenantBilling.tenantScope(requester)
+      : filters.ma_khach_thue ? { ma_khach_thue: filters.ma_khach_thue } : undefined;
     const ownedBuildings = requester?.vai_tro === "CHU_TRO" ? await getOwnedBuildingIds(requester) : null;
     const requestedRoomScope = filters.ma_can
       ? (ownedBuildings
@@ -76,6 +79,7 @@ class ThanhToanService {
       include: [{
         model: ThanhToan,
         as: "thanhToan",
+        ...(requester?.vai_tro === "KHACH_THUE" ? { where: tenantBilling.visibilityWhere() } : {}),
         required: Boolean(tenantWhere) || Boolean(ownedBuildings),
         include: [{
           model: HopDong,
@@ -96,13 +100,17 @@ class ThanhToanService {
       { model: KhoanThu, as: "khoanThu", attributes: ["ghi_chu", "trang_thai_ghi_nhan", "ly_do_huy"], required: false }],
       order: [["thoi_diem_ghi_nhan", "DESC"]],
     });
-    return { count, total: count, data: rows };
+    return { count, total: count, data: requester?.vai_tro === "KHACH_THUE" ? rows.map(tenantBilling.paymentView) : rows };
   }
 
   async getThanhToanById(id, requester) {
     if (requester) await assertOwned(requester, "payment", id);
     const row = await GiaoDichThanhToan.findByPk(id, { include: [{ model: ThanhToan, as: "thanhToan", include: [{ model: HopDong, as: "hopDong" }] }] });
     if (!row) throw { status: 404, message: "Không tìm thấy giao dịch thanh toán" };
+    if (requester?.vai_tro === "KHACH_THUE") {
+      if (!tenantBilling.isVisible(row.thanhToan)) throw notFoundError();
+      return tenantBilling.paymentView(row);
+    }
     return row;
   }
   getPaymentsByBill(id) { return GiaoDichThanhToan.findAll({ where: { ma_thanh_toan: id }, order: [["thoi_diem_ghi_nhan", "DESC"]] }); }
