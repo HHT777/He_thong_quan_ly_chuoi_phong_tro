@@ -150,13 +150,14 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - Pha A và ánh xạ kỳ ở §18.1–§18.6 là lịch sử xác minh trước code; các quyết định đã được duyệt và triển khai ở §18.7. Chỉ số kỳ M bị khóa bởi phiếu M+1 kể cả Nháp hoặc chỉ số đã xác nhận; không đổi công thức tiền.
 - Test: ngoài kỳ, số nhỏ hơn trước, duplicate, chưa có hợp đồng, khách A/B, nhập lặp; không tạo bản ghi khi validation lỗi.
 
-### KT-08 Ảnh công tơ, OCR và gửi an toàn — `TODO`
-**SRS:** UC-09, NFR OCR; **phụ thuộc:** KT-07.
+### KT-08 An toàn meter còn lại sau KT-07 — KT-08A `PENDING_VERIFY`, KT-08B `TODO`
+**SRS:** UC-09/UC-10, FR-055…070, BR-04/11, SEC-09/NFR-019; **phụ thuộc:** KT-07 DONE. Người dùng đã duyệt **chỉ KT-08A**, kết quả và sự cố kiểm thử tại §19.9; KT-08B chưa triển khai.
 
-- Dùng multipart endpoint preview `POST /api/v1/me/meter-reading-ocr-previews`, hiển thị ảnh/giá trị OCR/độ không chắc chắn nếu response thực có; theo quyết định 29/10/2026 **khách không chỉnh số**, chỉ tải lại ảnh hoặc liên hệ Chủ trọ. Đồng bộ phạm vi với KT-07 khi được duyệt; chưa triển khai KT-08.
-- Submit `POST /api/v1/me/meter-readings` bằng `uploadToken` và `Idempotency-Key` đúng contract; controller hiện chỉ kiểm tra sự hiện diện của header, service chưa gắn khóa với nội dung. Bổ sung bảo đảm idempotency ở backend trước khi cho retry an toàn; không tự suy diễn OCR là đã được Chủ trọ xác nhận.
-- Xử lý ảnh sai định dạng/kích thước, OCR timeout/fail, uploadToken hết hạn, số OCR sai, double-click/concurrent; không mở URL ảnh riêng tư công khai.
-- Test: happy path ảnh + gửi nguyên kết quả OCR; sửa số/tự nhập phải bị chặn; OCR fail → thông báo không gửi được, không bản ghi; tamper token/user, duplicate ID key, hai tenant, file invalid; hồi quy Chủ trọ vẫn nhập tay. Có thể dùng stub OCR trong integration, không suy stub đạt thành model thật đã nghiệm thu.
+- Không làm lại preview/submit hoặc mở nhập tay Khách thuê. Quyết định chủ dự án 29/10/2026 vẫn áp dụng: số từ OCR đã ký, lỗi OCR chỉ tải lại ảnh/liên hệ Chủ trọ; Chủ trọ giữ nhập tay. Kiểm kê từng phần trùng KT-07 ở §19.1.
+- **Đề xuất KT-08A (ưu tiên cao):** scope căn cho tất cả đường meter Chủ trọ, gồm list/detail/private-files/PATCH/DELETE/confirm và cả OCR preview/submit/manual; foreign/missing cùng 404 RESOURCE_NOT_FOUND, sai vai trò 403. Kiểm trước tác dụng phụ, snapshot từ chối không ghi; hồi quy Chủ trọ hợp lệ. Không đổi kỳ/giá/công thức điện.
+- **Đề xuất KT-08B:** bảo toàn ảnh đã gửi khỏi cleanup TTL; bảo vệ ảnh tenant theo người/hợp đồng khi phòng tái sử dụng; xem lại ảnh đã lưu bằng API blob có JWT; idempotency gắn nội dung và vòng đời token/replay theo hợp đồng được duyệt. Không nhầm unique phòng/kỳ với Idempotency-Key.
+- Đã chốt tại §19.9: ảnh Khách thuê theo thời hạn hợp đồng; giữ vĩnh viễn ảnh đã tham chiếu; không replay sau hết hạn/xác nhận/thay ảnh; không dùng audit_log làm sổ key, cần ledger phải trình DDL riêng. Chỉ guard giữ ảnh tham chiếu thuộc 08A; phần còn lại để 08B, không tự tạo DDL.
+- Test kế thừa KT-07, bổ sung hai Chủ trọ, hai khách/tái sử dụng phòng, ảnh đã lưu sau TTL, restart/replay/cùng key khác nội dung, snapshot và phép thử phủ định. Fixture meter cũ cần chỉnh acceptance theo không nhập tay, không nới assertion; OCR thật vẫn cần nghiệm thu riêng.
 
 ### KT-09 Yêu cầu gia hạn hợp đồng — `TODO`
 **SRS:** UC-13, FR-087…090, FR-185. **Phụ thuộc:** KT-03.
@@ -239,7 +240,9 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 | KT-05 | DONE | §14–§15.6: unit 169/182 đúng 13 lỗi cũ, KT-05 unit 9/9; frontend 93 đạt/1 skip (KT-05 8/8), build PASS; integration 8/8 và 28 nhóm bất biến 0 trước/sau (§15.5); 4 phép thử phủ định đỏ → xanh, alias SQL/HTTP đỏ trước vá → xanh sau vá; người dùng xác nhận checklist 23/23 đạt | `689edf1` (backend + fix alias + ma trận quyền), `7c49783` (frontend), `a4cd997` (tài liệu); commit docs ghi hash/xác minh cuối xem git log | Trình duyệt do người dùng tự kiểm; tên trình duyệt, trạng thái mobile và kết quả tách từng tab chưa cung cấp. Alias ORDER BY là LỖI CÓ SẴN trước KT-05, phát hiện qua trình duyệt, test ban đầu bỏ sót list phân trang Chủ trọ. Backlog §15.3 giữ nguyên; không mở KT-06 |
 | KT-06 | DONE | §16–§17; 4 unit mới, 3 frontend mới; integration trước lượt đóng 1/1, 28 nhóm bất biến 0 trước/sau, 3 phủ định đỏ → xanh. Xác minh chung §18.10: unit 184/197 đúng 13 lỗi cũ; frontend 108 đạt/1 skip, build PASS. Người dùng xác nhận đạt KT-06 | `8384d9c` (test backend), `e565af5` (frontend); `4d8e3f9` (docs chung); commit docs hash cuối xem git log | Chore nhỏ, không API/màn/debt list mới; nghiệm thu trình duyệt do người dùng thực hiện, không cung cấp số dòng/tên trình duyệt/mobile. Nợ sau thanh lý riêng; backlog giữ nguyên |
 | KT-07 | DONE | §18.7–§18.10; 11 unit KT-07, 12 frontend KT-07; integration trước lượt đóng 1/1 với OCR giả lập, 28 nhóm bất biến 0 trước/sau; 4 phủ định backend, XSS và contain frontend đỏ → xanh. Unit chung 184/197 đúng 13 lỗi cũ; frontend 108 đạt/1 skip, build PASS. Người dùng xác nhận đạt KT-07 | `e197d77` (backend + manifest + ma trận), `1dde125` (frontend + phần A); `4d8e3f9` (docs chung); commit docs hash cuối xem git log | Người dùng tự nghiệm thu; chưa cung cấp số dòng/browser/mobile/kết quả OCR thật. Phần A ảnh/phóng to mới chỉ kiểm tự động, chưa có kiểm lại trình duyệt riêng. Giữ backlog bảo mật Chủ trọ, fixture cũ và khóa phiếu M+1; không KT-08 |
-| KT-08 | TODO | — | — | |
+| KT-08 | TODO (phần 08B) | §19 kiểm kê; phần 08A có bằng chứng §19.9, chưa nghiệm thu toàn KT-08 | Chưa commit | Thứ tự 08A → 08B đã chốt; không KT-09 |
+| KT-08A | PENDING_VERIFY | §19.9.5.1: 4 lượt integration chọn lọc đạt, mỗi lượt 28 bất biến trước/sau bằng 0; 5/5 phép thử phủ định (§19.9); unit 201/214 đúng 13 lỗi cũ; frontend 108 đạt/1 skip, build/syntax/diff PASS. Uploads thật và DB test 39 bảng không đổi. §19.9.6: người dùng kiểm trình duyệt **4/6 đạt (dòng 1, 2, 3, 6)** | `026c093` (backend/test/guard); docs: git log | **Dòng 4 và 5 CHƯA kiểm chéo thật** vì DB dev chỉ có một Chủ trọ sở hữu mọi căn; chỉ có bằng chứng tự động, không ghi đạt browser hai dòng này. Tên trình duyệt/mobile chưa cung cấp. Đóng tồn đọng bốn ảnh thử mất, không cần khôi phục/SELECT; giữ backlog chuyển upload ra ngoài repo |
+| KT-08B | TODO | Quyết định mới §19.9 thay các đề xuất chờ cũ ở §19.8 | — | Ảnh tenant theo thời hạn hợp đồng; ảnh tham chiếu giữ vĩnh viễn; không replay sau hết hạn/xác nhận/thay ảnh; không dùng audit làm sổ key, cần ledger thì đề xuất DDL riêng |
 | KT-09 | TODO | — | — | |
 | KT-10 | TODO | — | — | |
 | KT-11 | TODO | — | — | |
@@ -1414,3 +1417,384 @@ Integration có hai Chủ trọ và các khách cùng/khác chủ, chưa có h�
 **Kiểm trình duyệt bổ sung phần A:** ảnh dọc/ngang đều nằm trọn trong khung, không cắt số; mobile ảnh ở dưới và không tràn; tên dài có dấu …/title; bấm ảnh → modal, Escape/nút đóng, focus trở về ảnh; đổi ảnh/rời màn/hết phiên đóng modal và dọn URL. Đây là danh sách kiểm lại, không phải kết quả đã chạy. Hai task được đóng theo xác nhận người dùng; không tự triển khai KT-08.
 
 **Sau commit docs `4d8e3f9`:** chạy lại backend unit **184/197, đúng tên 13 lỗi cũ, 0 skip**; frontend **108 đạt/0 lỗi/1 skip**; build **PASS**, 91 modules. Status trước/sau các lệnh đều sạch; hash các file bảo vệ không đổi. Không có test mới đỏ. Năm commit lần lượt `8384d9c`, `e565af5`, `e197d77`, `1dde125`, `4d8e3f9`; cập nhật cột Commit §6 bằng commit docs nhỏ này. HEAD cuối là commit docs ghi hash (xem git log), nhánh vẫn main; không push/merge/DB/OCR thật. Dừng chờ lệnh KT-08.
+
+## 19. KT-08 Bước 1 — Kiểm kê phần còn lại sau KT-07 (29/10/2026)
+
+**Task / FR / UC:** KT-08 chỉ xác minh/lập kế hoạch; UC-09/UC-10, FR-055…070, BR-04/11, SEC-09/NFR-019. KT-00…07 giữ DONE; không KT-09. **HEAD / branch trước và sau:** `0adf2d8` / `main`. `git status --short` đầu lượt sạch; 5 log gần nhất: `0adf2d8`, `4d8e3f9`, `1dde125`, `e197d77`, `e565af5`. Chỉ sửa khachthue.md, không commit/push.
+
+**Source + test đã đọc:** AGENTS.md, §2/§3/§6/§18, SRS UC-09/10/FR-055…070/BR-04/SEC-09; app.js, meterReading.routes.js, controller/service meter; config/roleAccess và authorize; ownership.service/propertyAccess.service; models/schema.js/index.js/AuditLog.js, data2.md và migration 004/khóa meter hiện có; auditLog/paymentLifecycle (cách lưu chống trùng hiện có); frontend operations/meter-readings.tab.js, tenant-meter.tab.js/model/CSS, core/api.js; KT-07 unit/integration/frontend, meter-reading.integration.test.js, meter-reading-types và frontend-f5g3-meter test; docs/OCR_SETUP.md. Chỉ đọc tệp, không require module/runtime vì routes có mkdir khi import.
+
+### 19.1 Đối chiếu KT-08 với KT-07
+
+Mô tả KT-08 tại HEAD này **đã ghi không chỉnh số tay** (không còn nguyên văn fallback tenant nhập tay như tài liệu cũ); vấn đề còn lại là trùng phạm vi và chưa tách các bảo đảm thật. SRS FR-060/UC09-AC4 và fixture meter cũ vẫn cho sửa tay, nhưng quyết định chủ dự án 29/10/2026 thay phần đó. Không đổi SRS hoặc hỏi lại quyền nhập tay đã bị loại.
+
+| Gạch đầu dòng KT-08 trước kiểm kê | KT-07 đã có / bằng chứng source-test | Phần thực sự còn lại |
+|---|---|---|
+| Multipart preview, ảnh và số OCR cho khách kiểm | service tenantPreview; tab/model tenant-meter; kt07-meter-submission.test.mjs kiểm 4 bước, output chỉ đọc, preview/modal | Không dựng lại; chưa có trường độ tin cậy OCR trong response, không bịa confidence |
+| Submit uploadToken + Idempotency-Key | controller.submit yêu cầu header; service.submit xác minh chữ ký, actor/tenant/contract/room/period/value, ghi CHO_XAC_NHAN; KT-07 unit/integration | Header chưa được truyền xuống service/lưu, cần hợp đồng key–nội dung thật (§19.2) |
+| Ảnh sai, OCR timeout/fail, số nhỏ hơn trước | MIME/dung lượng ở routes; magic bytes JPEG/PNG + OCR ở tenantPreview; submit so số ký với baseline; KT-07 test có fake image/OCR lỗi/below | Magic signature không phải kiểm giải mã/chất lượng ảnh đầy đủ; cần ca ảnh hỏng có signature đúng, timeout thật giả lập; OCR model thật chưa được xác nhận |
+| Token giả/sai người/kỳ/hợp đồng | verifyUploadToken + submit; kt07-meter-submission.test.js và integration | Hết hạn/replay sau thay ảnh/xác nhận/restart chưa có bảo đảm theo key; token chưa dùng một lần |
+| Double click/concurrent/duplicate | Frontend busy; khóa hàng hợp đồng + unique nghiệp vụ; integration hai submit chỉ một DINH_KY, replay snapshot và thay ảnh giữ ID | Unique phòng/kỳ không ràng key; token ảnh cũ có thể ghi đè ảnh mới khi còn chờ |
+| Ảnh riêng tư và xem lại | DTO evidenceImage.downloadUrl; private-files auth + canRead; UI chỉ preview File vừa chọn | Owner bypass scope; tenant từng có hợp đồng ở phòng có thể đọc ảnh của khách khác; cleanup có thể xóa ảnh đã lưu; cả UI chưa mở ảnh lịch sử server |
+| OCR sai → khách sửa tay / OCR fail → nhập tay | **Không còn áp dụng**; KT-07 reject readingValue và MANUAL_REQUIRED không có token dùng được | Không triển khai lại fallback, kể cả trong fixture sửa acceptance; chỉ Chủ trọ còn nhập tay |
+| Hồi quy Chủ trọ | KT-07 integration đã kiểm confirm và OCR lỗi → owner manual fallback | Chưa là kiểm bảo mật hai Chủ trọ; cần test cross-owner từng route và ảnh sau TTL |
+
+### 19.2 Idempotency — hành vi hiện có và đề xuất không DDL
+
+`meterReading.controller.js:23–27` header() chỉ kiểm giá trị truthy. submit/landlordSubmit/manual/confirm gọi header nhưng **không truyền key vào service**; không validate độ dài/định dạng, không lưu fingerprint/payload/response, không khóa theo key. If-Match ở PATCH/confirm cũng chỉ yêu cầu có header, chưa so version; DTO không trả version. Frontend tenant tạo randomUUID mỗi lần click gửi, không giữ key cho lần retry cùng thao tác.
+
+| Tình huống | Hành vi source hiện tại (giả sử token hợp lệ, kỳ còn mở) |
+|---|---|
+| Cùng key, cùng token/nội dung, đang chờ | Thường trả hàng hiện có, 201; nhờ so đường ảnh + số, **không phải** đọc lại key hay response đã lưu |
+| Cùng key, khác preview/nội dung | Có thể cập nhật hàng đang chờ bằng ảnh/số mới; không có IDEMPOTENCY_CONFLICT theo key |
+| Hai key cùng token/phòng/kỳ | Key bị bỏ qua; lock hợp đồng + unique giữ một hàng; cùng ảnh/số replay hàng, ảnh khác có thể thay thế |
+| Cùng key sau xác nhận / phiếu khóa | tenantSelection trả 409 READING_ALREADY_CONFIRMED/READING_PERIOD_BILLED trước nhánh replay, không trả response gốc |
+| Cùng key nhưng token hết hạn/ảnh mất | 422 UPLOAD_TOKEN_EXPIRED trước khi xét replay, dù yêu cầu trước đã ghi thành công |
+| Replay preview A sau khi đã thay bằng preview B | A còn hạn/kỳ đang chờ thì có thể đổi lại ảnh/số A, không có consumed nonce/version để từ chối stale replay |
+| Hai request trùng song song | KT-07 bảo vệ một hàng, có thể 201 hoặc 409 rõ; không chứng minh same-key same-response bền vững |
+
+Schema thật: `ChiSoDien` chỉ có room/year/month/loaiChiSo/khoaNghiepVu, số/đơn giá/ảnh/trạng thái/người ghi/xác nhận/xóa; không có contractId, upload nonce hay Idempotency-Key. Unique `uq_ChiSoDien_nghiepVu(maPhong,loaiChiSo,khoaNghiepVu)` ở data2.md và hook index.js; DINH_KY:YYYY-MM. Không thay khoaNghiepVu bằng request key vì sẽ phá nghĩa một bản ghi phòng/kỳ. Không có model IdempotencyKey/MeterUpload đăng ký trong models hiện hành; không khôi phục model nháp theo tên tài liệu cũ.
+
+**Đề xuất để duyệt, chưa chọn kiến trúc:** không DDL cho mức idempotency giới hạn có thể dùng **audit_log hiện có** làm sổ yêu cầu: actor + action + correlation_id (key đã validate) và after_json chứa payload chuẩn hóa không bí mật/ID kết quả/whitelist response; khóa hàng TaiKhoan của actor trong transaction để tuần tự cùng key ngay cả khác hợp đồng, kiểm key trước mọi ghi và lưu vào đúng một audit của thao tác. AuditLog có correlation_id varchar(100)/JSON nhưng không unique theo key; cần khóa chung nhất quán, không chỉ đọc-rồi-insert hoặc dùng Map trong RAM. Không lưu raw token/password/hash/bí mật, không ghi path upload vào response/log; thiết kế nội dung chuẩn hóa/định danh preview không phải credential phải được duyệt. Scan audit không index có rủi ro hiệu năng, retention/xóa audit ảnh hưởng replay; không coi đó là ledger vô hạn. Không tự sửa audit helper/model hoặc thêm index.
+
+Hợp đồng gợi ý: same actor/action/key + payload giống → replay kết quả đã lưu, không ghi/audit/notify lần hai; khác payload → 409 IDEMPOTENCY_CONFLICT; key mới + ảnh mới mới là thay ảnh hợp lệ. Cần chốt replay trả snapshot gốc hay current DTO, còn được replay sau hết token/xác nhận/thay hợp đồng bao lâu. Không cho token hết hạn tạo ghi mới; replay phải vẫn xác thực JWT và quyền đọc dữ liệu. Nếu không chấp nhận audit làm sổ hoặc cần ledger/unique/retention chuyên biệt, **dừng trình DDL riêng trước code**, không hứa strict persistent idempotency bằng schema hiện tại. Không dùng ThongBao làm ledger, không thêm audit trùng chỉ để chống retry.
+
+### 19.3 UploadToken và vòng đời ảnh
+
+- service.js:12–38: HMAC-SHA256, encoded payload base64url **không mã hóa**; secret từ UPLOAD_TOKEN_SECRET hoặc JWT_SECRET. TTL 15 phút; verify timingSafeEqual, actor/tenant/period, expiry và path nằm trong uploadDir. Tenant submit còn ràng contract/room, chỉ RECOGNIZED, digits/safe integer, file tồn tại, kỳ/baseline thật trong transaction. Không đưa token vào log/DOM/localStorage. Không có jti/consumed record; expiry hiện gom lỗi thành 422 UPLOAD_TOKEN_EXPIRED, không phân biệt sai chữ ký/actor.
+- Tenant preview chỉ ký khi RECOGNIZED, MANUAL_REQUIRED trả uploadToken:null/canSubmit:false và lời nhắc liên hệ Chủ trọ. Owner createPreview vẫn ký cả MANUAL_REQUIRED để owner nhập tay; **đây là khác biệt có chủ ý**, không cấm owner fallback. Token owner không có contractId và submitForLandlord chưa kiểm scope căn.
+- TTL kiểm trước transaction; nếu hết hạn trước gửi mới → 422; không có refresh token ảnh. Token tenant cũ sau thay ảnh còn dùng lại được như §19.2. Hết hạn không tự xóa file bằng cron; không có cơ chế thu hồi token server. Phiên JWT mất hiệu lực vẫn bị middleware KT-02/01 chặn trước controller.
+- **Rủi ro mất minh chứng:** `cleanupExpiredUploads` service.js:40–47 quét mọi file trong uploads/meter, xóa theo mtime >15 phút; không đọc tham chiếu ChiSoDien. `submit()` lưu chính filePath preview vào anh_cong_to_url, không promote/move sang vùng bền vững. Owner createPreview:182 gọi cleanup sau OCR, trước ký token mới; tenantPreview không gọi cleanup. Vì vậy một preview của Chủ trọ sau TTL có thể xóa ảnh đã gửi/đã xác nhận; DB còn đường dẫn nhưng private-files trả FILE_NOT_FOUND. Đây là **kết luận tĩnh**, không chạy thử/xóa file trong lượt này.
+- Ngược lại, không có owner preview thì ảnh orphan có thể tồn tại vô hạn; ảnh thay thế/OCR lỗi/guard scope bị từ chối sau upload không được thu gom ngay. Multer ghi trước controller tenantInput; configuredFileLimit có unlink khi quá cấu hình, nhưng lỗi scope/magic bytes/OCR không mặc định xóa. Cần tách staging khỏi evidence và dọn orphan theo reference/lock, bảo vệ race submit–cleanup, quy định giữ ảnh; không xóa evidence theo TTL token. Không cần đổi schema chỉ để tách thư mục và lưu path trong cột hiện có, nhưng transaction DB và filesystem không tự nguyên tử: cần rollback/compensation và test lỗi giữa chừng.
+
+### 19.4 Ảnh riêng tư và lỗ hổng đọc theo phòng
+
+File lưu local `path.resolve(UPLOAD_DIR || './uploads','meter')`, tên ngẫu nhiên Multer; đường dẫn đầy đủ ở ChiSoDien. DTO chỉ trả `/api/v1/private-files/{readingId}`. app.js mount routes tại /api/v1; router.use(authMiddleware) trước mọi route meter. **Không thấy express.static cho uploads** trong app/server/routes đã đọc. URL không phải public theo Express source: chưa JWT hợp lệ bị middleware chặn; UUID ngẫu nhiên không thay quyền kiểm tra. Chưa kiểm alias Apache/XAMPP/reverse proxy cấu hình máy thật, không tuyên bố filesystem không thể bị public ở mọi deployment.
+
+| Người xem / đường đọc | Kiểm hiện tại / khoảng trống |
+|---|---|
+| Chủ trọ → private-files/detail | canRead return ngay khi CHU_TRO, không assertOwned; có ID đọc được ảnh/chỉ số B. Missing meter 404 READING_NOT_FOUND, ảnh mất 404 FILE_NOT_FOUND; foreign tồn tại không thành opaque 404 |
+| Tenant A → ảnh B ở phòng chưa từng thuê | canRead tìm HopDong(room,tenant A), không có → 404 RESOURCE_NOT_FOUND; detail missing đã normalize cùng mã (§18) |
+| Tenant A từng thuê phòng P, B thuê P sau đó | canRead chỉ cần **bất kỳ** hợp đồng của A ở P, không status/thời gian/người gửi; list cũng lấy mọi phòng từ mọi hợp đồng. A có thể đọc chỉ số/ảnh B ở P và khách mới có thể thấy lịch sử ảnh khách cũ. Cùng/khác Chủ trọ không tự giải quyết khi phòng tái sử dụng |
+| Context me current | tenantSelection gắn contract JWT nhưng current là hàng DINH_KY theo room/month, chưa gắn người gửi/contract vào row; cần test đổi khách trong cùng tháng, không tự cho current.evidenceImage thuộc người đang thuê |
+| Bản ghi đã soft-delete | findReading không lọc da_xoa; detail/private-files có thể còn trả; list lọc da_xoa=false. Chính sách ảnh soft-delete cần chốt |
+| Tenant xem lại ảnh của mình | API có downloadUrl trong context/current/list/detail; UI KT-07 chỉ xem File vừa chọn bằng object URL, không gọi getBlob cho evidenceImage sau reload. Không dùng img.src trực tiếp vào API cần Bearer; tái dùng core/api.js:getBlob, rồi tạo/revoke object URL. Không đưa JWT lên query |
+| UI Chủ trọ xem ảnh/xác nhận | operations/meter-readings.tab.js:60 updateImage chỉ ảnh vừa chọn; history chỉ số/trạng thái/nút Xác nhận, không mở evidenceImage/private-files hoặc detail trước xác nhận. Có endpoint ảnh không đồng nghĩa đã có UI duyệt ảnh đã gửi |
+
+ownership.service.js có mapper meterReading → room → building, assertOwned CHU_TRO và getOwnedBuildingIds dùng được; propertyAccess.assertLandlordOwnsRoom tái dùng cho room. **Mapper tenant hiện cũng chỉ kiểm hợp đồng active ở phòng**, không chứng minh ảnh thuộc đúng người/kỳ, nên không thay canRead bằng helper này rồi coi đã vá hết. ChiSoDien không lưu maHopDong; đối với ảnh do tenant tự gửi có nguoiGhiNhanId để giới hạn đúng tài khoản; ảnh legacy/owner gửi cần quy tắc cho phép riêng hoặc deny mặc định nếu không chứng minh được. Không tự cho người mới quyền xem ảnh người cũ chỉ vì cùng phòng.
+
+### 19.5 Bảng route Chủ trọ — kiểm tĩnh quyền, chưa khai thác động
+
+Mọi path dưới đây có tiền tố **/api/v1**, JWT trước route. dienNuoc.read/write hiện cho cả CHU_TRO/KHACH_THUE qua roleAccess; thao tác ghi owner được controller.landlord() chặn tenant bằng 403 (không phải ownership). Endpoint private-files không có authorize riêng, dựa vào auth + canRead. Mức độ dưới đây là đánh giá tác động từ source, không phải kết quả test động/CVSS.
+
+| Method / path | Điểm source và scope hiện tại | A dùng tài nguyên B / thiếu ID | Mức độ |
+|---|---|---|---|
+| GET /meter-readings | controller.list: where da_xoa; buildingId client chỉ filter, không đối chiếu getOwnedBuildingIds khi owner | Không filter thì toàn hệ thống; filter căn B vẫn đọc/count được, thường 200; không có guard 404 cho filter B | Cao: dữ liệu và ID/URL ảnh |
+| GET /meter-readings/:readingId | detail → findReading → canRead return cho owner | B tồn tại trả 200; missing 404 READING_NOT_FOUND, không đồng nhất | Cao |
+| GET /private-files/:id | privateFile → findReading → canRead → sendFile(path.resolve) | B có ảnh trả file; missing/ảnh mất 404 như §19.4 | Cao: ảnh riêng tư; chưa kiểm containment/loại file từ DB khi sendFile |
+| PATCH /meter-readings/:readingId | controller.update: landlord, If-Match có mặt, reason, trạng thái chờ/baseline; tx update/audit, không assertOwned | Có thể sửa số pending của B khi hợp lệ; missing READING_NOT_FOUND. Trạng thái được đọc trước lock, chưa recheck sau lock | Rất cao: số có thể được xác nhận/tính điện |
+| DELETE /meter-readings/:readingId | controller.remove: landlord, reason; lock row rồi soft-delete pending, không assertOwned | B pending có thể bị xóa; confirmed 409; missing READING_NOT_FOUND | Cao: phá luồng ghi chỉ số |
+| POST /meter-readings/:readingId/confirmations | controller.confirm: landlord, hai header chỉ có mặt; lock row, không ownership/không check da_xoa | Có thể xác nhận B, confirmed trả lại row; missing READING_NOT_FOUND. Có thể xác nhận row soft-deleted | Rất cao: hợp thức hóa số B; phiếu M+1 có thể sử dụng số đã xác nhận |
+| POST /meter-readings/ocr-previews | landlordPreview → createPreview(null,...body.roomId), không guard room ownership | A có thể preview cho phòng B nếu baseline có; invalid period/baseline có thể lỗi 400/422, không opaque 404. Còn gọi cleanup chung | Cao: cấp token để ghi B, rủi ro cleanup ảnh |
+| POST /meter-readings/ocr-submit | submitForLandlord xác minh token actor/period nhưng không kiểm A sở hữu room; lấy active contract ở room | A tự xin token phòng B rồi ghi/xác nhận B nếu điều kiện khác hợp lệ; không phải giả chữ ký. Missing active contract 404 ACTIVE_CONTRACT_NOT_FOUND | Rất cao: ghi số/đơn giá lấy hợp đồng B, ảnh hưởng nguồn tiền điện |
+| POST /meter-readings/manual | controller.manual lấy body.tenantId → tenantContract, không ownership; key chỉ có mặt | A chọn tenant B có active room rồi tạo số DA_XAC_NHAN khi kỳ chưa có; missing contract ACTIVE_CONTRACT_NOT_FOUND; cùng tháng đã có row 409 | Rất cao; tenant có nhiều hợp đồng có thể chọn nhầm phòng chủ khác |
+| POST /meter-readings/:readingId/correction-requests | controller.correction landlord rồi 409 SCHEMA_DOES_NOT_SUPPORT_CORRECTION_FLAG, không đọc ID | Không thực sự ghi flag/yêu cầu chụp lại; không nên biến thành feature mới trong vá scope | Giới hạn schema đã biết |
+
+Đề xuất KT-08A: kiểm scope trước tiết lộ trạng thái và trước OCR/cleanup/ghi; list luôn giao tập căn sở hữu với filter, filter foreign/missing cùng 404; detail/mutations lấy row đúng scope/da_xoa theo quyết định và check lại trong transaction. POST nhận room/tenant hợp lệ chỉ sau chứng minh căn chủ sở hữu; lỗi opaque 404, sai role 403, giữ response thành công/đơn giá/kỳ hợp lệ của Chủ trọ. Không sửa công thức tiền hoặc tự mở correction request cần cột mới. If-Match/stale confirm/update race là khoảng trống phải chốt phạm vi, không âm thầm thêm version DDL.
+
+### 19.6 Đề xuất tách task và thứ tự
+
+1. **KT-08A — scope meter Chủ trọ, ưu tiên cao:** đóng đường đọc/ghi chéo căn trước, kể cả owner OCR preview/submit/manual ngoài list/detail/mutations. Giữ luồng owner hợp lệ và tenant không nhập tay. Không API mới/DDL dự kiến. Chốt có bao gồm recheck trạng thái dưới lock/row soft-delete và UI đọc ảnh trước confirm hay chỉ guard; chưa tự mở phạm vi.
+2. **KT-08B — ảnh riêng tư, idempotency và replay:** làm bảo toàn ảnh đã tham chiếu/cleanup race **trước** mở nút xem lại ảnh; scope tenant theo người/hợp đồng khi phòng tái sử dụng; sau đó key–payload/replay đã chốt và UI getBlob/giữ key cùng thao tác. Nếu cần chia tiếp thì B1 ảnh/scope/cleanup, B2 idempotency; không triển khai nhiều thay đổi tiền hay OCR mới. Cleanup mất minh chứng là ưu tiên cao, không hoãn vô hạn chờ UI.
+
+KT-08A/08B là đề xuất phân rã của KT-08, **chưa là task đã duyệt hoặc đang triển khai**. Không làm KT-09. Giữ nguồn kỳ cũ nhất hợp lệ/khóa phiếu M+1/giá hợp đồng/cách lập phiếu hiện hành. Không thêm ngày deadline, không mở nhập tay tenant.
+
+### 19.7 File dự kiến và test khi được duyệt
+
+| Task | File dự kiến sửa/thêm (chưa sửa) | Test / rủi ro |
+|---|---|---|
+| 08A guard | backend src/controllers/meterReading.controller.js, src/services/meterReading.service.js, src/routes/meterReading.routes.js; tái dùng ownership.service/propertyAccess hiện có, chỉ sửa helper nếu guard yêu cầu cụ thể | Từng route GET/list/filter/detail/file/PATCH/DELETE/confirm/owner preview/submit/manual: A không đọc/ghi B, missing/foreign cùng mã/cấu trúc 404, tenant ghi owner 403; snapshot toàn DB trước/sau từ chối; không file/OCR/cleanup trước guard. Không đổi price/period hoặc owner success DTO |
+| 08A bằng chứng | mới tests/kt08a-meter-ownership.test.js và .integration.test.js; tests/authz-route-manifest.test.js + docs/AUTHZ_MATRIX.md cùng nhóm nếu khai báo guard/route đổi; khachthue.md | Hai chủ/hai khách, tenant có hợp đồng ở hai chủ, same owner happy path manual/OCR fallback/confirm, filter empty và pagination count; race update-confirm/soft-delete nếu duyệt. Bỏ từng guard cho đúng test đỏ → khôi phục xanh |
+| 08B backend | src/services/meterReading.service.js, src/controllers/meterReading.controller.js, src/routes/meterReading.routes.js; mới service nhỏ tenant-meter idempotency/file lifecycle nếu cần (báo tên chính xác trước code); auditLog.service/AuditLog chỉ đọc tái dùng, chưa duyệt thay model; ownership helper chỉ nếu chứng minh thiếu predicate | Same key same/different content, key actor/action scope, hai key/cùng phòng/kỳ; stale token A sau B; expiry boundary/malformed/tamper/restart; confirmed/deleted/billed trước/sau replay; rollback và số audit/notification không tăng; không token/path nội bộ trong log/response. Không DDL nếu dùng được cấu trúc đã duyệt, còn thiếu thì dừng đề xuất |
+| 08B ảnh/frontend | tenant-meter.tab.js, tenant-meter.model.mjs (CSS riêng chỉ khi UI cần); core/api.js:getBlob tái dùng không dự kiến sửa; owner meter tab chỉ nếu duyệt bổ sung xem ảnh trước confirm | Tenant ảnh của mình sau reload/pending/confirmed; khách khác ở cùng/khác phòng và trước/sau tái sử dụng phòng cùng tháng; missing/foreign opaque 404; signed staging token không thành URL public; path traversal từ DB, content type/nosniff theo phương án duyệt, file mất, 401/getBlob, XSS/revoke URL/mobile |
+| 08B test | mới tests/kt08b-meter-evidence.test.js, .integration.test.js; frontend tests/kt08b-meter-evidence.test.mjs; điều chỉnh acceptance tenant trong tests/meter-reading.integration.test.js, giữ hồi quy owner; khachthue.md | Fake clock qua TTL15p: ảnh đã tham chiếu không bị cleanup bởi owner preview, orphan được dọn theo policy; submit song song cleanup không mất minh chứng; replace ảnh/rollback giữa DB–FS. JPEG/PNG hỏng có magic hợp lệ, quá size, OCR timeout giả lập; không gọi OCR thật. Bỏ key binding/scope/reference protection → đúng test đỏ, khôi phục xanh |
+
+Không dự kiến schema/migration/.env hoặc sửa service tính tiền. Lượt triển khai sau mới báo danh sách file chính xác, baseline và lệnh; integration chỉ qua runner guard trên DB disposable được duyệt, phải chưa tồn tại trước và dọn sau, không DB khác. Không coi integration KT-07 đủ chứng minh các lỗ hổng mới đã vá. Unit cũ 13 lỗi vẫn giữ tên, không nới assertion.
+
+### 19.8 Quyết định cần chủ dự án duyệt và điểm dừng
+
+- Duyệt thứ tự **08A trước, 08B sau**, hoặc tách 08B1 bảo toàn/scope ảnh ưu tiên cao rồi 08B2 idempotency. Có bao gồm owner OCR preview/submit/manual vào 08A và UI xem minh chứng trước confirm không? Khuyến nghị guard đủ mọi đường, UI là lựa chọn tách riêng.
+- Tenant được xem **chỉ ảnh do chính tài khoản gửi** hay cả ảnh owner/legacy thuộc thời gian hợp đồng? Với phòng đổi khách trong cùng tháng/hợp đồng lịch sử đã kết thúc, không có FK contract trên ChiSoDien để chứng minh tuyệt đối. Khuyến nghị fail closed khi không chứng minh được, không cho cùng phòng đồng nghĩa cùng quyền ảnh. Nếu cần quan hệ lưu bền contract/reading mới, trình DDL riêng, chưa tự thêm.
+- Có chấp nhận audit_log hiện có làm sổ key có giới hạn/khóa actor/retention rõ, hay yêu cầu ledger chuyên biệt? Chốt payload chuẩn hóa, phạm vi key, thời gian replay, response snapshot hay current, replay sau token hết hạn/confirmed và stale preview. Không tự ghi raw token hoặc bí mật vào audit, không né scrub helper bằng đổi tên khóa.
+- Chốt thời gian giữ ảnh minh chứng đã gửi/confirmed/soft-deleted và thời gian giữ staging/orphan; TTL15p là hạn token, **không phải** thời gian được phép xóa minh chứng. Có chặn đọc ảnh soft-deleted ở tenant/owner không? Chưa tự đưa cleanup cron/xóa ảnh theo một hạn mới.
+- Chốt recheck trạng thái trong transaction/If-Match thực ở 08A hay task sau; không tự thêm version column. Sửa ownership không được thay giá/kỳ/cách tính tiền; correction request hiện 409 vì không có field, muốn triển khai cần duyệt riêng.
+- SRS vẫn lệch quyết định tenant sửa tay; không mở lại quyền này. OCR service response hiện không có confidence hoặc chứng minh chất lượng/độ chính xác; OCR thật và deployment không public uploads chưa xác nhận, không tự báo đạt. Quyết định tiền/kỳ đã duyệt §18 giữ nguyên, không phát hiện nhu cầu đổi công thức để vá các guard trên.
+
+**Báo cáo theo §6:** đã đọc source/test, lập bảng và cập nhật duy nhất khachthue.md; unit/frontend/integration/build/node-check/invariants/mutation/browser **CHƯA CHẠY theo yêu cầu**. Không DB/OCR, không seed/migrate/DDL/.env, không sửa mã/test hay luồng Chủ trọ, không commit/push. Baseline lịch sử sau đóng KT-06/07 là backend 184/197 đúng 13 lỗi cũ, frontend 108 đạt/1 skip, build PASS (§18.10), **không phải lần chạy mới**. KT-08 vẫn TODO — Bước 1 hoàn tất, chờ duyệt phạm vi/thứ tự/quyết định trên; dừng trước code, không KT-09.
+
+### 19.9 KT-08A — bảo mật meter Chủ trọ và guard ảnh tham chiếu (29/10/2026)
+
+**Cập nhật hiện hành tại §19.9.5:** người dùng xác nhận bốn file mất chỉ là ảnh thử, không quan trọng; đóng tồn đọng khôi phục, không cần SELECT đối chiếu. Các mô tả “chưa khôi phục/cần người dùng xử lý” bên dưới là lịch sử trước xác nhận, không còn là việc phải làm. Không tuyên bố file đã được khôi phục.
+
+**Task / FR / UC:** chỉ KT-08A / UC-09/UC-10, FR-055…070, BR-04/11, SEC-09. **HEAD / branch trước và sau:** `0adf2d8` / `main`. Đầu lượt chỉ khachthue.md đang sửa từ Bước 1; giữ các kết quả đó và bổ sung mục này. Không commit/push/merge. Không KT-08B hoặc KT-09.
+
+**Sự cố do tác nhân trong unit — chưa khôi phục:** unit runner dùng `--experimental-test-isolation=none`, chia sẻ require.cache giữa các file. Bản đầu `kt08a-meter-ownership.test.js` đặt UPLOAD_DIR tạm nhưng service đã được nạp trước đó và giữ hằng uploadDir trỏ **phong-tro-backend/uploads/meter thật**. Ca cleanup mock danh sách tham chiếu của thư mục tạm rồi gọi cleanup filesystem thật; test ghi nhận `4 !== 1` (removed=4), thư mục upload thật sau đó rỗng. **4 file quá hạn trong thư mục thật đã bị xóa ngoài ý muốn**; không có snapshot tên/nội dung ignored uploads trước lệnh nên chưa xác định từng file, nguồn gốc người dùng/test, hoặc khôi phục được. Không suy từ tracked Git sạch/hash hay bất biến DB rằng không mất ảnh. Tác nhân đã thông báo sự cố cho người dùng ngay sau khi xác định. Không truy vấn DB dev để suy đường ảnh, không tự tạo ảnh thay thế hoặc sửa đường dẫn DB để che mất dữ liệu.
+
+Nguyên nhân là **fixture/unit không cô lập filesystem**, không phải lỗi nghiệp vụ cũ hoặc do integration runner. Đã sửa unit cleanup mock đầy đủ existsSync/readdirSync/statSync/unlinkSync; tính path tham chiếu theo module thực, không giả định đổi env sẽ đổi module cache; restore UPLOAD_DIR ngay sau import. Phép thử phủ định cleanup sau sửa cũng chỉ thao tác mock, không xóa file thật. Mọi integration dùng uploadDir OS do runner tạo. Việc khôi phục 4 file vẫn tồn đọng; không báo đã giải quyết sự cố chỉ vì test sau xanh.
+
+**Bốn quyết định chủ dự án đã chốt, thay đề xuất chưa duyệt tại §19.8:** (1) thứ tự **08A → 08B**; (2) quyền xem ảnh Khách thuê theo **thời hạn hợp đồng**, không triển khai trong 08A; (3) **giữ vĩnh viễn ảnh đã tham chiếu**, không replay sau token hết hạn/xác nhận/thay ảnh — chỉ guard chống xóa ảnh tham chiếu được kéo vào 08A, phần token/replay để 08B; (4) **không dùng audit_log làm sổ idempotency**; nếu cần ledger phải trình DDL để duyệt, không làm DDL trong 08A. KT-08B không được coi đã an toàn về tenant chuyển phòng/cùng phòng lịch sử chỉ nhờ guard Chủ trọ mới.
+
+**Source + test đã đọc:** quy định AGENTS/§2–§3/§6/§19, app và meter routes/controller/service, roleAccess/authorize, ownership mapper/getOwnedBuildingIds/propertyAccess; schema/hooks/unique meter, audit helper; runner safety/reset/bootstrap/temp upload, integration helpers, test KT-07/fixture meter cũ, manifest/AUTHZ_MATRIX; frontend owner meter chỉ đọc đối chiếu. Không đổi ngày/kỳ/giá/công thức điện, luồng lập phiếu hoặc frontend.
+
+| FR / file sửa hoặc thêm | Thay đổi / bằng chứng |
+|---|---|
+| Backend src/controllers/meterReading.controller.js | List luôn required join PhongTro giới hạn ma_can trong getOwnedBuildingIds; filter buildingId/roomId foreign/missing → opaque 404. Owner detail/private-files dùng assertOwned trước đọc file; PATCH/DELETE/confirm kiểm trước ghi và trong transaction. Manual kiểm hợp đồng active + room thuộc chủ. Correction-request cũng guard scope, tài nguyên của mình vẫn 409 schema-not-supported. Tenant canRead/list giữ nguyên, không vá temporal scope của 08B |
+| Backend src/services/meterReading.service.js | Owner preview/submit kiểm assertOwned(room), submit kiểm lại trong transaction. Cleanup async đọc mọi tham chiếu ChiSoDien kể cả soft-deleted, giữ các file đó bất kể TTL; owner preview await cleanup. Không đổi thư mục/token/idempotency/response thành công hợp lệ |
+| Backend src/routes/meterReading.routes.js | Owner OCR preview authorize CHU_TRO trước multipart; memoryStorage để đọc đủ roomId dù file đến trước field; assertLandlordOwnsRoom trước ghi đĩa/OCR/token, sau đó mới persist ảnh bằng tên ngẫu nhiên exclusive. Giữ MIME/ceiling100MiB và limit runtime; tenant upload giữ nguyên. Giới hạn bộ nhớ là ceiling hiện có, không thêm hệ upload mới |
+| Mới tests/kt08a-meter-ownership.test.js | 7 test list scope/private file/confirm/detail-update-delete-manual/service OCR/pre-persist multipart/cleanup; các model được mock, cleanup filesystem mock toàn bộ sau sửa sự cố |
+| Mới tests/kt08a-meter-ownership.integration.test.js | Hai owner, mỗi bên có building/room/contract/readings; HTTP chéo quyền, missing, sai role; snapshot toàn bộ models (có audit) + upload filenames/content trước/sau mỗi request từ chối; OCR HTTP stub, own CRUD/manual/OCR/confirm/ảnh sau TTL |
+| tests/authz-route-manifest.test.js + docs/AUTHZ_MATRIX.md | Cùng phạm vi thay đổi, chưa commit; inventory vẫn 130 route. Khóa owner preview CHU_TRO/memory/pre-persist guard và ghi scope mọi route meter; giữ mô tả tenant KT-07 |
+| khachthue.md | §6/§19.9 quyết định/bằng chứng/sự cố/checklist/PENDING_VERIFY; giữ lịch sử Bước 1 |
+
+**HTTP / side effect:** list không filter chỉ trả căn owner; filter foreign/missing được chọn trả 404 RESOURCE_NOT_FOUND (không mảng rỗng). ID B hoặc ID không tồn tại ở detail/private-files/PATCH/DELETE/confirm/correction cùng code, message và cấu trúc; request hợp lệ về header/body được kiểm theo source mới. Owner preview missing/foreign room từ chối 404 kể cả multipart file đứng trước roomId, không ghi file/cấp token/gọi OCR/audit; quyền được kiểm thêm ở service. Token owner hợp lệ nhưng room hiện thuộc B cũng bị 404 trước ghi. Tenant gọi thao tác owner vẫn 403; owner MANUAL_REQUIRED vẫn nhận token và nhập tay được. Không đổi kiểm header Idempotency-Key/If-Match thành ledger/version, phần đó vẫn 08B/backlog.
+
+**Test và baseline thực chạy:**
+
+| Kiểm chứng | Lệnh / kết quả |
+|---|---|
+| Trước sửa | Backend unit **184/197, đúng 13 lỗi cũ**, frontend **108 đạt/1 skip** |
+| Backend cuối | `node --env-file=.env.test.local scripts/run-test-suite.js unit`: **191/204 đạt, đúng tên 13 lỗi cũ, 0 skip**, exit 1 baseline; mới **7/7**. Đối chiếu đủ tên lỗi trước/sau, giữ lỗi previousIncidentId, không nới assertion cũ |
+| Frontend | `node --test --test-concurrency=1 tests/*.test.mjs`: **108 đạt, 0 lỗi, 1 skip**, không sửa frontend |
+| Build / syntax / diff | `npm run build` **PASS**, Vite 5.4.21, 91 modules; `node --check` 6 file JS backend sửa/thêm **PASS**; `git diff --check` **PASS** |
+| Integration KT-08A | Guarded runner `node scripts/run-test-suite.js integration kt08a-meter-ownership`: **1/1 đạt**, nhiều checkpoint trong một ca xuyên suốt, không phóng đại thành nhiều test độc lập |
+| Hồi quy KT-07 | Guarded runner `node scripts/run-test-suite.js integration kt07-meter-submission`: **1/1 đạt**; tenant image-only/token/kỳ/replace/race/owner manual fallback không đổi |
+| Invariants | Cả hai lượt xanh: **28 nhóm bằng 0 ở fixture chuẩn và sau integration**; không thay script invariant |
+| Phủ định | Bỏ lần lượt scope list, hai check private-files, checks confirm, check owner room trước persist OCR, guard referenced cleanup → đúng unit mục tiêu đỏ ERR_ASSERTION; khôi phục đúng byte rồi xanh cho **5/5**. Không giữ mã sai; không mutate server đang integration |
+| Browser / OCR thật | **CHƯA CHẠY bởi tác nhân**, không tự báo đạt; OCR chỉ giả lập |
+
+Lần integration đầu KT-08A dừng do fixture mới thiếu trường bắt buộc: **SequelizeValidationError: notNull Violation: ChuTro.so_dien_thoai cannot be null**. Chỉ bổ sung so_dien_thoai cho owner B của fixture mới, không sửa schema/assertion/business rule. Lượt cuối xanh. Lần full unit đầu có **14 lỗi** gồm đúng 13 lỗi baseline và lỗi cleanup unit/sự cố đã nêu; sau sửa unit còn đúng 13. Không sửa fixture meter cũ; không chạy toàn integration vì fixture đó vẫn dùng tenant nhập tay/future period theo mô tả §19.
+
+**Đích DB và upload:** từng lượt wrapper chỉ kết nối admin TCP **127.0.0.1:3306**, kiểm @@port và INFORMATION_SCHEMA cho đúng `ql_phong_tro_tmp_kt01_ci`; đích chưa tồn tại trước mỗi lần, đã không còn sau mỗi lần runner (kể cả lượt lỗi fixture). Truyền qua môi trường lệnh TEST_DB_NAME/TEST_DB_ALLOWED_NAME bằng tên đó, TEST_DB_HOST/PORT, TEST_DB_DISPOSABLE=true, TEST_KEEP_DATABASE=false, TEST_CHECK_SEED_INVARIANTS=true, credential từ env không in; OCR_BASE_URL=127.0.0.1:18088 cho KT-08A và :18087 cho KT-07, chỉ stub. Runner tự bootstrap fixture và dọn DB do lượt đó tạo; UPLOAD_DIR OS do runner tạo ngoài repo, test có assert vị trí. Không seed/migrate/sync độc lập, không truy vấn/ghi ql_phong_tro_test/phong_tro/phong_tro_copy_ci hoặc DB dev. **Ngoại lệ filesystem thật bị tác động trong unit đã được nêu rõ ở đầu mục, không được gộp vào khẳng định an toàn integration.**
+
+**Giới hạn:** guard cleanup tối thiểu giữ các path đang được query thấy trong ChiSoDien, gồm pending/confirmed/soft-deleted; chưa tái cấu trúc staging/evidence hoặc giải quyết nguyên tử DB–filesystem và mọi race cleanup–submit. Không triển khai token consumed/replay/ledger, quyền ảnh tenant theo thời hạn hợp đồng hoặc xem lại ảnh tenant. If-Match vẫn chỉ có mặt, không có version mới; không sửa service tiền/phiếu. 406 tracked file ngoài phạm vi đối chiếu hash không đổi (frontend/schema/runner/test cũ), nhưng ignored upload không nằm trong hash này và thực tế đã bị mất 4 file. Chưa có bằng chứng khôi phục 4 file; không đánh DONE.
+
+**Checklist trình duyệt để người dùng kiểm, CHƯA CHẠY:**
+
+1. Nếu có hai owner A/B: đăng nhập A, DevTools gọi list không filter (không có B), filter buildingId/roomId của B; detail/ảnh/PATCH/DELETE/confirm/correction của B và ID ngẫu nhiên cùng opaque 404. Kiểm phiên A không đổi sang B và không có dữ liệu B trong response/count.
+2. A thử OCR preview multipart phòng B (kể cả gửi file trước roomId), OCR submit token cũ trỏ phòng B, manual tenant B: bị từ chối, không ảnh mới/token/audit/bản ghi. Đối chiếu thư mục/audit chỉ bằng môi trường test được phép, không tự thử ghi dữ liệu B thật ngoài chủ ý.
+3. Trên căn mình: list/filter/detail/ảnh, upload OCR nhận dạng và fallback nhập tay, sửa/xóa pending, xác nhận; đọc lại ảnh pending/confirmed sau preview khác, không thay giá/kỳ/số hợp lệ đang dùng. Correction của mình vẫn thông báo chưa hỗ trợ.
+4. Nếu chỉ có một owner: ghi rõ **“chưa kiểm chéo thật, chỉ có bằng chứng tự động”**, chỉ kiểm hồi quy thao tác của chính mình. Không tự ghi đạt cross-owner từ một tài khoản.
+5. Kiểm nhanh tenant KT-07 vẫn không ô nhập tay, kỳ do server chọn, nhận dạng/gửi/thay ảnh/401 như trước; không coi đây là nghiệm thu temporal image scope của 08B. Báo tên trình duyệt/mobile thật/DevTools/chưa và các mục lỗi/chưa kiểm.
+
+**Kết quả theo §6:** KT-08A **PENDING_VERIFY**, chờ người dùng kiểm và xử lý/ghi nhận sự cố mất upload. Chỉ 8 file đã báo thay đổi; không commit/push, không KT-08B/KT-09. Công việc tiếp theo cần chủ dự án là kiểm browser, xác định nguồn/bản sao 4 file upload bị xóa nếu có; không tự phục hồi bằng ảnh giả hoặc sửa DB.
+
+#### 19.9.1 Điều tra sự cố mất file — chỉ đọc, chưa vá code (29/10/2026)
+
+Theo yêu cầu riêng sau sự cố: **không test/build/integration, không import app/service/route để chạy, không DB/OCR**, không ghi/xóa/di chuyển file trong uploads hoặc dữ liệu thật. Đầu lượt git status vẫn đúng 8 đường dẫn KT-08A đang sửa/thêm, HEAD `0adf2d8`; chỉ cập nhật tài liệu trong lượt này. Các test xanh tại §19.9 là lịch sử lượt trước, không phải bằng chứng chạy lại. KT-08A giữ PENDING_VERIFY.
+
+**(a) Tên bốn file:** **CHƯA XÁC ĐỊNH ĐƯỢC**. Đã đọc log gốc TEMP/kt08a-unit.log: failing test tại bản cũ dòng 77/81, `actual:4`, `expected:1`, `4 !== 1`; không có danh sách đường dẫn đã unlink. Đã quét chỉ đọc 66 log `kt*.log` còn lại trong TEMP, không tìm được chuỗi uploads/meter kèm tên file. Snapshot kt08a-protected.json chỉ theo tracked file, không có upload bị ignore. Không có danh sách trước xóa hay backup bytes để suy chính xác bốn tên. **pending/confirmed/deleted/orphan là tên fixture unit tạm, không được dùng làm tên bốn file thật bị mất**; kt08a-pending.png/confirmed.png/orphan.png trong integration cũng là fixture OS khác, không phải bằng chứng danh tính file mất.
+
+Người dùng có thể đối chiếu đường dẫn còn lưu trong DB bằng SELECT ở §19.9.2 với danh sách file còn lại (chỉ xem), bản sao/File History/Previous Versions nếu có, hoặc nhật ký Windows đã bật sẵn (USN/audit/Sysmon nếu còn giữ). Không tự chạy khôi phục/forensics hoặc ghi vào ổ dữ liệu. SELECT chỉ tìm ảnh **có tham chiếu DB**; file orphan đã xóa có thể không xuất hiện ở bất kỳ bảng nào, và ảnh thiếu có thể đã mất từ trước nên không tự kết luận mọi dòng thiếu ảnh đều thuộc bốn file này. File chưa khôi phục; đây vẫn là tồn đọng cần người dùng xử lý từ bản sao/nguồn ảnh nếu có.
+
+**(b) Nguyên nhân chính xác:**
+
+1. scripts/run-test-suite.js:28–33 nạp tất cả unit bằng `--experimental-test-isolation=none`, concurrency 1. Chạy nối tiếp không có nghĩa module cache được tách. tests/frontend-api-contract.test.js:5 đã require meterReading.service trước tên file kt08a theo thứ tự runner; kt07 test cũng import cùng service.
+2. src/services/meterReading.service.js:12 tính `const uploadDir = path.resolve(process.env.UPLOAD_DIR || './uploads','meter')` **một lần khi require**. database.js/runner dùng dotenv; profile .env.test.local có NODE_ENV=test nhưng không khai báo UPLOAD_DIR, nên .env có thể bổ sung UPLOAD_DIR=./uploads. Với cwd backend của runner, nó trỏ uploads/meter trong repo. Guard DB test không bảo vệ filesystem.
+3. Bản unit KT-08A đầu đặt env sang thư mục mkdtemp OS rồi require service. Do cache đã có, `service.cleanupExpiredUploads()` vẫn giữ uploadDir thật; routes có thể chốt thư mục khác tùy thời điểm import. Fixture ghi bốn file ở OS, mock ChiSoDien.findAll trả path OS nhưng **không mock unlink/readdir/stat**. Guard reference so path OS với path thật không khớp, nên xóa bốn file thật quá hạn và trả removed=4. Assert thất bại xảy ra **sau khi xóa**, không phải một cơ chế phòng ngừa.
+4. cleanup:40–52 hiện còn trực tiếp readdir/stat/unlink, không có guard repo/OS-temp/session; catch nuốt lỗi file và không ghi danh sách tên xóa. Guard giữ ảnh tham chiếu là cần cho production nhưng không đủ nếu test mock sai tập tham chiếu. Bản unit mới mock filesystem đầy đủ giảm rủi ro ca này, **chưa vá nguyên nhân gốc trong service/runner**. Xóa require.cache hoặc đổi env riêng lẻ không được coi là hàng rào an toàn.
+
+**(c) Rà soát mutation filesystem / đường dẫn:** đã tìm unlink/unlinkSync/rm/rmSync/rmdir/rename/writeFile/mkdir/copyFile, cả fs.promises, UPLOAD_DIR/uploads/__dirname/process.cwd; các dòng bên dưới là source hiện tại (bản unit đầu gây sự cố chỉ còn bằng chứng trong log/lịch sử hội thoại, chưa commit).
+
+| Nơi / dòng | Hành vi và đánh giá |
+|---|---|
+| service meterReading:12,40–52,188 | Chốt uploadDir lúc import; cleanup unlink thật, owner preview gọi cleanup. **Cao**, ca gây sự cố; mọi test gọi preview/cleanup bằng env ngầm đều có thể tác động thật |
+| routes meterReading:12–13,26 | Chốt path + mkdirSync ngay khi import; Multer dest ghi file, cleanup lỗi upload của Multer có thể gọi storage remove. Import router trong unit cũng có side effect trước khi test mock; **cao** nếu path không được guard trước import/khởi tạo storage |
+| routes meterReading:30–41,55–63 | storeOwnedPreview writeFile(flag wx); configuredFileLimit unlink(req.file.path) khi quá runtime limit. Ownership không đồng nghĩa file test đã ở OS temp. **Cao** khi test/mock đưa path thật; cả write và delete cần guard tại chỗ |
+| runner:28–33,205 | Unit dùng nguyên env/cwd backend và cache chung, **không cấp UPLOAD_DIR tạm và không kiểm NODE_ENV/upload root**. Rủi ro nền tảng, không được dựa vào từng test tự đặt env |
+| runner:164,177,199 | Integration mkdtemp OS, truyền UPLOAD_DIR cho server + test, cuối rmSync thư mục đó; an toàn hơn nếu chạy qua runner. Chưa có kiểm canonical path/containment/no junction và snapshot uploads thật ở cuối; cần guard trước recursive rm và gọi test trực tiếp vẫn là khoảng trống |
+| kt08a-meter-ownership.test.js:6–18,67,82–100 | Hiện mkdtemp OS, router import, restore env, rmSync với prefix check; writeFile mock và cleanup filesystem đã mock. Ca cleanup cũ đã gây sự cố. Prefix string chưa thay thế realpath/registry phiên; cần bỏ phụ thuộc cache và guard teardown |
+| kt08a-meter-ownership.integration.test.js:14,48–49,61,103–104 | Có writeFile/utimes vào UPLOAD_DIR/meter và assert dưới OS temp, ngoài repo trước khi ghi. Chưa canonicalize để loại junction hoặc chứng minh thư mục thuộc đúng phiên; chỉ chạy qua guarded runner. Không thêm lệnh chạy trong lượt điều tra |
+| kt07-meter-submission.test.js:6 và các mock fs | Service/controller import, token/path/existence mock; không tìm thấy write/unlink filesystem thật trong test hiện hành. Vẫn chịu ảnh hưởng module cache nếu sau này thêm cleanup mà không guard |
+| kt07-meter-submission.integration.test.js, meter-reading.integration.test.js | HTTP upload/preview có thể kích hoạt Multer/cleanup trong **server đích**, dù test không trực tiếp unlink. Runner cấp root OS nên các lượt đã chạy đúng runner dùng temp; chạy trực tiếp với TEST_BASE_URL trỏ server thật có rủi ro. integration-env.js chỉ yêu cầu có biến, không chứng minh server đó là phiên disposable |
+| tests/upload-token.test.js:7–12 | Chủ động delete require.cache rồi reload service để thử token. Không ghi/xóa ảnh; có thể tạo instance path khác nếu env thay giữa chừng, **không** giải pháp cô lập filesystem |
+| tests/ocr-landlord.test.js:19–39 | callOcr đọc package.json và mock global.fetch; không gọi cleanup/preview, không tìm thấy ghi/xóa file. Không kết luận an toàn mọi lời gọi service chỉ vì ca này mock network |
+| KT-01 db-write-guard/authz-runner-filter; KT-02…06 unit/integration | Không thấy primitive ghi/xóa upload trực tiếp trong các file KT này. Guard runner test mock kết nối/query hoặc đọc source; các fixture DB/HTTP không phải filesystem guard. DB write guard không bảo vệ uploads. Integration luôn cần phiên runner, không tự chạy against dev |
+| Frontend tests và test backend đọc source qua __dirname | Các tìm kiếm cho thấy đọc source, DOM/File/Blob/object URL giả lập; không thấy primitive ghi/xóa upload trong filesystem Node. revokeObjectURL không phải unlink ảnh server |
+| scripts/seed-inspect.js:330–336 | mkdir/write báo cáo, mặc định cwd/reports/seed-inspection; --output-dir tùy ý, flag wx chỉ tránh ghi đè. Có thể ghi vào dữ liệu thật nếu người chạy chọn sai thư mục; không phải tác nhân xóa meter đã xác định |
+| scripts/start-with-ocr.js:7–13,44–54,121 | Tạo venv/pip và marker .venv/.requirements-sha256 trong repo OCR rồi khởi động backend; có side effect thật nhưng không trực tiếp xóa meter. Không dùng script startup như unit helper |
+| scripts/verify-migrations/verify-g2/verify-collation, seed/check-invariants | Trong tìm kiếm mutation filesystem không thấy unlink/write upload; chủ yếu đọc schema/migration và thao tác DB theo guard riêng. Không chạy chúng trong điều tra, không suy DB guard bao phủ file |
+| incident-link.integration.test.js:66–79 / incidentService.unlinkPrevious | Tên unlink là gỡ liên kết sự cố qua HTTP/DB, không phải fs.unlink; không phân loại nhầm thành xóa file |
+
+Không tìm thấy rename/copyFile/rmdir dùng để di chuyển/xóa upload trong phạm vi test/scripts đã quét. Các snippet sửa source tạm để làm phép thử phủ định ở lượt trước có write/restore source đã nêu trong báo cáo, không phải sandbox filesystem cho app; không thay thế guard upload. Không đọc lịch sử shell rộng có thể chứa bí mật và không thực hiện khôi phục đĩa.
+
+#### 19.9.2 SELECT chỉ đọc để người dùng tự đối chiếu trong phpMyAdmin
+
+Chọn **đúng DB dev của người dùng** trong phpMyAdmin rồi tự chạy; tác nhân **không kết nối/thực thi SQL**. Tên SQL thật là CamelCase theo data2.md/models/schema.js (không dùng tên thuộc tính Sequelize anh_cong_to_url). LEFT JOIN giữ cả bản ghi thiếu liên kết; không loại soft-deleted/confirmed để tránh bỏ sót minh chứng. SQL không đọc được ổ C: của Windows và không chứng minh file còn/mất; không dùng LOAD_FILE, không UPDATE/DELETE hay DDL.
+
+```sql
+SELECT cs.maChiSo, cs.maPhong, p.soPhong, p.maCan, c.tenCan,
+       cs.nam, cs.thang, cs.loaiChiSo, cs.trangThaiXacNhan,
+       cs.daXoa, cs.ngayGhiNhan,
+       cs.anhCongToUrl AS duong_dan_anh,
+       SUBSTRING_INDEX(REPLACE(cs.anhCongToUrl, CHAR(92), '/'), '/', -1) AS ten_file
+FROM ChiSoDien AS cs
+LEFT JOIN PhongTro AS p ON p.maPhong = cs.maPhong
+LEFT JOIN CanTro AS c ON c.maCan = p.maCan
+WHERE cs.anhCongToUrl IS NOT NULL AND TRIM(cs.anhCongToUrl) <> ''
+ORDER BY cs.nam DESC, cs.thang DESC, cs.maPhong, cs.maChiSo;
+```
+
+Schema không có bảng ảnh meter phụ/maHopDong trên ChiSoDien. Ba cột ảnh/minh chứng khác có thật là SuCo.hinhAnhUrl, GiaoDichThanhToan.minhChungUrl, CanTro.hinhAnhTongQuanUrl; chúng **không mặc nhiên thuộc uploads/meter**, nhưng nên kiểm để phát hiện path bị dùng chung. Truy vấn sau liệt kê cả URL và path để người dùng phân loại:
+
+```sql
+SELECT q.bang_cot, q.ma_ban_ghi, q.ma_phong, p.soPhong,
+       COALESCE(q.ma_can, p.maCan) AS ma_can, c.tenCan,
+       q.nam, q.thang, q.trang_thai, q.duong_dan_anh,
+       SUBSTRING_INDEX(REPLACE(q.duong_dan_anh, CHAR(92), '/'), '/', -1) AS ten_file
+FROM (
+  SELECT 'SuCo.hinhAnhUrl' AS bang_cot, s.maSuCo AS ma_ban_ghi,
+         s.maPhong AS ma_phong, NULL AS ma_can, NULL AS nam, NULL AS thang,
+         s.trangThai AS trang_thai, s.hinhAnhUrl AS duong_dan_anh
+  FROM SuCo AS s
+  UNION ALL
+  SELECT 'GiaoDichThanhToan.minhChungUrl', g.maGiaoDich, h.maPhong, NULL,
+         t.nam, t.thang, g.trangThaiXacNhan, g.minhChungUrl
+  FROM GiaoDichThanhToan AS g
+  LEFT JOIN ThanhToan AS t ON t.maThanhToan = g.maThanhToan
+  LEFT JOIN HopDong AS h ON h.maHopDong = t.maHopDong
+  UNION ALL
+  SELECT 'CanTro.hinhAnhTongQuanUrl', b.maCan, NULL, b.maCan,
+         NULL, NULL, b.trangThai, b.hinhAnhTongQuanUrl
+  FROM CanTro AS b
+) AS q
+LEFT JOIN PhongTro AS p ON p.maPhong = q.ma_phong
+LEFT JOIN CanTro AS c ON c.maCan = COALESCE(q.ma_can, p.maCan)
+WHERE q.duong_dan_anh IS NOT NULL AND TRIM(q.duong_dan_anh) <> ''
+ORDER BY q.bang_cot, q.nam DESC, q.thang DESC, q.ma_ban_ghi;
+```
+
+Xuất kết quả ra nơi an toàn nếu muốn giữ bằng chứng, đối chiếu basename và **đường dẫn đầy đủ** với thư mục upload còn lại bằng thao tác xem. Không sửa các path hoặc xóa dòng DB khi phát hiện ảnh thiếu. Nếu dev schema khác source thì ghi lỗi SELECT nguyên văn để đối chiếu, không tự sửa schema. Không có dữ liệu dev nào được đọc trong lượt này.
+
+#### 19.9.3 Phương án chặn tái diễn — chỉ đề xuất, chờ duyệt
+
+1. **Khởi tạo upload context rõ ràng:** factory/context nhận uploadRoot/sessionRoot/repoRoot và clock/fs từ đối số; cleanup nhận context/root rõ, không chỉ đổi env rồi chờ cache cập nhật. Route/storage/service dùng cùng context; bỏ mkdir side effect lúc import và bỏ fallback ./uploads khi NODE_ENV=test. Runner cấp thư mục mkdtemp OS **trước mọi import trong process con** cho cả unit/integration; độc lập module cache hoặc giữ cache cũng không được vượt root. Chưa đổi token/DDL/idempotency.
+2. **Guard tại chính thao tác mutation:** kiểm canonical absolute path và containment bằng path.relative + realpath/lstat, xử lý Windows case/junction/symlink; từ chối root repo hoặc bất kỳ file/thư mục con repo cho cleanup/delete, từ chối target ngoài root đã khai báo của phiên, root ổ đĩa/OS temp gốc và symlink/reparse bất thường. NODE_ENV=test bắt buộc root là thư mục con OS temp được chính phiên cấp, không chỉ tên chứa 'tmp' hoặc prefix string. Guard chạy trước unlink/rm/write/mkdir/storage init; test-env guard áp dụng cả ghi ảnh, không chỉ cleanup; rm thư mục tạm chỉ khi chứng minh thuộc phiên. Guard path độc lập với NODE_ENV để không thể vượt bằng quên đặt NODE_ENV=test.
+3. **Tương thích cấu hình thật cần duyệt:** hiện uploadRoot mặc định nằm trong repo. Quy tắc cứng “không delete trong repo” sẽ từ chối cleanup và unlink ảnh quá dung lượng ở cấu hình này. Không tự chuyển/xóa ảnh, sửa .env hoặc bật bypass cho đường dẫn thật. Đề xuất cleanup trả từ chối an toàn có mã/log rõ và caller xử lý việc không cleanup mà không làm mất ảnh; việc đổi root production hoặc xử lý upload quá dung lượng cần được chốt trước triển khai. Ảnh đã tham chiếu tiếp tục giữ vĩnh viễn; không lấy guard path thay guard reference.
+4. **Test bảo vệ bổ sung:** static scan nhận cả fs.promises/destructuring/Multer/import side effect, whitelist điểm ghi được review; runtime chặn mọi mutation ngoài session-root dù test mock DB sai, env đổi sau import, cache chung/reload, chạy trực tiếp hoặc NODE_ENV thiếu. Ca đưa path uploads thật **chỉ kiểm guard từ chối trước I/O**, không gọi thử unlink thật. Case repo path, ../, prefix gần giống, symlink/junction bằng mock hoặc temp do phiên tạo, cleanup đang được tham chiếu, orphan trong OS-temp. Mutation bỏ guard → test đỏ với FS mock, khôi phục xanh. Static scan là bổ sung, không coi regex đủ bảo vệ alias/child process.
+5. **Runner canary đọc-only:** trước và trong finally sau **mỗi lần chạy** unit/integration ghi manifest path tương đối/count/size/SHA-256 của uploads/meter thật, lưu kết quả ngoài repo/OS-temp; báo fail kèm danh sách added/changed/deleted nếu khác, kể cả test exit lỗi. Tính hash theo bytes, không chỉ mtime/count. Không tự khôi phục/xóa file để làm hash xanh. Snapshot là phát hiện hậu kiểm, **không ngăn mất file hoặc tạo backup bytes**; phải đi cùng guard trước mutation. Nếu backend dev đang ghi upload đồng thời thì kết quả có thể đổi hợp lệ: báo để người dùng phân biệt, không tắt canary hoặc xóa dữ liệu.
+
+**File dự kiến khi được duyệt:** helper/context mới trong src/config hoặc src/utils (chốt tên trước code); meterReading.service.js, meterReading.routes.js, scripts/run-test-suite.js; cập nhật unit KT-08A và thêm test path/runner-canary, integration chỉ sau khi chứng minh guard/temp; khachthue.md. Chưa sửa bất kỳ file mã/test/runner/.env nào trong lượt này. Các cơ chế guard mutation chỉ bảo vệ filesystem, không làm KT-08B/KT-09 hay thay kỳ/giá/quyền Chủ trọ.
+
+**Điểm dừng:** chờ người dùng duyệt phương án 1–5 và cách xử lý an toàn cấu hình upload đang nằm trong repo. Không test/build/integration/DB/OCR/commit/push; không ghi/xóa/di chuyển bất kỳ file nào trong uploads/dữ liệu thật. Bốn file **chưa khôi phục**, tên **chưa xác định**, KT-08A **PENDING_VERIFY**.
+
+#### 19.9.4 Triển khai guard filesystem theo cấu hình được duyệt (29/10/2026)
+
+**Task / FR / UC:** chỉ khắc phục filesystem cho KT-08A, UC-09/UC-10/SEC-09; không KT-08B/KT-09. HEAD/branch vẫn `0adf2d8` / `main`, chưa commit/push. Đầu lượt có 8 đường dẫn KT-08A đang sửa/thêm từ trước, giữ nguyên phần ownership đã làm. Không truy cập DB hoặc gọi OCR thật trong lượt này.
+
+**Quyết định cấu hình đã được duyệt, thay phần đề xuất chưa chốt tại §19.9.3:** production/development vẫn dùng **phong-tro-backend/uploads** mặc định hoặc MỘT root cấu hình tường minh, kể cả root trong repo; không sửa .env, chuyển ảnh hoặc sửa path DB. Test-mode được xác định bởi NODE_ENV=test **hoặc** flag root do runner cấp; bắt buộc dưới session-root OS-temp, repo/path ngoài phiên bị từ chối trước I/O. Việc chuyển upload thật ra ngoài repo giữ ở backlog riêng. Không còn đề xuất cấm mọi xóa trong repo ở production như bản kế hoạch cũ; production chỉ cho phép path dưới root đã khai báo và không qua symlink/junction.
+
+| File sửa/thêm trong lượt guard | Kết quả |
+|---|---|
+| Mới src/config/uploadFilesystem.js | createUploadContext/getUploadContext, root/mode/sessionRoot rõ và context bất biến; không mkdir/I/O khi import/khởi tạo. Resolve/containment bằng path.relative, kiểm lại test floor ở mỗi thao tác kể cả context cache cũ; test phải có UPLOAD_DIR + UPLOAD_TEST_SESSION_ROOT và root OS-temp ngoài repo. Kiểm lstat từng thành phần, từ chối symlink/junction (chặt hơn chỉ chặn link ra ngoài). Guard ngay trước mkdir/write/stream/unlink/rm/rename/copy/utimes, lỗi UPLOAD_FS_UNSAFE_PATH; recursive rm chỉ cho cây tạm test |
+| src/services/meterReading.service.js | Bỏ uploadDir từ env chốt lúc import; cleanup và token-path nhận context tường minh (mặc định lấy context hiện tại), controller truyền context của request. Guard path trước đọc danh sách/DB trong cleanup, dùng context cho stat/unlink; tiếp tục giữ mọi file ChiSoDien tham chiếu, chuẩn hóa hoa/thường Windows khi so path. Lỗi guard không bị catch nuốt; chỉ ENOENT có thể bỏ qua. Không đổi HMAC/TTL/claim/policy replay/kỳ/giá |
+| src/routes/meterReading.routes.js + src/controllers/meterReading.controller.js | Bỏ mkdir side effect và Multer dest mặc định. Attach context mỗi request; tenant Multer dùng storage có guard cho stream và _removeFile; owner buffer kiểm sở hữu rồi dùng context mkdir/write; xóa ảnh vượt limit dùng guarded unlink. Service nhận context qua controller; không đổi quyền/response nghiệp vụ hợp lệ, không tái cấu trúc thư mục ảnh |
+| Mới scripts/upload-test-session.js + scripts/run-test-suite.js | Runner cấp mkdtemp OS-session/flags **trước khi spawn test/server**, cả unit và integration; kiểm parent canonical ngoài repo/trong OS-temp trước mkdtemp. Upload context dùng để teardown session; chờ server exit trước teardown integration. Canary read-only uploads/meter trước và finally sau toàn bộ cleanup, so count/hash/nội dung tên file; thay đổi → REAL_UPLOADS_CHANGED. Có exit handler cho process.exit bất ngờ, không ghi manifest vào thư mục thật |
+| tests/kt08a-meter-ownership.test.js + .integration.test.js | Unit không tự đổi env/mkdtemp rồi trông chờ require.cache; dùng root phiên và guarded teardown, cleanup vẫn mock filesystem. Integration fixture write/utimes đổi sang context helper; không chạy integration lượt này |
+| Mới tests/upload-filesystem.test.js | 10 test: reject repo trước FS/DB, OS-temp ngoài phiên, escape/prefix, link/junction mock, env/cache, production giả lập temp (gồm path Windows khác hoa/thường và context cũ khi đổi sang test), canary đổi nội dung cùng size, finally lỗi/mismatch, inventory mutation, child process.exit |
+| khachthue.md | §6/§19.9.4 quyết định/bằng chứng/giới hạn. Không đổi schema/.env/frontend/runner DB guard hoặc code tính tiền |
+
+**Rà soát các điểm mutation §19.9.1:** cleanup, Multer tạo/xóa file kể cả lỗi stream, owner persist, unlink vượt limit, teardown runner/unit và write/utimes fixture integration đã đi qua guard; không có mkdir khi import route. Bootstrap mkdtemp chỉ nhận parent OS-temp kiểm canonical, không nhận output-dir/cwd tùy ý. Test inventory tìm primitive fs mutation trực tiếp trong toàn tests backend và khóa các điểm product meter; đây là kiểm source bổ sung, không coi regex là sandbox OS cho mã tùy ý về sau.
+
+**Loại trừ có lý do:** scripts/seed-inspect.js ghi báo cáo `reports/seed-inspection` hoặc --output-dir, scripts/start-with-ocr.js tạo venv/marker/pip; chúng không phải upload storage/cleanup và không được import/chạy bởi test runner. Không sửa các script này thành ghi dưới upload root vì sẽ đổi hành vi công cụ ngoài phạm vi; không chạy chúng trong lượt này. Các verify/seed/check-invariants chủ yếu đọc schema hoặc thao tác DB theo guard riêng, không có điểm xóa/ghi upload cần đổi trong kết quả quét; không chạy. Frontend test DOM/Blob/object URL không ghi/xóa ảnh server; frontend source giữ nguyên. Nếu sau này test gọi startup/report script, phải bổ sung review/guard riêng trước khi chạy.
+
+**Mốc uploads thật CHỈ ĐỌC trước bất kỳ test nào:**
+
+```text
+C:\projects\He_thong_quan_ly_chuoi_phong_tro\phong-tro-backend\uploads\meter
+count = 0
+SHA-256 tổng = 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+manifest entries = []
+```
+
+Đo lại độc lập trước/sau từng lần guard-test, probe, full unit, frontend test, build; **mọi mốc đều 0 file và cùng hash trên, không chênh lệch**. Runner mới cũng in `[UPLOADS before]`/`[UPLOADS after]` trong log full unit, kể cả exit 1 do baseline. Canary chỉ lstat/readdir/readFile/hash; không tạo/xóa/ghi/di chuyển gì trong uploads thật. Snapshot theo nội dung có test fixture temp chứng minh phát hiện thay đổi dù count/size giống nhau; không thử làm thay đổi thư mục thật để kiểm canary. Mốc đang rỗng không có nghĩa bốn file cũ được khôi phục.
+
+**Kiểm chứng thực chạy:**
+
+- Guard mới: **10/10** trong full unit. Trước vá FS: unit 191/204 đúng 13 lỗi cũ; sau: `node --env-file=.env.test.local scripts/run-test-suite.js unit` **201/214 đạt, đúng tên 13 lỗi cũ, 0 skip**, exit 1 baseline. Đối chiếu đầy đủ tên lỗi với log trước, không sửa assertion cũ/lỗi Chủ trọ.
+- `node --test --test-concurrency=1 tests/*.test.mjs`: **108 đạt/0 lỗi/1 skip**, frontend không đổi; `npm run build`: **PASS**, 91 modules. `node --check` 10 file JS được kiểm (gồm manifest KT-08A đang sửa từ trước) và `git diff --check`: **PASS**.
+- Ba phủ định: bỏ test-mode/session check → test **chỉ OS-temp ngoài phiên** đỏ; bỏ containment → test **đích temp với FS spy** đỏ; bỏ guard ChiSoDien → test cleanup **temp/mocked unlink** đỏ. Khôi phục đúng byte, cùng test xanh. Không chạy testcase trỏ uploads thật khi guard bị vô hiệu hóa. Mỗi probe có canary trước/sau không đổi. Probe reference đã chạy lại sau chuẩn hóa path Windows.
+- Một lần guard-test ban đầu bắt lỗi trong refactor so tuổi file (thiếu phép now−mtime); đã sửa về điều kiện TTL ban đầu, test production-temp/cleanup xanh sau đó. Không có file thật bị tác động hoặc đổi quy tắc thời hạn. Không giữ mã mutation sai trong working tree.
+- **Integration/invariants CHƯA CHẠY trong lượt này**: chưa chứng minh lại end-to-end HTTP/custom Multer sau refactor. Kết quả KT-08A 1/1 và KT-07 1/1 trước đây là lịch sử trước vá FS, không gán thành kiểm chứng mới. Không DB/OCR thật, không seed/migrate/sync, không .env/DDL, không commit/push.
+
+**Giới hạn còn tồn tại:** canary là phát hiện, không phải backup/khôi phục; JS finally/exit xử lý exception, child exit và process.exit đã thử, nhưng không thể bảo đảm chạy khi parent bị SIGKILL/TerminateProcess cưỡng bức hoặc mất điện. Khi đó không tự báo mốc sau đạt. Symlink/junction test dùng filesystem spy; production hợp lệ đã thử bằng root giả lập OS-temp, không thử mutation lên root thật. Kiểm trước thao tác không được tuyên bố là sandbox chống mọi tiến trình khác thay filesystem đồng thời; không bật backend dev ghi upload song song khi nghiệm thu canary.
+
+**Trạng thái tại lượt guard:** KT-08A **PENDING_VERIFY**, chưa DONE; còn kiểm HTTP/browser trên phiên disposable khi được thực hiện ở lượt phù hợp. Backlog “chuyển upload ra ngoài repo” là quyết định riêng. Tồn đọng bốn file lúc đó chưa khôi phục đã được người dùng đóng tại §19.9.5 vì chỉ là ảnh thử. Lượt guard này không ghi/xóa/di chuyển file dữ liệu thật ở bất kỳ bước nào; không KT-08B/KT-09.
+
+#### 19.9.5 Xác minh động sau refactor — lịch sử gián đoạn và lượt chạy lại hoàn tất (29/10/2026)
+
+**Kết quả hiện hành: §19.9.5.1.** Phần dưới ghi lại lần dừng trước; người dùng sau đó đã tự xóa đúng DB disposable và cho phép chạy lại. Không dùng kết quả checkpoint của lần gián đoạn để thay cho bằng chứng chạy trọn vẹn.
+
+**Task / FR / UC:** chỉ xác minh KT-08A/guard filesystem, UC-09/UC-10, SEC-09; không KT-08B/KT-09. HEAD `0adf2d8`, nhánh `main`, không commit/push. Giữ nguyên byte của 416 file đã lấy SHA-256 đầu lượt (gồm mã sản phẩm, runner, test cũ và .env theo danh sách snapshot); chỉ thêm test HTTP mới và cập nhật tài liệu. Không gọi OCR thật, không ghi/xóa/di chuyển file trong uploads thật.
+
+**Đóng tồn đọng mất ảnh:** người dùng xác nhận cả bốn file là dữ liệu thử không quan trọng, không cần khôi phục, không cần SELECT đối chiếu ảnh. Đóng mục này theo xác nhận, không phải vì đã khôi phục file hoặc tìm được tên. SQL lịch sử tại §19.9.2 không cần thực hiện.
+
+| Kiểm tra | Kết quả thực tế |
+|---|---|
+| Mốc uploads thật trước/sau KT-07 và lúc tiếp tục lượt bị gián đoạn | Đều **0 file**, SHA-256 tổng **4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945**, entries `[]`. Canary chỉ đọc, không chênh lệch |
+| KT-07, runner có guard, OCR stub cổng 18087 | **1/1 đạt**: multipart preview → submit, race, thay ảnh pending, 409 sau xác nhận, scope/kỳ và hồi quy Chủ trọ. 28 nhóm invariants trước/sau đều **0**; có log DROP cuối lượt và xác nhận DB disposable không còn. Log OS-temp `kt08-verify-kt07.log` |
+| KT-08A hai Chủ trọ, OCR stub cổng 18088 | Đầu lượt xác nhận disposable chưa tồn tại; runner tạo đúng DB/cổng và invariants seed 28 nhóm **0**. Log có checkpoint **✔ KT-08A every owner meter route rejects cross-building access without DB audit or upload effects; own flow and evidence survive TTL**. Tuy nhiên lượt bị gián đoạn: không có tổng kết tiến trình/invariants sau test/DROP/canary cuối runner; **không báo lượt này hoàn tất hoặc đã dọn DB**. Log OS-temp `kt08-verify-ownership.log` |
+| Cổng chặn khi tiếp tục | Kiểm chỉ đọc INFORMATION_SCHEMA xác nhận **ql_phong_tro_tmp_kt01_ci còn tồn tại** tại 127.0.0.1:3306; không còn tiến trình Node trong lần kiểm. **DỪNG**, không xóa, không dùng lại DB; cần người dùng chốt cách xử lý DB còn lại trước lượt integration mới |
+| Test HTTP bổ sung | Thêm `tests/kt08a-upload-http.integration.test.js`: kiểm file multipart thật ở session OS-temp, hai upload song song cùng tên không ghi đè/không thoát root, MIME/size bị từ chối không file/DB/audit/OCR, owner OCR lỗi → nhập tay. `node --check` **PASS**; **CHƯA CHẠY integration file mới** vì cổng chặn DB. Không tuyên bố các assertion đã xanh |
+| ql_phong_tro_test | Đầu lượt kiểm chỉ đọc trong transaction READ ONLY: **39 bảng**, hash dữ liệu tổng `0c34097db1855c87e1f31e195382ad4350020b07a52195f4db6179c55e3d5142`. Chưa đối chiếu snapshot sau do dừng; không khẳng định đã hoàn tất chứng minh bất biến DB này. Không ghi vào DB này; không kết nối DB dev để đối chiếu ảnh |
+| Unit/frontend/build/diff | **Chưa chạy lại trong lượt xác minh này** do dừng. Mốc 201/214 đúng 13 lỗi cũ, frontend 108 đạt/1 skip, build PASS tại §19.9.4 là lịch sử, không gán thành kết quả mới |
+
+**Giới hạn và việc còn lại:** giữ backlog chuyển upload ra ngoài repo; canary không bảo đảm hậu kiểm khi mất điện/kill cưỡng bức (lượt bị gián đoạn thiếu footer không được coi là cleanup đạt). Chưa kiểm đầy đủ multipart mới, chưa chạy lại bộ kiểm tổng, chưa có browser mới. Phần nội dung ảnh sai signature với MIME PNG có thể còn file staging theo chính sách hiện tại; test mới chỉ khẳng định bị từ chối và không ghi DB, không mở phạm vi vòng đời staging của KT-08B. Không sửa mã sản phẩm để xử lý trạng thái gián đoạn.
+
+**Kết luận theo §6:** KT-08A và guard filesystem vẫn **PENDING_VERIFY**. Cần xử lý DB disposable còn lại theo chỉ thị riêng, rồi mới tiếp tục các bước chưa chạy; browser do người dùng thực hiện. Không commit/push.
+
+##### 19.9.5.1 Tiếp tục sau khi người dùng tự xóa DB disposable — hoàn tất xác minh động (29/10/2026)
+
+**Phạm vi / trạng thái:** KT-08A/guard filesystem, UC-09/UC-10, SEC-09; giữ **PENDING_VERIFY** chờ trình duyệt. HEAD `0adf2d8`, nhánh `main`, không commit/push, không KT-08B/KT-09. Không sửa mã sản phẩm, runner, test hay .env trong lượt tiếp tục này; chỉ cập nhật khachthue.md. So SHA-256 416 file đã giữ từ đầu lượt trước: **0 file thay đổi**. Test multipart đã viết ở lượt trước được giữ nguyên và nay chạy động.
+
+**DB sót / cấu hình lệnh:** người dùng xác nhận đã tự xóa chỉ ql_phong_tro_tmp_kt01_ci trong phpMyAdmin. Gọi `safeDatabaseName()` và `assertDatabaseAbsent()` của chính runner xác nhận vắng trước từng lượt; không CREATE/DROP thủ công. Lần gọi đầu thiếu TEST_NEW_ACCOUNT_PASSWORD nên runner thoát trước tạo DB, canary không đổi, guard sau xác nhận DB vẫn vắng. Bổ sung thông tin tài khoản fixture sinh riêng trong môi trường tiến trình, không ghi/in mật khẩu và không đổi .env; chạy lại thành công. Các biến đích truyền qua lệnh: TEST_DB_NAME/TEST_DB_ALLOWED_NAME=ql_phong_tro_tmp_kt01_ci, TEST_DB_HOST=127.0.0.1, TEST_DB_PORT=3306, TEST_DB_DISPOSABLE=true, TEST_KEEP_DATABASE=false, TEST_CHECK_SEED_INVARIANTS=true. OCR_BASE_URL trỏ stub cục bộ theo từng fixture, không OCR thật. Runner cấp UPLOAD_DIR/UPLOAD_TEST_SESSION_ROOT OS-temp trước import test/server.
+
+| Thứ tự / lệnh qua runner | Kết quả thực tế | Hậu kiểm |
+|---|---|---|
+| (a) `node --env-file=.env.test.local scripts/run-test-suite.js integration kt08a-meter-ownership`, stub 18088 | **1/1 đạt**: hai Chủ trọ, list/detail/ảnh/PATCH/DELETE/confirm/correction/OCR preview/submit/manual; opaque 404, sai role 403; snapshot DB/audit/file khi từ chối; ảnh tham chiếu sống qua cleanup TTL | 28 nhóm invariants trước/sau **0**; runner exit 0; có DROP và guard xác nhận DB vắng; uploads không đổi |
+| (b) Chạy lại đúng fixture `kt08a-meter-ownership`, stub 18088, DB mới do runner tạo | **1/1 đạt**. Tái dùng fixture có sẵn để hồi quy riêng: căn mình OCR lỗi → MANUAL_REQUIRED → nhập tay bằng token → đã xác nhận; OCR nhận dạng, manual trực tiếp, sửa/xóa pending, xác nhận và đọc ảnh hợp lệ. Đây là lần chạy lại cùng một test xuyên suốt, không tính thành test nghiệp vụ mới độc lập | 28 nhóm trước/sau **0**, exit 0, DB đã dọn và xác nhận vắng trước (c); uploads không đổi |
+| (c) `node --env-file=.env.test.local scripts/run-test-suite.js integration kt08a-upload-http`, stub 18089 | **1/1 đạt**: multipart thật qua custom Multer, hai upload đồng thời cùng tên gốc có ../ tạo hai tên khác nhau, bytes đúng và nằm dưới session OS-temp ngoài repo; submit tham chiếu đúng path temp; MIME sai 415, quá imagePolicy.maxBytes 413, không file/DB/audit/token/OCR; magic bytes sai 415; owner OCR lỗi → nhập tay hợp lệ | 28 nhóm trước/sau **0**, exit 0; DB đã dọn, guard xác nhận vắng trước (d); uploads không đổi |
+| (d) `node --env-file=.env.test.local scripts/run-test-suite.js integration kt07-meter-submission`, stub 18087 | **1/1 đạt**: tenant ảnh/OCR, token/scope/kỳ, race, thay ảnh chờ xác nhận, 409 sau xác nhận, hồi quy Chủ trọ; kết quả ổn định khi lặp | 28 nhóm trước/sau **0**, exit 0; DB đã dọn và guard xác nhận vắng; uploads không đổi |
+
+Mỗi dòng là **một ca integration xuyên suốt** có nhiều assertion; tổng bốn lượt đều xanh, không phóng đại thành bốn test mới khác nhau. Log chỉ lưu ở OS-temp: `kt08-resume-ownership.log`, `kt08-resume-owner-regression.log`, `kt08-resume-upload-http.log`, `kt08-resume-kt07.log`. Không chạy toàn bộ integration, verify-migrations, hoặc script seed riêng; schema/fixture disposable chỉ do runner được duyệt khởi tạo. Không ghi vào ql_phong_tro_test/phong_tro/phong_tro_copy_ci hay DB dev.
+
+**Uploads thật trước/sau từng integration, unit, frontend và build:**
+
+```text
+phong-tro-backend/uploads/meter
+count = 0 ; entries = []
+SHA-256 = 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+```
+
+Tất cả mốc giống nhau, không ghi/xóa/di chuyển file thật. Canary runner cũng có đầy đủ footer `[UPLOADS after]` sau cleanup ở bốn integration và unit. ql_phong_tro_test kiểm bằng transaction READ ONLY/ROLLBACK: **39 bảng trước và sau**, hash dữ liệu theo bảng có thứ tự ổn định **4ab00d659c9d20d7ed0ac4383988a64bbc9845ebc652265ec3a6097d866879c0** ở cả hai mốc trong lượt này; không in dữ liệu. Hash này thuộc cách serialize của lượt tiếp tục, không so trực tiếp với hash khác thuật toán ở lịch sử lượt trước. Không chạy SELECT đối chiếu ảnh mất và không truy cập DB dev.
+
+**Bộ kiểm tổng đã chạy lại:** backend `node --env-file=.env.test.local scripts/run-test-suite.js unit` **201/214 đạt, đúng tên 13 lỗi cũ, 0 skip**, exit 1 baseline; so toàn bộ tên với log kt08a-fsguard-unit-final.log cho kết quả bằng nhau, không nới assertion. Frontend `node --test --test-concurrency=1 tests/*.test.mjs` (truyền danh sách file tương đương) **108 đạt/0 lỗi/1 skip**; `npm run build` **PASS**. `node --check` **11 file JS** gồm guard/runner/controller/route/service và test, `git diff --check` **PASS**. Log OS-temp: kt08-resume-unit.log, kt08-resume-frontend.log, kt08-resume-build.log. Git status cuối không thêm/xóa đường dẫn ngoài nhóm KT-08A/guard/test multipart đã có đầu lượt.
+
+**Gián đoạn và giới hạn:** lượt tiếp tục này không bị timeout/kill, cả bốn runner exit 0, không sót DB. Lượt cũ thiếu footer và mất phiên công cụ; không có đủ log để khẳng định do timeout, kill process hay lỗi runner, không tự gán nguyên nhân. Cách xử lý đã diễn ra: dừng không xóa/dùng lại, người dùng tự xóa DB, guard xác minh vắng rồi mới chạy lại từ đầu. Canary vẫn không bảo đảm finally khi mất điện/kill cưỡng bức và không phải backup. Giữ backlog chuyển upload ra ngoài repo. Bốn ảnh mất đã đóng theo xác nhận là ảnh thử, không cần khôi phục/SELECT. Vòng đời staging/idempotency/ảnh tenant của KT-08B không được triển khai trong lượt này; magic bytes sai bị từ chối nhưng không tuyên bố đã thay chính sách dọn staging.
+
+**Nghiệm thu còn lại:** người dùng kiểm browser hai Chủ trọ nếu có (list/detail/ảnh/PATCH/DELETE/confirm/preview/manual chéo căn bị từ chối), hồi quy căn mình OCR/nhập tay và tenant KT-07. Nếu chỉ có một Chủ trọ, ghi “chưa kiểm chéo thật, chỉ có bằng chứng tự động”. Gửi browser/mobile và mục lỗi/chưa kiểm; không tự ghi browser/OCR thật đạt. KT-08A **PENDING_VERIFY**, không commit/push, dừng chờ người dùng kiểm.
+
+#### 19.9.6 Kết quả kiểm trình duyệt do người dùng cung cấp (29/10/2026)
+
+Người dùng xác nhận **4/6 dòng đạt: dòng 1, 2, 3 và 6**. **Dòng 4 và 5 CHƯA kiểm chéo thật**, vì DB dev chỉ có một tài khoản Chủ trọ sở hữu mọi căn. Không đánh dấu hai dòng này đạt và không suy bằng chứng tự động thành nghiệm thu trình duyệt.
+
+Phần kiểm chéo hiện **chỉ có bằng chứng tự động**: bốn lượt integration tại §19.9.5.1 đều đạt (trong đó fixture hai Chủ trọ được chạy hai lượt; không phải bốn test hai Chủ trọ độc lập), cùng **5/5 phép thử phủ định** tại §19.9. Tên trình duyệt và trạng thái mobile **chưa được cung cấp**; không ghi mobile đạt/chưa thử khi người dùng chưa nêu. Kết quả trình duyệt do người dùng thực hiện, không phải tác nhân tự chạy.
+
+KT-08A giữ **PENDING_VERIFY**; phản hồi này chưa có quyết định chấp nhận hai dòng chưa kiểm là tồn đọng để đóng task. Chỉ cập nhật tài liệu, không chạy lại test/build/DB/OCR, không sửa mã và không commit/push.
+
+#### 19.9.7 Commit KT-08A và guard filesystem (29/10/2026)
+
+Người dùng yêu cầu commit KT-08A. Commit mã/test **026c093** (`fix(FR-063): scope owner meter access and guard upload filesystem`) gồm 12 file backend/runner/test và docs/AUTHZ_MATRIX.md cùng authz-route-manifest.test.js. Ownership, context và runner có phụ thuộc chéo nên được commit nguyên nhóm, tránh commit trung gian thiếu module hoặc làm test đỏ thêm. Tài liệu KT-08A commit riêng; §20 Bước 1 KT-09 và dòng KT-09 tại §6 giữ chưa commit. Không push/merge, không sửa mã trong lượt commit.
+
+Kiểm lại trước commit: unit **201/214**, so đúng tên **13 lỗi cũ** với log guard; frontend **108 đạt/1 skip**, build **PASS**, cached diff/check **PASS**. Không chạy lại integration/không kết nối DB; bằng chứng integration trọn vẹn ở §19.9.5.1 vẫn là lượt xác minh trước. Uploads thật đầu lượt này đã có **1 file** (khác mốc rỗng của lượt trước khi người dùng tiếp tục kiểm browser), chưa chạy test khi phát hiện; không khẳng định nguyên nhân tạo ảnh. Lấy mốc mới trước/sau unit/frontend/build: **1 file**, hash **db5cda83020be259b7844e75a1b4637f27cd21fcc49d933fcfc2e44b7fed41cd**, không đổi. Không ghi/xóa/di chuyển ảnh thật.
+
+Không tự thay nghiệm thu: browser vẫn **4/6 đạt**, dòng 4–5 **chưa kiểm chéo thật**, tên browser/mobile chưa cung cấp; KT-08A **PENDING_VERIFY** theo hồ sơ §19.9.6. Commit lưu kết quả đã có, không tự coi hai dòng đó đạt hoặc đóng task. Bốn ảnh thử mất đã đóng tồn đọng theo xác nhận người dùng; giữ backlog còn lại.
