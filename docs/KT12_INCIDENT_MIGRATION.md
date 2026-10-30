@@ -6,7 +6,7 @@ Chỉ mở CHECK `ck_SuCo_1` thêm `DA_HUY`. Không thêm bảng, cột hoặc i
 
 Migration/rollback đã có kiểm tĩnh trong `schema-contract.test.js`; integration KT-12 có ca áp2 lần, rollback khi chưa có hủy, áp lại, CHECK từ chối giá trị ngoài miền và rollback bị chặn khi còn `DA_HUY`.
 
-**Chưa kiểm động trên DB:** lần chạy qua runner bị từ chối ngay bước mở kết nối guard với `ER_HOST_NOT_PRIVILEGED: Host 'localhost' is not allowed to connect to this MariaDB server`. Không tạo/xóa DB, không áp migration. Không tự chạy lại hoặc đổi quyền tài khoản.
+**Đã kiểm động trên MariaDB 127.0.0.1:3306, chỉ DB disposable ql_phong_tro_tmp_kt01_ci:** case KT-12 đã PASS: áp019 hai lần, rollback khi chưa có hủy rồi áp lại; schema39 bảng; CHECK nhận DA_HUY và từ chối trạng thái ngoài miền; rollback khi còn DA_HUY bị từ chối, dữ liệu không đổi. Lỗi kết nối trước đây đã hết. Toàn bộ regression còn29 lỗi/111 test (§24.12 khachthue.md), nên KT-12 giữ BLOCKED; không coi kết quả migration riêng là quyền áp dev. Engine khác chưa được kiểm động trong lượt này.
 
 **Không chạy migration lên DB dev/thật trong lượt này.** Việc áp dev chờ chủ dự án duyệt riêng sau khi có kết quả test và Export dự phòng. Không dùng hướng dẫn này như bằng chứng đã áp trên bất kỳ DB nào. Không dùng lệnh promote/seed/sync để thay migration.
 
@@ -52,7 +52,7 @@ SELECT COUNT(*) AS cancelled_records FROM SuCo WHERE trangThai='DA_HUY';
 
 Nếu còn bất kỳ dòng `DA_HUY`: **DỪNG**. Không tự đổi trạng thái, không xóa, không dùng `daXoa` để lách CHECK. Giữ phiên bản mới hoặc trình chủ dự án một kế hoạch chuyển đổi lịch sử riêng.
 
-Nếu không còn `DA_HUY`, dừng backend/Export rồi import `migrations/rollback/019_incident_cancel_status.sql`, hoặc dùng lệnh SOURCE ở trên với đường dẫn `/migrations/rollback/019_incident_cancel_status.sql`. Script thay CHECK cũ trong một ALTER có kiểm dữ liệu; dữ liệu hủy còn lại phải khiến ALTER lỗi. Hành vi này vẫn cần kiểm integration trước khi sử dụng trên dev. Không coi lỗi rollback là cho phép bỏ CHECK hoặc tắt kiểm ràng buộc. Sau hoàn tác đọc lại CHECK và bảng trạng thái; dùng mã tương thích trước migration.
+Nếu không còn `DA_HUY`, dừng backend/Export rồi import `migrations/rollback/019_incident_cancel_status.sql`, hoặc dùng lệnh SOURCE ở trên với đường dẫn `/migrations/rollback/019_incident_cancel_status.sql`. Script thay CHECK cũ trong một ALTER có kiểm dữ liệu; dữ liệu hủy còn lại phải khiến ALTER lỗi. Hành vi từ chối rollback khi còn DA_HUY đã được kiểm trên disposable; áp dụng/hoàn tác trên dev vẫn chờ phê duyệt riêng và Export. Không coi lỗi rollback là cho phép bỏ CHECK hoặc tắt kiểm ràng buộc. Sau hoàn tác đọc lại CHECK và bảng trạng thái; dùng mã tương thích trước migration.
 
 ## Tái kiểm tự động
 
