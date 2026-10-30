@@ -244,7 +244,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 | KT-08A | PENDING_VERIFY | §19.9.5.1: 4 lượt integration chọn lọc đạt, mỗi lượt 28 bất biến trước/sau bằng 0; 5/5 phép thử phủ định (§19.9); unit 201/214 đúng 13 lỗi cũ; frontend 108 đạt/1 skip, build/syntax/diff PASS. Uploads thật và DB test 39 bảng không đổi. §19.9.6: người dùng kiểm trình duyệt **4/6 đạt (dòng 1, 2, 3, 6)** | `026c093` (backend/test/guard); docs: git log | **Dòng 4 và 5 CHƯA kiểm chéo thật** vì DB dev chỉ có một Chủ trọ sở hữu mọi căn; chỉ có bằng chứng tự động, không ghi đạt browser hai dòng này. Tên trình duyệt/mobile chưa cung cấp. Đóng tồn đọng bốn ảnh thử mất, không cần khôi phục/SELECT; giữ backlog chuyển upload ra ngoài repo |
 | KT-08B | TODO | Quyết định mới §19.9 thay các đề xuất chờ cũ ở §19.8 | — | Ảnh tenant theo thời hạn hợp đồng; ảnh tham chiếu giữ vĩnh viễn; không replay sau hết hạn/xác nhận/thay ảnh; không dùng audit làm sổ key, cần ledger thì đề xuất DDL riêng |
 | KT-09 | DONE | §20.11: người dùng xác nhận DB đã kết nối lại và test đạt, yêu cầu đóng/commit; bằng chứng migration018/rollback2 lần, CHECK6/12/NULL,39 bảng, ca gia hạn/28 bất biến tại §20.10. Sau commit d455de0: unit210/223 đúng13 lỗi cũ, frontend121 đạt/1skip, build/diff PASS | `4705f0e` (migration/schema), `3df13c9` (backend/test/quyền), `5f208bf` (frontend/test), `d455de0` (tài liệu); commit hash cuối xem git log | Browser do người dùng kiểm; legacy NULL và chéo Chủ trọ chưa kiểm thật, chỉ bằng chứng tự động; N/browser/mobile chưa cung cấp rõ. Người dùng tự áp018 dev có Export. Trả phòng placeholder, chưa KT-10 |
-| KT-10 | TODO | — | — | |
+| KT-10 | TODO — đã xác minh Bước 1 | §21: đối chiếu source/SRS, kế hoạch API/UI/test; chưa triển khai/chạy test | — | Chờ duyệt phạm vi và quyết định §21.5; revoke thiếu scope; chưa cần DDL |
 | KT-11 | TODO | — | — | |
 | KT-12 | TODO | — | — | |
 | KT-13 | TODO | — | — | |
@@ -2080,3 +2080,105 @@ Giữ backlog:30 ngày so với một tháng lịch; **kẹp cuối tháng đã 
 Backlog §20.10.3 giữ nguyên:30 ngày vs một tháng lịch; quy tắc kẹp cuối tháng đã chốt; request legacy cần Chủ trọ từ chối; KT-08B; di chuyển upload ra ngoài repo/canary mất điện; gộp nợ sau thanh lý/bốn khác biệt debt-summary; thiếu snapshot lịch sử; hoàn vượt cọc vs CHECK/cọc>0 vs≥0; co-tenants list;13 lỗi Chủ trọ/bốn việc KT-02; fixture meter cũ/khóa phiếu M+1; OCR thật chưa kiểm. Không làm KT-10, không push/merge; chờ lệnh tiếp theo.
 
 **Kiểm cuối sau commit d455de0:** chạy lại backend unit **210/223, đúng tên13 lỗi cũ,0skip**; frontend **121 đạt/1skip**, build **PASS**. Uploads thật trước/sau vẫn1 file/cùng hash nêu trên. Không DB/integration trong lượt commit; không thay đổi mã sau các kiểm tra. Commit tài liệu hash cuối chỉ cập nhật §6/§20.11, hash chính nó xem git log; không push.
+
+## 21. KT-10 — Bước 1: xác minh yêu cầu trả phòng và ngoại lệ trả sớm (29/10/2026)
+
+### 21.1 Phạm vi, Git và nguồn đã đọc
+
+**Task / FR / UC:** KT-10; UC-14, FR-091…094, BR-45; đối chiếu UC-15/16/29, FR-109/186, SM-01/05, BR-13. Phụ thuộc KT-03. Chỉ xác minh/lập kế hoạch, chưa triển khai, không KT-11.
+
+**HEAD / branch trước-sau:** `8e07858` / `main`. Đầu lượt `git status --short` sạch. Năm commit gần nhất: `8e07858`, `d455de0`, `5f208bf`, `3df13c9`, `4705f0e`. Cuối lượt chỉ khachthue.md thay đổi; không stage/commit/push/merge.
+
+**Source + test đã đọc:** AGENTS.md; khachthue.md §2/3/6/8/9/12/13/20 và mô tả KT-10; SRS.md UC-14/16, FR-091…094/109/186, BR-45, SYS-04; data2.md; backend src/models/schema.js, models/index.js; src/routes/mvp.routes.js; src/services/{moveOutRequest,moveOut,renewalRequest,contractLifecycle,ownership,propertyAccess}.service.js; src/utils/businessDate.util.js; src/jobs/cron.jobs.js; middleware auth.js/authorize.js; docs/AUTHZ_MATRIX.md. Frontend: src/modules/tenant/{tenant-requests.tab.js,tenant-renewal.model.mjs}, src/modules/residents-contracts/requests.tab.js, src/modules/operations/move-outs.tab.js. Test liên quan: critical-move-out-rules.test.js, frontend-move-out-contract.test.js, move-out-request-lifecycle.integration.test.js, move-out.integration.test.js và các phần hồi quy requests của kt09-renewal-request.integration.test.js. Đây là bằng chứng đọc mã, không phải kết quả chạy trong lượt này.
+
+### 21.2 Endpoint thực tế, quyền và phạm vi
+
+Các route dưới đây nằm trong mvp.routes.js, mount `/api/v1`, qua middleware auth: xác minh JWT, tài khoản hoạt động và dấu vân tay mật khẩu; token mất hiệu lực → 401; token buộc đổi mật khẩu bị chặn 403 riêng theo KT-02.
+
+| Endpoint | Guard / scope thực tế | ID thiếu, khác khách/chủ và khoảng trống |
+|---|---|---|
+| POST `/api/v1/requests`, type TRA_PHONG | KHACH_THUE; tự tìm một HopDong DANG_HIEU_LUC/SAP_HET_HAN của khách từ JWT | Không nhận contractId làm lựa chọn; nhiều hợp đồng bị chọn không có thứ tự. Không có hợp đồng → 404 nhưng thiếu mã RESOURCE_NOT_FOUND. Chưa có đường yêu cầu theo contractId để kiểm 404 chéo hợp đồng; phải thiết kế khi bổ sung chọn hợp đồng. CHU_TRO → 403 |
+| GET `/api/v1/requests` | KT-09: tenant lọc ma_khach_thue từ JWT; landlord lọc phòng/căn sở hữu theo subtype → hợp đồng | List không có ID đích; request người khác bị loại. Không có GET requests/:id. Tenant được whitelist nhưng chưa có chi tiết trả phòng |
+| PATCH `/api/v1/requests/:id` | CHU_TRO; assertOwned(request) trong transaction, trước kiểm trạng thái/ghi | ID không tồn tại hoặc thuộc chủ khác cùng 404 RESOURCE_NOT_FOUND khi payload quyết định hợp lệ; KHACH_THUE → 403. Bao phủ cả TRA_PHONG, GIA_HAN và đề xuất người ở cùng. Request đã xử lý → 409 |
+| POST `/api/v1/requests/:id/revoke` | CHU_TRO nhưng **chưa assertOwned** ở route/service | **Lỗ hổng ghi chéo Chủ trọ còn lại**: chủ A có thể rút duyệt yêu cầu TRA_PHONG của B nếu thỏa trạng thái/ngày. Missing → REQUEST_NOT_FOUND, foreign có thể thành công hoặc lộ trạng thái qua 409. Có thể đổi request/phòng, ghi audit/thông báo. Tenant → 403 |
+| GET `/api/v1/move-outs` | CHU_TRO; scope căn → phòng → hợp đồng → chi tiết trả phòng | List không lộ chủ khác theo truy vấn hiện tại, nhưng trả mọi trạng thái yêu cầu, không chỉ đã duyệt; chỉ bổ sung ma_hop_dong, thiếu ngày dự kiến/ngày được duyệt |
+| GET `/api/v1/move-outs/:contractId/context` | CHU_TRO; assertOwned(contract) | Chủ khác/ID không tồn tại → 404 RESOURCE_NOT_FOUND; tenant → 403; hợp đồng mình đã thanh lý → 409. Context thanh lý, không dùng làm context gửi yêu cầu tenant |
+| POST `/api/v1/move-outs/:contractId/settle` | CHU_TRO; assertOwned(contract) trong transaction | Với checklist hợp lệ: foreign/missing → 404 RESOURCE_NOT_FOUND; tenant → 403. Có validation checklist trước transaction nên payload sai có thể bị 422 trước guard; không suy khác biệt đó là bằng chứng tồn tại ID |
+| POST `/api/v1/move-outs/:id/deposit-refunds` | CHU_TRO; assertOwned(moveOut) trước tìm khóa idempotency | Với payload hợp lệ: foreign/missing → 404 RESOURCE_NOT_FOUND; tenant → 403. `id` là biên bản, không phải yêu cầu; validation số tiền/khóa diễn ra trước transaction |
+
+ownership.service.js đã map `request` TRA_PHONG qua YeuCauTraPhong → HopDong → PhongTro → căn; tái dùng được, không cần hệ quyền mới. Chưa có kiểm thử động trong lượt này; đây là kết luận tĩnh trên code, không khẳng định mọi payload lỗi có cùng thứ tự validation.
+
+### 21.3 Payload, thời gian, điều kiện và trùng yêu cầu
+
+**Payload đang chạy:** `{type:"TRA_PHONG", content, date}` hoặc alias `expectedMoveOutDate`; `earlyReturnReason` tùy chọn. `content` rỗng bị thay bằng chuỗi TRA_PHONG; ngày/lý do có thể NULL. Hợp đồng được tìm ngoài transaction, chỉ theo enum DANG_HIEU_LUC/SAP_HET_HAN và khách JWT. Không kiểm ngày hết hạn thực, phòng đang xử lý, biên bản đã tồn tại hoặc hợp đồng khác được khách chọn. Client không tự đổi hợp đồng/ngày được duyệt, nhưng server hiện chưa thực thi đủ điều kiện gửi của SRS.
+
+**Mốc 30 ngày thực tế:** chỉ kiểm ở `moveOutRequest.service.js:approve`, lấy ngày nghiệp vụ của **YeuCau.ngay_gui + 30 ngày lịch**, không phải ngày duyệt/ngày kết thúc hợp đồng. businessDate mặc định Asia/Ho_Chi_Minh; addBusinessDays là cộng ngày lịch dù tên có chữ Business. Ví dụ gửi ngày **29/10/2026** tại Việt Nam → mốc thường **28/11/2026**; 27/11 cần ngoại lệ. Ngày duyệt có thể khác ngày đề nghị: ưu tiên approvedMoveOutDate, sau đó ngay_tra_du_kien.
+
+**Khoảng trống:** POST chưa bắt buộc ngày/nội dung/lý do ngoại lệ, chưa chặn ngày quá khứ, chưa kiểm 30 ngày. APPROVE chỉ kiểm chuỗi dạng yyyy-mm-dd và lý do nếu trước mốc 30; chưa chặn ngày trước hôm nay. businessDate trả nguyên chuỗi khớp regex nên không xác minh ngày lịch có thật (ví dụ 31/02); chuỗi không parse được có thể ném RangeError. Không coi validation DATEONLY/DB là API validation đầy đủ hoặc mặc định hứa lỗi 4xx. Cần kiểm lịch thật ở server, chưa sửa helper dùng chung trong Bước 1.
+
+**Ngoại lệ:** lý do khi duyệt lấy body.earlyReturnReason hoặc body.reason, rồi fallback lý do khách đã gửi. Vì vậy owner PATCH chỉ status cũng có thể duyệt sớm bằng lý do khách mà không nhập thỏa thuận riêng. Owner UI hiện chỉ hỏi xác nhận rồi gửi status, không có form ngày được duyệt/lý do ngoại lệ. SRS UC-16 yêu cầu Chủ trọ kiểm ngày không trước hôm nay và ghi lý do/ngày thỏa thuận; cần duyệt phạm vi UI tối thiểu của Chủ trọ, không tự mở sửa thanh lý.
+
+**Trùng/race:** nhánh TRA_PHONG không tìm pending, không khóa hợp đồng; chỉ hai INSERT cha/con trong một transaction. YeuCau có index tra cứu, không có unique một TRA_PHONG chờ theo hợp đồng. Có thể tạo trùng tuần tự/song song. KT-09 khóa hợp đồng nhưng chỉ kiểm pending GIA_HAN; hai loại hiện có thể cùng chờ, và yêu cầu trả phòng đã duyệt không chặn gửi thêm. Đề xuất serialize trên hàng HopDong rồi kiểm trạng thái các request trong cùng transaction, không DDL; quy tắc xung đột phải được chốt tại §21.5.
+
+**Schema hiện có:** YeuCau lưu type/trạng thái CHO_XU_LY/DA_PHE_DUYET/TU_CHOI/DA_RUT, nội dung, ngày gửi/duyệt/rút, lyDoXuLy và người xử lý. YeuCauTraPhong đã có maHopDong, ngayTraDuKien, ngayTraDaDuyet, lyDoTraSom; các trường ngày/lý do nullable cho legacy. Lý do từ chối ở YeuCau.lyDoXuLy. **Chưa cần DDL** cho các yêu cầu nêu trên; không tự thêm cột phân tách lý do khách và thỏa thuận Chủ trọ hoặc backfill legacy. Nếu cần lưu hai bản lý do riêng bất biến thì phải trình thiết kế mới để duyệt.
+
+### 21.4 Duyệt, tiến độ, đến hạn và thanh lý
+
+1. **Tạo:** lưu cha/con CHO_XU_LY; nhánh TRA_PHONG hiện chưa thông báo Chủ trọ hoặc audit tạo, lệch FR-094/NTF-06. Không đổi hợp đồng/phòng/cọc.
+2. **Từ chối:** shared PATCH yêu cầu reason bắt buộc, lưu TU_CHOI, ngày xử lý/người xử lý, thông báo khách kèm lý do + audit trong một transaction. Không gọi approve/settle.
+3. **Duyệt:** shared PATCH lưu DA_PHE_DUYET; approve khóa detail/hợp đồng, chỉ chặn thiếu hợp đồng hoặc DA_THANH_LY (chưa chặn HET_HAN), lưu ngayTraDaDuyet/lý do. Thông báo khách hiện chỉ báo đã duyệt, không chứa ngày thỏa thuận. **Không gọi settle, không đổi trạng thái hợp đồng/phòng, không khấu trừ/hoàn cọc, không khóa tài khoản.**
+4. **Đến hạn:** cron.jobs.js có lịch kiểm giờ cấu hình moveOutJobHour, named lock qua scheduled/withNamedLock. processDueMoveOuts dùng ngày Việt Nam mặc định; xử lý ngày đã duyệt **≤ hôm nay** để bù lượt cron bị lỡ, chỉ request DA_PHE_DUYET, hợp đồng chưa thanh lý, phòng DANG_THUE → DANG_XU_LY_TRA_PHONG. Không thanh lý/đổi tiền. Hiện thông báo khách + audit; SYS-04 yêu cầu thông báo Chủ trọ nên cần bổ sung người nhận theo căn nếu duyệt phạm vi. Cron chọn actor mặc định là một Chủ trọ hoạt động đầu tiên, không gắn theo căn; ghi nhận điểm cần review, không tự thay cơ chế cron trong KT-10. Giờ chạy đọc timezone cấu hình nhưng service ngày dùng Asia/Ho_Chi_Minh mặc định; cần giữ một quy ước ngày Việt Nam khi triển khai, không đổi ngưỡng/lịch cron ngoài duyệt.
+5. **Rút duyệt:** Chủ trọ có lý do, chỉ trước ngày đã duyệt, chưa DA_THANH_LY/chưa có BienBanTraPhong; lưu DA_RUT và giữ lịch sử, thông báo/audit trong transaction. Cron sẽ bỏ request đã rút. Tuy nhiên thiếu scope nêu trên; service còn đặt phòng về DANG_THUE nếu đang ở trạng thái khác, không kiểm riêng mọi trạng thái bắt đầu thanh lý. Cần vá quyền và kiểm thử điều kiện hiện có; không tự đổi quy tắc rút duyệt. Tenant không có route tự hủy.
+6. **Thanh lý thật:** endpoint settle riêng kiểm quyền, chưa có biên bản, phòng DANG_XU_LY_TRA_PHONG và có request đã duyệt. Lập BienBanTraPhong, tính/ghi quyết toán, khấu trừ/bù cọc/nợ sau thanh lý, chuyển người ở DA_ROI, hợp đồng DA_THANH_LY, phòng TRONG, lịch sử/audit/thông báo. Chỉ khóa tài khoản Khách thuê khi **không còn hợp đồng khác DANG_HIEU_LUC/SAP_HET_HAN**. Hoàn tiền thực tế qua deposit-refunds riêng, không suy đã hoàn chỉ từ số quyết toán. Không đề xuất sửa công thức hoặc luồng này trong KT-10.
+
+**Tenant thấy gì hiện tại:** GET requests có trạng thái/ngày gửi/ngày duyệt/ly_do_xu_ly và roomId, nhưng không có ngày dự kiến/ngày được duyệt/lý do trả sớm/contractId của TRA_PHONG. Không có trạng thái DA_HOAN_TAT cho request; thanh lý không đổi request khỏi DA_PHE_DUYET. Muốn hiển thị tiến độ phải trả rõ trạng thái hợp đồng/phòng/biên bản bằng dữ liệu server, không suy từ status yêu cầu. Sau khóa tài khoản JWT bị 401 theo KT-01; không hứa tenant tiếp tục xem lịch sử sau thanh lý nếu không còn hợp đồng hiệu lực. Màn tenant hiện chỉ placeholder Trả phòng, không form/API riêng; có thể tái dùng shell, hai tab, formatter, badge, 401 và cách giữ form của KT-09.
+
+### 21.5 Quyết định cần duyệt trước Bước 2
+
+| Mục | Đề xuất để chủ dự án chốt — CHƯA áp dụng |
+|---|---|
+| Chọn hợp đồng / trùng | Chọn contractId từ context hợp đồng của chính khách, assertOwned và kiểm chuỗi khách → hợp đồng → phòng → căn trong transaction. Chặn pending TRA_PHONG theo từng hợp đồng; có chặn thêm khi đã có lịch trả được duyệt chưa rút hay không? Chưa tự chọn phạm vi trùng toàn khách nếu có nhiều hợp đồng |
+| Gia hạn và trả phòng | Khi cùng hợp đồng có GIA_HAN CHO_XU_LY hoặc đã có lịch trả được duyệt, có chặn tạo/duyệt loại còn lại không? Đề xuất chặn xung đột bằng 409 và yêu cầu Chủ trọ xử lý/từ chối/rút duyệt theo quyền hiện có; không tự hủy request hoặc đảo quyết định. Nếu cần chặn cả chiều GIA_HAN thì phải duyệt sửa tối thiểu service KT-09 |
+| Ngày trả và hết hạn | Server kiểm ngày lịch thật, ngày đề nghị/ngày duyệt không trước hôm nay; mốc thường = ngày gửi Việt Nam +30, ngày sớm hơn bắt buộc lý do và Chủ trọ duyệt ngoại lệ. SRS đã chốt phần này. Cần quyết định bổ sung: ngày trả có được vượt ngày hết hạn hợp đồng không? Request gửi lúc còn hiệu lực nhưng hợp đồng HET_HAN trước lúc duyệt/đến ngày trả được xử lý thế nào? Không tự gia hạn, tự tính tiền hoặc tự phạt |
+| Ngoại lệ do Chủ trọ quyết định | Duyệt thay đổi tối thiểu màn Chủ trọ: thấy ngày đề nghị/lý do, nhập hoặc xác nhận rõ ngày thỏa thuận và lý do ngoại lệ; không duyệt sớm chỉ dựa vào fallback reason của khách. Có thể dùng các cột sẵn có nếu chấp nhận lưu lý do cuối cùng, không yêu cầu giữ hai lý do riêng |
+| Scope và thông báo | Duyệt vá assertOwned cho revoke trước mọi tác dụng phụ, foreign/missing 404 RESOURCE_NOT_FOUND; tạo yêu cầu thông báo đúng Chủ trọ và audit trong transaction; kết quả có ngày được duyệt. Có đưa bổ sung thông báo Chủ trọ khi đến hạn (SYS-04) vào KT-10 không? Phần thanh lý/quyết toán/hoàn cọc và lịch chạy cron giữ nguyên |
+
+Không có cơ sở để tự định nghĩa khấu trừ/phạt khi báo trước dưới 30 ngày; BR-45 cấm tự phạt. Các quyết định tiền/cọc đang chờ tại §12/13/20 giữ nguyên. Ngưỡng cảnh báo hợp đồng 30 ngày vs một tháng lịch không phải mốc báo trước BR-45; không gộp hai quy tắc.
+
+### 21.6 Hợp đồng API và file dự kiến — chỉ đề xuất
+
+**Đề xuất một endpoint chỉ đọc** `GET /api/v1/me/move-out-context`, KHACH_THUE; không nhận tenantId/roomId/contractId tùy ý từ query/body/header. Context liệt kê các hợp đồng của khách JWT và thông tin đủ để chọn hợp đồng; không tái dùng context thanh lý của Chủ trọ vì chứa dữ liệu/quyền khác.
+
+Response dự kiến: `{today, minimumNormalMoveOutDate, contracts:[{contractId, roomName, buildingName, contractStatus, currentEndDate, eligible, reasonCode, pendingRequest, approvedRequest, pendingRenewal}]}`. Những object request chỉ whitelist ID/trạng thái/ngày cần thiết; không lộ khách khác/ghi chú nội bộ. Phòng/căn lấy từ FK hợp đồng, không lấy client. Không hợp đồng → 200 contracts:[]; sai vai trò403. Tên field/codes và điều kiện eligible sẽ chốt cùng §21.5; đây chưa phải API có sẵn.
+
+POST requests nhánh TRA_PHONG dự kiến nhận `{type, contractId, expectedMoveOutDate, content, earlyReturnReason?}` (cần quyết định giữ alias date để hồi quy client đang dùng). Server kiểm lại ngày/trạng thái/quyền/trùng tại thời điểm ghi, kể cả context đã tải từ hôm trước. Foreign/missing contract → cùng404 RESOURCE_NOT_FOUND; dữ liệu không hợp lệ →4xx có mã riêng, không ghi. Bổ sung GET requests `moveOut` whitelist cho hai vai trò gồm contractId, requestedDate, approvedDate, earlyReturnReason, trạng thái tiến độ server; vẫn giữ fields đang dùng và nhánh renewal. Không cần GET request/:id mới nếu list đã đáp ứng.
+
+| File dự kiến ở Bước 2 | Mục đích / giới hạn |
+|---|---|
+| backend src/routes/mvp.routes.js | Context tenant mới, dispatch create TRA_PHONG vào service, truyền actor/quyền revoke; shared PATCH bảo toàn các loại khác |
+| backend src/services/moveOutRequest.service.js | Context/create/validate/khóa contract/chống trùng/duyệt ngoại lệ/rút duyệt có scope; thông báo/audit; chỉ phần được duyệt, không tính tiền |
+| backend src/services/renewalRequest.service.js | Bổ sung moveOut whitelist vào list dùng chung; chỉ sửa guard xung đột gia hạn nếu được duyệt rõ |
+| backend tests/kt10-move-out-request.test.js, tests/kt10-move-out-request.integration.test.js (mới) | Validation/quyền/race/snapshot/vòng đời; cập nhật fixture integration cũ chỉ khi quy tắc đã được duyệt làm dữ liệu thử không còn hợp lệ, không nới assertion |
+| backend tests/authz-route-manifest.test.js và docs/AUTHZ_MATRIX.md | Đồng bộ context mới và phạm vi revoke; cùng commit với route khi được phép commit |
+| frontend src/modules/tenant/tenant-requests.tab.js, tenant-move-out.model.mjs (mới), tenant-requests.css nếu cần | Thay placeholder bằng form/ngày/lý do/kết quả từ server, reuse tokens/card/grid/badge/formatter/accessibility của KT-09; giữ Gia hạn |
+| frontend src/modules/residents-contracts/requests.tab.js | Chỉ phần duyệt TRA_PHONG bắt buộc: xem đề nghị/ngày, xác nhận ngoại lệ và ngày thỏa thuận; giữ gia hạn/legacy/proposal/reject/revoke |
+| frontend tests/kt10-move-out-request.test.mjs (mới), test KT-09 liên quan | Kiểm form/trạng thái/XSS/401/giữ dữ liệu/tab và hồi quy Gia hạn |
+| khachthue.md | Quyết định được duyệt, bằng chứng, giới hạn/checklist và trạng thái |
+
+Danh sách CSS là có điều kiện sau khi đọc style cụ thể trước code; nếu đổi danh sách sẽ báo trước. Không đề xuất sửa moveOut.service.js, schema/models/data2/migration/.env hoặc màn quyết toán. ownership/propertyAccess và helper ngày được tái dùng; nếu phải sửa helper dùng chung sẽ trình danh sách/test hồi quy trước, tránh đổi behavior ngoài KT-10. **Rủi ro DB:** chưa cần DDL; tác vụ ghi request/decision/audit/notice phải atomic, scope trước ghi; chỉ chạy động sau duyệt qua disposable có guard, không vào DB dev/test bảo vệ.
+
+### 21.7 Kế hoạch test và báo cáo theo §6
+
+- Unit: ngày lịch thật/NULL/thiếu/trống/quá dài; ngày quá khứ/hôm nay; boundary29/30/31; giao ngày UTC–Asia/Ho_Chi_Minh; ngày nhuận/cuối tháng; mốc duyệt lấy ngày gửi; lý do ngoại lệ bắt buộc. Tất cả điều kiện từ server, client chỉ hiển thị/format.
+- Integration sau duyệt: hợp đồng DANG_HIEU_LUC/SAP_HET_HAN/HET_HAN/DA_THANH_LY, ngày hết hạn thực dù cron chưa cập nhật, đã có biên bản/phòng xử lý; nhiều hợp đồng; pending và lịch đã duyệt; duplicate tuần tự/concurrent chỉ một pending; race với gia hạn theo quyết định §21.5, serialize cùng contract.
+- Hai khách cùng Chủ trọ và khác Chủ trọ: JWT scope/context/list/contractId, foreign và missing404 cùng response; landlord A không PATCH/revoke B, tenant không PATCH/revoke/settle/refund; 401 token mất hiệu lực. Snapshot từ chối không đổi DB/audit/notification, GET không ghi; lỗi notification/audit rollback cả request/detail.
+- Duyệt/từ chối/rút và tenant thấy lý do/ngày: snapshot chứng minh approve chỉ đổi request/detail/notice/audit, **không thanh lý/đổi hợp đồng/phòng/cọc/tài khoản/tiền**. Cron trước ngày không đổi phòng, đúng/sau ngày chỉ chuyển trạng thái phòng một lần, không settle; rút trước hạn hủy lịch/giữ lịch sử, sau hạn/có biên bản bị chặn theo phạm vi duyệt. Hồi quy Chủ trọ thanh lý/hoàn cọc bằng suite hiện có, không sửa công thức.
+- Frontend: chưa có hợp đồng, nhiều/một hợp đồng; thông thường/ngoại lệ/không đủ điều kiện; yêu cầu chờ/duyệt/từ chối/rút; ngày dd/mm/yyyy, không suy tiền/cọc; giữ form khi lỗi, double-submit, loading/empty/error/retry, 401 KT-01, escape nội dung/lý do/phòng, bàn phím/mobile; bảo toàn Gia hạn và các loại shared requests.
+- Phép thử phủ định dự kiến: bỏ scope revoke/POST contract; bỏ kiểm ngày/lý do; bỏ khóa/chặn pending (test concurrent phải đỏ); bỏ điều kiện trạng thái/hủy lịch; kiểm không có gọi settle từ duyệt. Mỗi lần phải thấy đúng test đỏ rồi khôi phục xanh. Không thực hiện trong Bước 1.
+- Test có filesystem chỉ dùng OS-temp và đối chiếu hash uploads thật trước/sau. Integration chỉ sau duyệt với runner có guard trên ql_phong_tro_tmp_kt01_ci chưa tồn tại, tự tạo/dọn; không truy cập DB dev/phong_tro/phong_tro_copy_ci hay ghi ql_phong_tro_test; không OCR thật, không seed/migration/schema/.env ngoài phạm vi.
+
+**Danh sách file đã sửa trong lượt này:** chỉ khachthue.md (§6 và §21). **Backend unit / integration / invariants / frontend test / build / negative probes / UI-mobile:** **CHƯA CHẠY theo yêu cầu**. Baseline lịch sử §20.11 là unit210/223 đúng13 lỗi cũ, frontend121 đạt/1skip, không phải kết quả xác minh mới. **Regression Chủ trọ:** mới đối chiếu source và test đã có; chưa có bằng chứng động mới. Không chạy node/import app, không kết nối DB, không thao tác uploads, không sửa mã/test/.env, không commit/push.
+
+**Git diff/check/status:** git diff --check đạt; Git chỉ cảnh báo chuẩn hóa LF/CRLF, không có lỗi khoảng trắng. Status chỉ `M khachthue.md`; HEAD/branch không đổi.
+
+**Trạng thái:** Bước 1 hoàn thành; KT-10 giữ **TODO**, triển khai **BLOCKED chờ duyệt §21.5/§21.6**, chưa có mã để ghi PENDING_VERIFY. Chưa làm KT-11. Dừng chờ chủ dự án chốt phạm vi, xung đột request và quy tắc ngày ảnh hưởng thời hạn trước Bước 2.
