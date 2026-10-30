@@ -1,6 +1,6 @@
 # KẾ HOẠCH TRIỂN KHAI CHỨC NĂNG KHÁCH THUÊ — CODEX TASKS
 
-> Cập nhật hiện hành: **KT-00…KT-11 DONE**, giới hạn nghiệm thu xem §6 và các mục kết quả; chore padding đã commit tại §23. **KT-12 mới hoàn thành xác minh Bước1 (§24), chưa triển khai; cần duyệt phạm vi và cổng DDL trước Bước2.** Không làm KT-13.
+> Cập nhật hiện hành: **KT-00…KT-11 DONE**, giới hạn nghiệm thu xem §6 và các mục kết quả; chore padding đã commit tại §23. **KT-12 Bước2 đã hoàn thiện mã và kiểm unit/frontend; BLOCKED ở integration vì tài khoản bị MariaDB từ chối kết nối (§24.11).** Mốc uploads2 file đã được chấp nhận và đối chiếu không đổi. Không làm KT-13.
 >
 > Repository: https://github.com/HHT777/He_thong_quan_ly_chuoi_phong_tro
 >
@@ -180,12 +180,12 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - Có màn review/confirm, trạng thái đang chờ/đã duyệt/từ chối + lý do; không tự tạo account cho người ở cùng, không tự thêm người ở chính thức.
 - Test: form thiếu, trùng người/SĐT, sức chứa, đồng thời, quyền phòng, reject có lý do và sau phê duyệt chủ trọ thấy đúng; ẩn/bảo vệ định danh trong logs.
 
-### KT-12 Báo sự cố & xem tiến độ — `TODO`
+### KT-12 Báo sự cố & xem tiến độ — `BLOCKED`
 **SRS:** UC-18, FR-124…131; đối chiếu FR-113…123 phía Chủ trọ. **Phụ thuộc:** KT-03.
 
 - Danh mục từ API, lựa chọn mức ưu tiên hợp lệ `THAP`, `TRUNG_BINH`, `CAO`, `KHAN_CAP` nếu enum runtime xác nhận; mô tả, ảnh nếu contract hỗ trợ.
 - Phòng được lấy từ hợp đồng current me; backend `POST /api/v1/incidents` hiện tin `roomId` client gửi nên phải kiểm quyền phòng ở service. Xem danh sách/chi tiết/trạng thái xử lý/phản hồi của sự cố thuộc mình.
-- Không để Khách thuê tự đặt trạng thái hoàn tất, chỉ định chi phí hoặc đổi đối tượng chịu phí. Đối chiếu FR-129/130 để bổ sung quyền sửa/hủy sự cố của khách trong điều kiện SRS cho phép; v1 hiện chỉ cho Chủ trọ PATCH/DELETE.
+- Không để Khách thuê tự đặt trạng thái hoàn tất, chỉ định chi phí hoặc đổi đối tượng chịu phí. Bước2 đã phân nhánh PATCH/DELETE cho khách theo điều kiện hợp đồng hiện hành và CHO_TIEP_NHAN; hủy DA_HUY cần migration019. Chỉ Chủ trọ xử lý tài chính; kết quả kiểm chứng/giới hạn tại §24.11, chưa nghiệm thu integration hoặc trình duyệt.
 - Test: cross-tenant, upload validation, trạng thái, tài nguyên không có, phản hồi owner, quyền ghi cấm, không lộ ảnh private.
 
 ### KT-13 Thông báo khách thuê — `TODO`
@@ -246,7 +246,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 | KT-09 | DONE | §20.11: người dùng xác nhận DB đã kết nối lại và test đạt, yêu cầu đóng/commit; bằng chứng migration018/rollback2 lần, CHECK6/12/NULL,39 bảng, ca gia hạn/28 bất biến tại §20.10. Sau commit d455de0: unit210/223 đúng13 lỗi cũ, frontend121 đạt/1skip, build/diff PASS | `4705f0e` (migration/schema), `3df13c9` (backend/test/quyền), `5f208bf` (frontend/test), `d455de0` (tài liệu); commit hash cuối xem git log | Browser do người dùng kiểm; legacy NULL và chéo Chủ trọ chưa kiểm thật, chỉ bằng chứng tự động; N/browser/mobile chưa cung cấp rõ. Người dùng tự áp018 dev có Export. Trả phòng placeholder, chưa KT-10 |
 | KT-10 | DONE | §21.8–21.11: 12 unit KT-10; kiểm đóng trước/sau commit unit222/235 đúng tên13 lỗi cũ, frontend128 đạt/1skip, build/diff PASS; integration trước lượt đóng KT-10 1/1, KT-09 1/1, thanh lý5/5,28 bất biến0;4 phủ định đỏ→xanh; người dùng xác nhận các test đã đạt | `7954bd7` (Bước1), `0708742` (backend/test/quyền/fixture), `44ba4e8` (frontend/test), `35f0a18` (tài liệu đóng); commit docs hash cuối xem git log | Browser do người dùng kiểm; chéo Chủ trọ chưa kiểm thật (chỉ một tài khoản), có bằng chứng tự động; N/16/browser/mobile chưa cung cấp rõ, không tự ghi16/16 hay mobile đạt. Quy tắc không vượt hết hạn cần đối chiếu SRS; backlog giữ nguyên |
 | KT-11 | DONE | §22.9–22.12; unit231/244 đúng13 lỗi cũ, frontend134 đạt/1skip, build PASS; integration KT-11 1/1,28 nhóm bất biến0 trước/sau;5 phép thử phủ định đỏ→xanh; người dùng xác nhận kiểm trình duyệt/test đạt | `1e03128` (Bước1), `127d8d8` (backend), `365cceb` (frontend + bộ quét HTML), `494b6bb` (docs đóng); commit docs hậu kiểm xem git log | Chéo Chủ trọ chưa kiểm thật, chỉ bằng chứng tự động; chưa cung cấp N/17, tên trình duyệt/mobile. Không DDL/sửa công thức nước; ngày hiệu lực người ở giữ backlog. List toàn hệ thống đã vá và đóng |
-| KT-12 | TODO — đã xác minh Bước1 | §24: source/SRS/quyền/ảnh/sửa-hủy/thông báo; chưa code hoặc chạy test | Commit tài liệu Bước1 này (hash xem git log/báo cáo) | Chờ duyệt §24.7: CHECK chưa có DA_HUY, vị trí khu vực chung thiếu quan hệ căn, ảnh private và policy ảnh; không tự dùng soft-delete thay hủy |
+| KT-12 | BLOCKED — integration | §24.11: unit239/252 đúng tên13 lỗi cũ; KT-12 unit7/7 + schema test1/1; frontend146 đạt/1skip (KT-12 8/8), build/syntax/diff PASS;5 phủ định đỏ→xanh; integration không chạy được do ER_HOST_NOT_PRIVILEGED | `d2800e0` (Bước1), `b030e46` (migration/schema), `399e024` (backend/manifest/ma trận), `d1d0b5b` (frontend/harness), `162ba15` (test); docs cuối xem git log | Mốc2 file/hash25311f4d…cb8864 đã chấp nhận, trước/sau không đổi. Migration/race HTTP/invariants chưa kiểm động, browser chờ người dùng xác nhận; không DONE |
 | KT-13 | TODO | — | — | |
 | KT-14 | TODO | — | — | |
 | KT-15 | TODO | — | — | |
@@ -2594,3 +2594,98 @@ src/app.js:68–71 mount tenantRoutes ở `/api`, meterReadingRoutes và mvpRout
 **File sửa:** chỉ khachthue.md (§đầu/§6/§24). **Backend unit / frontend test / build / syntax test / integration / invariants / phủ định / browser-mobile:** **CHƯA CHẠY theo yêu cầu**. Mốc đã có trước lượt: unit231/244 đúng13 lỗi cũ, frontend138 đạt/1skip và build PASS ở chore §23; không coi là kết quả mới của KT-12. Regression Chủ trọ mới ở mức đọc source/test. Không kết nối DB/schema/OCR, không gọi API, không đọc hay thao tác uploads trong lượt này; count/hash1 file là mốc được giao, không tuyên bố đã đo lại. Không sửa mã/test/.env/SRS, không tạo migration. Không in hồ sơ/PII vào báo cáo.
 
 **Git / commit:** người dùng yêu cầu tự commit riêng tài liệu Bước1: git add đúng khachthue.md, kiểm cached stat chỉ file này, message **docs: record KT-12 step 1 verification**; hash xem git log/báo cáo cuối, không sửa khachthue.md tiếp sau commit để ghi hash vòng lặp. Không push/merge. **Trạng thái:** KT-12 giữ **TODO — Bước1 hoàn thành, Bước2 BLOCKED chờ duyệt §24.7**; chưa có code để ghi PENDING_VERIFY. Không làm KT-13; dừng chờ duyệt phạm vi và DDL.
+
+### 24.10 Bước2 đã được duyệt — tạm dừng trước kiểm động do canary (30/10/2026)
+
+**Đầu lượt:** main/HEAD **d2800e0**, status sạch; người dùng duyệt năm quyết định trong file đính kèm. DDL chỉ mở ck_SuCo_1 thêm DA_HUY; khu vực chung hoãn sang backlog cần thiết kế vị trí/DDL. Contract hiện hành theo JWT mới được gửi/sửa/hủy, chỉ CHO_TIEP_NHAN được sửa/hủy; chính reporter vẫn xem sau hết hợp đồng. DTO tenant ẩn chi phí/bên chịu/staff/metadata nội bộ là **quyết định mới của chủ dự án**, khác phần hiển thị chi phí trong UC18-A3 đã ghi ở Bước1; không thay cách ghi tiền. Một ảnh tùy chọn, giới hạn min(10MiB,maxFileSizeBytes), private theo reporter/owner, thông báo tạo là phần phụ sau transaction và chỉ log mã an toàn khi lỗi. Chống gửi trùng đề xuất60 giây, chỉ pending cùng người/phòng/loại/ưu tiên/mô tả và cùng nội dung ảnh (nếu có), khóa transaction; không thêm ledger/DDL. Các quyết định này thay phần “chờ duyệt” Bước1, **không có nghĩa mã đã nghiệm thu**.
+
+**Đã viết nhưng chưa kiểm:** migration019/rollback chỉ CHECK + data2.md/schema.js; service tenantIncident, incidentUpload middleware; phân nhánh tenant/owner ở mvp.routes và incident.service, bảo vệ legacy tenant controller/route; test backend unit/integration KT-12; ma trận quyền; frontend tab/model/CSS sự cố và helper ảnh private, chỉnh tối thiểu action ảnh/trạng thái Chủ trọ. Chưa hoàn tất test frontend, đồng bộ manifest (source hiện137 route, test còn mốc134) và hướng dẫn migration dev. Không được coi working tree hiện tại là bản sẵn sàng deploy, không áp migration lên dev/DB test giữ lại. Rollback dự kiến từ chối khi còn DA_HUY qua việc kiểm CHECK cũ, **chưa kiểm động**.
+
+**Cổng an toàn trước test:** phép đọc canary phát hiện **2 file**, tổng SHA-256 **25311f4d7139c52dc9d5480ed7416eb98afeac414a3f095a86afc15d41cb8864**. Mốc được giao là **1 file**, SHA-256 **db5cda83020be259b7844e75a1b4637f27cd21fcc49d933fcfc2e44b7fed41cd**. **DỪNG trước mọi test/build/integration.** Đây là lần đo trước test của lượt này; không có cặp trước/sau cùng lượt để quy nguyên nhân. Không suy đoán ai tạo file hoặc coi biến động là hợp lệ khi người dùng chưa xác nhận. Không in tên/nội dung ảnh, không tự khôi phục/xóa/di chuyển file hay âm thầm thay baseline.
+
+**Chưa chạy:** backend unit, frontend test/build, syntax check, migration/rollback, integration, invariants, phủ định, browser/mobile. Chưa khởi động app/runner, chưa kết nối bất kỳ DB, chưa kiểm disposable tồn tại, chưa đọc39 bảng/digest ql_phong_tro_test. Không gọi OCR/dịch vụ ngoài. Lượt này không ghi/xóa/di chuyển uploads thật; thay đổi sản phẩm chỉ là source chưa thực thi. Không sửa .env, không commit/push/KT-13.
+
+**Cần tiếp tục sau xác nhận:** người dùng đối chiếu biến động uploads và xác nhận có chấp nhận mốc2 file/hash mới hay cần điều tra riêng. Sau đó mới hoàn tất manifest/test/tài liệu, canary mới trước/sau test, kiểm guard disposable chưa tồn tại, chạy các suite/DDL/invariants/phủ định đã duyệt và xác nhận39 bảng/dữ liệu test giữ lại chỉ đọc. KT-12 **BLOCKED do canary**, chưa chuyển PENDING_VERIFY, chưa đưa checklist nghiệm thu trình duyệt như thể đã hoàn tất triển khai. Giữ backlog cũ, thêm khu vực chung sự cố và giới hạn retry thông báo không có outbox bền vững.
+
+### 24.11 Tiếp tục Bước2 trên mã dở — mã hoàn thiện, integration BLOCKED (30/10/2026)
+
+**Task / FR / UC:** chỉ KT-12, UC-18/FR-124…131; đối chiếu FR-113…123. Theo prompt mới nhất, giữ các quyết định tại §24.10, không thay bằng phương án bỏ hủy/thêm WebP ở prompt trung gian. Không KT-13, không sửa nhánh tính/ghi tiền của Chủ trọ. **Git đầu lượt:** main/HEAD d2800e0, đúng10 tracked sửa +9 untracked thuộc KT-12; index rỗng. Đã đọc diff/source, không reset/stash/checkout/xóa file/migration để làm sạch. Tag local checkpoint-before-kt12 trỏ d2800e0.
+
+**Mốc uploads mới được chủ dự án chấp nhận:** **2 file**, SHA-256 **25311f4d7139c52dc9d5480ed7416eb98afeac414a3f095a86afc15d41cb8864**. Thay mốc1 file/db5cda83…fed41cd theo các prompt tiếp tục có xác nhận mốc mới; không tự suy đoán tên/chủ thể/thời điểm upload ảnh thứ2 vì người dùng chưa cung cấp chi tiết đó. §24.10 giữ lịch sử lần dừng cũ, không còn là blocker canary hiện hành. Các lệnh kiểm và wrapper OS-temp đối chiếu mốc mới trước/sau; guard sản phẩm KT-08A và đường dẫn uploads mặc định không bị nới. Không dùng uploads thật làm fixture, không ghi/xóa/di chuyển ảnh thật.
+
+**Rà soát19 file có sẵn trước sửa (đã nêu phạm vi trước code):**
+
+| File có sẵn | Nội dung bản dở / đánh giá và phần hoàn thiện |
+|---|---|
+| data2.md | Đã mở đúng một CHECK thêm DA_HUY; giữ39 định nghĩa bảng, không thêm cột/index. |
+| docs/AUTHZ_MATRIX.md | Đã có3 endpoint mới nhưng manifest chưa đồng bộ; nay137 route và mô tả role/scope/legacy/lịch sử hủy đồng bộ. |
+| khachthue.md | Ghi điểm dừng canary cũ; nay bổ sung kết quả, mốc mới và blocker DB, không tick DONE. |
+| backend src/controllers/tenant.controller.js | Legacy đã chuyển vào service chung, không còn ghi SuCo trực tiếp; whitelist alias/contractId, cấm URL/phạm vi/tiền. |
+| backend src/models/schema.js | Bổ sung validate miền trạng thái SuCo, không đổi cột; thêm test schema/migration tĩnh. |
+| backend src/routes/mvp.routes.js | Đã có context/detail/image và phân nhánh tenant; nay owner xem DA_HUY qua filter tường minh, vẫn scope căn và ẩn mặc định. |
+| backend src/routes/tenant.routes.js | Legacy chỉ KHACH_THUE; owner403. Không mở generic tài chính cho tenant. |
+| backend src/services/incident.service.js | Delegate tenant, cấm URL ảnh tùy ý, chặn mở lại DA_HUY; nay own soft-deleted dùng cùng RESOURCE_NOT_FOUND. Nhánh chi phí/hoàn tất giữ nguyên. |
+| frontend operations/incidents.tab.js | Bản dở chỉ thêm ảnh/DA_HUY vào dropdown; nay ảnh private có khóa click/focus, có đường xem lịch sử hủy thật qua query cùng endpoint. |
+| frontend tenant/tenant-incidents.tab.js | Form/list/sửa/hủy đã có khung; nay validate runtime, success toast, loading/error/retry/gửi đôi/session và giải phóng ảnh; vẫn chỉ draft memory. |
+| migrations/019_incident_cancel_status.sql | Guard INFORMATION_SCHEMA, phát hiện engine, thay CHECK trong một ALTER; chưa kiểm áp2 lần trên DB. |
+| migrations/rollback/019_incident_cancel_status.sql | Không rewrite/xóa lịch sử; CHECK cũ phải chặn khi còn DA_HUY; chưa kiểm động, không được áp lên dev. |
+| backend src/middleware/incidentUpload.js | Multer memory, tối đa1 file/10MiB, sai role multipart403; policy runtime nhỏ hơn được service kiểm trước ghi. |
+| backend src/services/tenantIncident.service.js | Hợp đồng/ngày theo JWT, DTO/cancel/dedup60s/ảnh và notice ngoài transaction đã có; bổ sung tên phòng/căn trong DTO an toàn, so nội dung chính xác khi dedup. |
+| backend tests/kt12-tenant-incidents.integration.test.js | Bản dở dùng sequelize.query nhiều statement chưa phù hợp kết nối; sửa sang một kết nối mysql2 được guard đúng DB disposable. Bổ sung fixture hai chủ, nhiều hợp đồng, state/race/private/file snapshot/migration. **Chưa thực thi suite do lỗi kết nối guard.** |
+| backend tests/kt12-tenant-incidents.test.js | Từ3 test tăng lên7: thêm biên mock model cho scope, ảnh, state/expired; không kết nối DB. |
+| frontend operations/incident-image.mjs | Xem ảnh qua getBlob, Escape/hash/session-close và revoke; thêm chống mở lặp, close idempotent và trả focus. |
+| frontend tenant/tenant-incident.css | Bố cục scoped dùng token, preview contain, filename ellipsis; thêm khoảng cách detail và xuống dòng mô tả. |
+| frontend tenant/tenant-incident.model.mjs | Markup escape, enum server, payload whitelist; thêm detail bằng details/summary và validateDraft. Phát hiện selector hợp đồng ngoài form: test đỏ trước sửa, chuyển vào fieldset để gửi lựa chọn thực. |
+
+**File bổ sung/đồng bộ trong lượt:** backend tests/authz-route-manifest.test.js, schema-contract.test.js, frontend-api-contract.test.js; frontend tests/kt12-tenant-incidents.test.mjs; docs/KT12_INCIDENT_MIGRATION.md. Tổng24 file thuộc KT-12. CT-014 cũ dò cấu trúc form cũ đã thay bằng kiểm thực `newDraft().priority`, bốn priority hợp lệ và loại ngoài miền bị chặn, giữ kiểm route backend; đây không phải một trong13 baseline. Harness này đi cùng commit frontend để không tạo test đỏ do thiếu model. Không sửa13 assertion baseline, không thêm giá trị PII thật vào log/test/tài liệu.
+
+**Quyết định áp dụng và API cuối:**
+
+| API | Role / scope / payload và kết quả |
+|---|---|
+| GET /api/v1/me/incident-context | KHACH_THUE; own contracts DANG_HIEU_LUC/SAP_HET_HAN có ngày hiệu lực tại Asia/Ho_Chi_Minh, danh mục active,4 enum priority/policy server; không hợp đồng trả danh sách rỗng. Owner403. Chỉ chọn contractId từ context khi nhiều hợp đồng. |
+| POST /api/v1/incidents | Tenant `{contractId,type,priority,description}` + file tùy chọn; server suy phòng, foreign/missing contract404 RESOURCE_NOT_FOUND. Cấm roomId/tenantId/status/cost/responsible/URL/link/internal-note400 INCIDENT_FIELDS_FORBIDDEN. Owner JSON hợp lệ giữ room ownership/link như cũ, không nhận URL ảnh tùy ý. |
+| GET /api/v1/incidents và /:id | Tenant chỉ reporter JWT, kể cả sau hết hợp đồng; DTO chỉ trường báo cáo/trạng thái/ngày/phòng/căn/phản hồi công khai/URL private/flags. Không staff, chi phí, bên chịu, ghi chú/xóa nội bộ hoặc đường dẫn OS. Owner theo căn; list mặc định ẩn DA_HUY, `?status=DA_HUY` chỉ mở lịch sử đúng căn. Detail foreign/missing404. |
+| GET /api/v1/incidents/:id/image | Đúng reporter hoặc owner căn; check root/incidents/symlink bằng upload context trước đọc; Cache-Control private,no-store và nosniff, đúng MIME. Người khác/missing/không ảnh404 RESOURCE_NOT_FOUND, không public static. |
+| PATCH /api/v1/incidents/:id | Tenant chỉ type/priority/description/removeImage + file tùy chọn; không đổi contract/room. Hợp đồng cùng phòng phải hiện hành và row CHO_TIEP_NHAN dưới transaction lock; hết hợp đồng/đã tiếp nhận/kết thúc409 INCIDENT_NOT_EDITABLE, foreign/missing404. Owner giữ nhánh xử lý/chi phí, cấm mở lại DA_HUY. |
+| DELETE /api/v1/incidents/:id | Tenant không body, cùng điều kiện sửa, audit và DA_HUY/daXoa=false; không xóa hồ sơ/ảnh, không làm tiền. Owner soft-delete có lý do theo nghiệp vụ cũ; soft-deleted/missing/foreign thống nhất404. |
+| POST /api/su-co | Chỉ tenant, alias `{contractId,loai_su_co,muc_do_uu_tien,noi_dung}` qua cùng mutate/validation/audit/notice/dedup; không còn nhận URL/roomId tự do hoặc ghi thẳng SuCo. Owner403; đây là thay đổi tương thích legacy có chủ ý. |
+
+Gửi/sửa/hủy và audit cùng transaction; thứ tự khóa contract→room→incident để kiểm lại state, không tạo dòng tài chính. Dedup chỉ60 giây/cùng reporter/phòng/type/priority/mô tả chuẩn hóa trim và nội dung ảnh nếu có, chỉ CHO_TIEP_NHAN chưa xóa; lặp trả bản hiện có200 thay vì tạo201, không audit/notice lần2. Không phải ledger idempotency bền vững: sau cửa sổ hoặc nội dung khác có thể tạo sự cố mới. Notice tạo gửi đúng getLandlordAccountForRoom sau commit; lỗi chỉ log `[INCIDENT_NOTICE_FAILED]`, không làm mất sự cố, không có retry/outbox bền vững. Notice hoàn tất tới reporter giữ trong luồng Chủ trọ hiện có. Không tự thêm rule spam/tiền.
+
+Ảnh chỉ JPEG/PNG, MIME/đuôi/header thật và giới hạn min(10MiB,runtime), reject trước ghi; tên ngẫu nhiên kèm digest nội dung, wx, không tin đường dẫn client. Context KT-08A buộc test root OS-temp. Ảnh cũ khi thay/bỏ/hủy được giữ, không chạy timer cleanup incidents; rollback nghiệp vụ chỉ dọn file mới do request tạo. Không đổi cleanup meter/ảnh tham chiếu. Không thêm WebP/khu vực chung/ghi chú nội bộ riêng hoặc DDL khác. UI hiển thị detail, response, ngày dd/mm/yyyy, hợp đồng tĩnh nếu một/select nếu nhiều, preview/ellipsis/revoke, trạng thái và quyền sửa/hủy do server trả; không tính tiền, không input trạng thái/tiền, không lưu ảnh/draft vào localStorage/sessionStorage.
+
+**Kiểm chứng trong lượt và sau bốn commit mã/test:**
+
+| Lớp | Trạng thái | Lệnh / kết quả thực |
+|---|---|---|
+| Syntax / diff | PASS | node --check toàn bộ17 JS/mjs đổi/thêm; git diff --check PASS. |
+| Backend unit | FAIL chỉ baseline, không lỗi mới | `node --env-file=.env.test.local scripts/run-test-suite.js unit`: **239/252 pass,13 fail,0skip**; đối chiếu từng tên với baseline trước KT-11: **BASELINE_NAMES_IDENTICAL=13**. KT-12 unit7/7 và schema test019 mới1/1 đạt. Log OS-temp kt12-unit-all.log/kt12-unit-postcommit.log. |
+| Frontend | PASS,1 skip cũ | `node --test --test-concurrency=1 tests/*.test.mjs`: **146 pass,0fail,1skip**,147 tổng; KT-12 mới8/8. Log kt12-frontend-all.log/kt12-frontend-postcommit.log. Không coi skip là đã kiểm live data. |
+| Build | PASS | `npm run build`, log kt12-build.log/kt12-build-postcommit.log. |
+| Phủ định | PASS đỏ→xanh, chỉ biên mock | Năm loader mutation chỉ trong bộ nhớ: bỏ scope hợp đồng→test scope đỏ; bỏ assertOwned ở read ảnh→private-image đỏ; bỏ state recheck→edit/cancel đỏ; spread raw row vào DTO→whitelist đỏ; bỏ magic guard→bytes đỏ. Chạy qua runner unit filter kt12; khôi phục7/7 xanh. Không sửa guard filesystem hoặc file sản phẩm để thử, không giữ NODE_OPTIONS trong shell. Log kt12-negative-{scope,image,state,dto,bytes}.log và kt12-unit-restored.log OS-temp. Không nhận đây là phép thử race DB. |
+| Integration HTTP/migration | **BLOCKED** | Wrapper lệnh OS-temp truyền allowlist/cờ disposable/host127.0.0.1/cổng3306 rồi gọi **runner hiện có**, filter kt12; không thêm runner vào sản phẩm. Bị lỗi **ER_HOST_NOT_PRIVILEGED: Host 'localhost' is not allowed to connect to this MariaDB server** ngay mở kết nối để assertDatabaseAbsent. Không retry/đổi tài khoản/GRANT; không có CREATE/DROP hoặc schema query, không khởi động backend integration. Log kt12-integration-first.log. |
+| Migration áp2 lần/rollback/CHECK/39 bảng | **BLOCKED kiểm động** | Test đã viết, SQL chưa được thực thi trên DB. Unit schema chỉ xác nhận nguồn39 bảng/miền model/SQL không sửa dữ liệu, không chứng minh DB thực. Chưa kiểm engine còn lại. |
+| Invariants28 nhóm / snapshot DB race | **BLOCKED** | Runner chưa tới bootstrap/invariants/test; không ghi0 vi phạm. Chưa xác nhận disposable có/không tồn tại vì handshake guard bị từ chối; không tự xóa/dùng lại. ql_phong_tro_test không được kết nối, nên chưa đo lại39 bảng/digest trong lượt. Không đụng DB dev/phong_tro/phong_tro_copy_ci. |
+| UI thật/mobile | CHƯA CHẠY | **Chờ người dùng xác nhận**; test renderer/DOM giả không thay kiểm trình duyệt hoặc hai Chủ trọ thật. |
+
+**Uploads trước/sau tất cả lượt kiểm:** vẫn **2 file**, cùng SHA-256 **25311f4d7139c52dc9d5480ed7416eb98afeac414a3f095a86afc15d41cb8864**; kể cả lượt integration bị từ chối và các phép thử phủ định. Các thao tác ghi/xóa file của test chỉ ở thư mục tạm phiên runner. Canary không được bảo đảm khi mất điện/kill cưỡng bức, giữ backlog cũ.
+
+**Test integration đã viết, chưa được chạy:** guard DB/migration2 lần và rollback, CHECK/status39 bảng; hai Chủ trọ/ba khách/nhiều hợp đồng;401/403/404, payload cấm, duplicate POST song song chỉ1 record, notice đúng owner, multipart hợp lệ/đuôi giả/bytes sai/quá cỡ/traversal, ảnh A/B/private owner, thay ảnh vẫn giữ file cũ, cleanup meter không xóa ảnh incidents tham chiếu, owner tiếp nhận/hoàn tất cost0 và DTO không tiền, cancel không soft-delete/race cancel–accept, legacy thống nhất, xem lịch sử khi hết hợp đồng nhưng sửa/hủy409, notice lỗi giữ sự cố với log an toàn. Snapshot theo digest không in hồ sơ. Không tuyên bố HTTP/race/rollback đạt chỉ vì unit xanh. Không chạy toàn bộ integration cũ; fixture operations/incident-link theo payload/JWT cũ có thể cần chỉnh setup theo contract mới, không nới assertion hoặc sửa previousIncidentId ngoài task.
+
+**Migration/dev và rủi ro:** hướng dẫn SELECT trước/sau, Import/SOURCE migration019, Export, rollback phải chặn nếu còn DA_HUY tại **docs/KT12_INCIDENT_MIGRATION.md**. Lệnh áp dev chỉ là đề xuất, **CHƯA CHẠY**, chờ duyệt riêng và kiểm integration thành công; không promote/sync/seed DB thật. Không bật nghiệm thu hủy trên DB chưa mở CHECK vì code mới sẽ bị CHECK cũ từ chối. Không tự sửa quyền tài khoản MariaDB để vượt lỗi kết nối. Giữ nhánh tiền Chủ trọ; raw nội dung kết quả được xem là phản hồi công khai theo SRS, không có cột ghi chú nội bộ riêng để tự phân loại văn bản.
+
+**Commit:** b030e46 migration/schema/test schema;399e024 backend/manifest/AUTHZ_MATRIX cùng route;d1d0b5b frontend + harness CT-014;162ba15 test KT-12 backend/integration/frontend. Mỗi nhóm stage đúng đường dẫn và xem cached stat/name trước commit. Tài liệu khachthue.md + docs/KT12_INCIDENT_MIGRATION.md là commit cuối riêng (hash xem git log/báo cáo), không sửa thêm file sau commit cuối, không push/merge. Sau bốn commit mã/test đã chạy lại unit/frontend/build/syntax/canary với kết quả như bảng trên. Giữ trạng thái **BLOCKED integration**, không DONE và chưa đủ bằng chứng chuyển PENDING_VERIFY.
+
+**Checklist trình duyệt, chỉ thực hiện sau khi giải quyết blocker và duyệt áp schema dev:**
+
+1. Khách một/nhiều hợp đồng: đúng căn/phòng, chọn hợp đồng khác thực sự gửi contractId đã chọn; không hợp đồng vẫn xem lịch sử, không gửi mới.
+2. Báo sự cố không ảnh/có ảnh; danh mục/priority từ server, preview contain, tên dài ellipsis, format/dung lượng đúng policy, success toast và chỉ1 request khi bấm đôi.
+3. Sai định dạng/quá cỡ/đuôi giả bị chặn, không có sự cố/file mới; ảnh không được lưu browser storage và revoke khi thay/đổi tab/hết phiên.
+4. Xem Chi tiết sự cố, ngày dd/mm/yyyy, trạng thái và phản hồi; không thấy chi phí/bên chịu/staff/ghi chú nội bộ hoặc đường dẫn file.
+5. Sửa/bỏ/thay ảnh khi CHO_TIEP_NHAN và hợp đồng còn hiệu lực; hủy có confirm→DA_HUY, vẫn có lịch sử. Chủ trọ vừa tiếp nhận thì lưu/hủy409; hết hợp đồng vẫn xem nhưng không sửa/hủy.
+6. DevTools gửi roomId/status/cost/responsible/URL lạ→400; contractId người khác/missing→404 RESOURCE_NOT_FOUND. Khách khác/Chủ trọ khác không đọc detail/ảnh/PATCH/DELETE; nếu chỉ có một Chủ trọ ghi **chưa kiểm chéo thật**, không ghi đạt.
+7. Chủ trọ nhận thông báo đúng căn, xem ảnh private, tiếp nhận/hoàn tất theo luồng cũ; khách thấy phản hồi. List owner mặc định ẩn hủy, nút Sự cố đã hủy mở đúng lịch sử căn mình, không có thao tác mở lại/ghi tiền cho khách.
+8. Mạng lỗi/retry giữ form, gửi đôi không tạo lặp;401 theo KT-01; bàn phím/label/aria/focus/Escape và mobile. **Chờ người dùng xác nhận**, không tự tick đạt.
+
+**Backlog giữ:** khu vực chung sự cố (cần thiết kế vị trí/DDL riêng), notice không có retry/outbox bền vững, idempotency ngoài cửa sổ60 giây; các lệch Chủ trọ FR-115/119/hủy đang xử lý/previousIncidentId chưa nằm trong phạm vi. Giữ toàn bộ backlog cũ về nước theo ngày vào/rời,30 ngày so với tháng lịch, ngày trả≤hết hạn, KT-08B, upload ngoài repo/canary mất điện, nợ sau thanh lý/bốn khác biệt debt-summary, snapshot giá lịch sử, hoàn vượt cọc/CHECK, cọc>0/≥0,13 lỗi baseline,bốn việc KT-02, fixture meter, khóa phiếu M+1, OCR thật và legacy gia hạn. Không làm KT-13; dừng chờ xử lý quyền kết nối test, kiểm integration và nghiệm thu.
