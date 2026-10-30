@@ -330,7 +330,7 @@ constraint `fk_SuCo_maSuCoTruoc` foreign key (`maSuCoTruoc`) references `SuCo` (
 primary key (`maSuCo`),
 key `ix_SuCo_1` (`maPhong`, `daXoa`, `trangThai`),
 key `ix_SuCo_maSuCoTruoc` (`maSuCoTruoc`),
-constraint `ck_SuCo_1` check (`trangThai` in ('CHO_TIEP_NHAN','DANG_XU_LY','DA_XU_LY')),
+constraint `ck_SuCo_1` check (`trangThai` in ('CHO_TIEP_NHAN','DANG_XU_LY','DA_XU_LY','DA_HUY')),
 constraint `ck_SuCo_2` check (`chiPhiSuaChua` is null or `chiPhiSuaChua` >= 0),
 constraint `ck_SuCo_3` check (`doiTuongChiuPhi` is null or `doiTuongChiuPhi` in ('CHU_TRO','KHACH_THUE')),
 constraint `ck_SuCo_4` check (`trangThai` <> 'DA_XU_LY' or (`ketQuaXuLy` is not null and `chiPhiSuaChua` is not null and `doiTuongChiuPhi` is not null and `ngayHoanTat` is not null)),

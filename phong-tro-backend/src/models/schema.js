@@ -131,7 +131,7 @@ const ThanhToan = sequelize.define("ThanhToan", {
 const SuCo = sequelize.define("SuCo", {
   ma_su_co: id("maSuCo"), loai_su_co: { type: DataTypes.STRING(50), field: "loaiSuCo", allowNull: false }, muc_do_uu_tien: { type: DataTypes.STRING(255), field: "mucDoUuTien", allowNull: false },
   mo_ta: { type: DataTypes.STRING(1000), field: "moTa", allowNull: true }, hinh_anh_url: { type: DataTypes.STRING(500), field: "hinhAnhUrl", allowNull: true },
-  trang_thai: { type: DataTypes.STRING(30), field: "trangThai", allowNull: false, defaultValue: "CHO_TIEP_NHAN" }, ngay_gui: { type: DataTypes.DATE, field: "ngayGui", allowNull: false, defaultValue: DataTypes.NOW },
+  trang_thai: { type: DataTypes.STRING(30), field: "trangThai", allowNull: false, defaultValue: "CHO_TIEP_NHAN", validate: { isIn: [["CHO_TIEP_NHAN", "DANG_XU_LY", "DA_XU_LY", "DA_HUY"]] } }, ngay_gui: { type: DataTypes.DATE, field: "ngayGui", allowNull: false, defaultValue: DataTypes.NOW },
   ngay_chinh_sua: { type: DataTypes.DATE, field: "ngayChinhSua", allowNull: true }, ngay_tiep_nhan: { type: DataTypes.DATE, field: "ngayTiepNhan", allowNull: true },
   ket_qua_xu_ly: { type: DataTypes.STRING(1000), field: "ketQuaXuLy", allowNull: true }, thiet_bi_thay_the: { type: DataTypes.STRING(255), field: "thietBiThayThe", allowNull: true },
   chi_phi_sua_chua: money("chiPhiSuaChua", true), doi_tuong_chiu_phi: { type: DataTypes.STRING(255), field: "doiTuongChiuPhi", allowNull: true },
