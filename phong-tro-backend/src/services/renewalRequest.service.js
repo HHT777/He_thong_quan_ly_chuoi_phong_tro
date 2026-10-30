@@ -8,6 +8,7 @@ const lifecycle = require("./contractLifecycle.service");
 const notification = require("./notification.service");
 const { writeAuditLog } = require("./auditLog.service");
 const { attachRequestRooms } = require("../utils/requestBuildingScope");
+const { findContractRequest, assertNoConflict } = require("./requestConflict.service");
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
 
 function packages(contract) {
@@ -40,7 +41,8 @@ async function context(user) {
   const contracts = [];
   for (const row of rows) {
     const waiting = await pending(row.ma_hop_dong);
-    const reasonCode = eligibility(row, config, today) || (waiting ? "RENEWAL_ALREADY_PENDING" : null);
+    const conflict = await findContractRequest(row.ma_hop_dong, "TRA_PHONG");
+    const reasonCode = eligibility(row, config, today) || (waiting ? "RENEWAL_ALREADY_PENDING" : null) || (conflict ? "CONTRACT_REQUEST_CONFLICT" : null);
     contracts.push({ contractId: row.ma_hop_dong, roomName: row.phongTro?.so_phong ?? null, buildingName: row.phongTro?.canTro?.ten_can ?? null, currentEndDate: row.ngay_ket_thuc, contractStatus: row.trang_thai, eligible: !reasonCode, reasonCode, pendingRequest: waiting ? { id: waiting.ma_yeu_cau, status: waiting.trang_thai } : null, allowedPackages: row.ngay_ket_thuc ? packages(row).map((months) => ({ months, expectedEndDate: lifecycle.addRenewalMonths(row.ngay_ket_thuc, months) })) : [] });
   }
   return { today, contracts };
@@ -57,6 +59,7 @@ async function create(user, body) {
     if (reason) throw fail(409, reason, "Hợp đồng chưa đủ điều kiện gửi yêu cầu gia hạn");
     if (!packages(contract).includes(body.packageMonths)) throw fail(400, "RENEWAL_PACKAGE_NOT_ALLOWED", "Gói gia hạn không được hợp đồng cho phép");
     if (await pending(contract.ma_hop_dong, transaction)) throw fail(409, "RENEWAL_ALREADY_PENDING", "Hợp đồng đã có yêu cầu gia hạn chờ xử lý");
+    await assertNoConflict(contract.ma_hop_dong, "GIA_HAN", { transaction });
     const row = await YeuCau.create({ loai_yeu_cau: "GIA_HAN", trang_thai: "CHO_XU_LY", noi_dung: body.content.trim(), ma_khach_thue: user.ma_khach_thue }, { transaction });
     await YeuCauGiaHan.create({ ma_yeu_cau: row.ma_yeu_cau, ma_hop_dong: contract.ma_hop_dong, goi_gia_han_thang: body.packageMonths, ngay_ket_thuc_de_xuat: lifecycle.addRenewalMonths(contract.ngay_ket_thuc, body.packageMonths) }, { transaction });
     const ownerAccount = await getLandlordAccountForRoom(contract.ma_phong, transaction);
@@ -73,6 +76,7 @@ async function approve(row, actorId, transaction) {
   const contract = await HopDong.findByPk(detail.ma_hop_dong, { transaction, lock: transaction.LOCK.UPDATE });
   const config = await getPersistedSystemConfig();
   if (!contract || contract.ma_khach_thue !== row.ma_khach_thue || eligibility(contract, config) || !packages(contract).includes(detail.goi_gia_han_thang)) throw fail(409, "RENEWAL_NO_LONGER_ELIGIBLE", "Yêu cầu không còn đủ điều kiện gia hạn; vui lòng từ chối");
+  await assertNoConflict(contract.ma_hop_dong, "GIA_HAN", { transaction });
   const oldEndDate = contract.ngay_ket_thuc;
   const newEndDate = lifecycle.addRenewalMonths(oldEndDate, detail.goi_gia_han_thang);
   await contract.update({ ngay_ket_thuc: newEndDate, trang_thai: "DANG_HIEU_LUC" }, { transaction });
@@ -83,18 +87,21 @@ async function list(user) {
   const rows = await YeuCau.findAll({ where: user.vai_tro === "KHACH_THUE" ? { ma_khach_thue: user.ma_khach_thue } : {}, order: [["ngay_gui", "DESC"]] });
   const ids = rows.map((r) => r.ma_yeu_cau);
   const where = { ma_yeu_cau: { [Op.in]: ids } };
-  const [renewals, moveOuts, proposals] = await Promise.all([YeuCauGiaHan.findAll({ where, raw: true }), YeuCauTraPhong.findAll({ where, attributes: ["ma_yeu_cau", "ma_hop_dong"], raw: true }), DeXuatBanCungPhong.findAll({ where, attributes: ["ma_yeu_cau", "ma_phong"], raw: true })]);
+  const [renewals, moveOuts, proposals] = await Promise.all([YeuCauGiaHan.findAll({ where, raw: true }), YeuCauTraPhong.findAll({ where, raw: true }), DeXuatBanCungPhong.findAll({ where, attributes: ["ma_yeu_cau", "ma_phong"], raw: true })]);
   const contractIds = [...new Set([...renewals, ...moveOuts].map((d) => d.ma_hop_dong))];
-  const contracts = await HopDong.findAll({ where: { ma_hop_dong: { [Op.in]: contractIds } }, attributes: ["ma_hop_dong", "ma_phong"], raw: true });
+  const contracts = await HopDong.findAll({ where: { ma_hop_dong: { [Op.in]: contractIds } }, attributes: ["ma_hop_dong", "ma_phong", "ma_khach_thue", "trang_thai"], raw: true });
   const result = attachRequestRooms(rows, renewals, moveOuts, proposals, contracts);
   const buildings = user.vai_tro === "CHU_TRO" ? await getOwnedBuildingIds(user) : null;
   const rooms = buildings ? await PhongTro.findAll({ where: { ma_can: { [Op.in]: buildings } }, attributes: ["ma_phong"], raw: true }) : [];
   const ownedRooms = new Set(rooms.map((r) => r.ma_phong));
   return result.filter((r) => !buildings || ownedRooms.has(r.ma_phong)).map((r) => {
     const d = renewals.find((v) => v.ma_yeu_cau === r.ma_yeu_cau);
-    const extra = d ? { renewal: { contractId: d.ma_hop_dong, packageMonths: d.goi_gia_han_thang, expectedEndDate: d.ngay_ket_thuc_de_xuat, legacyPackageMissing: d.goi_gia_han_thang == null } } : {};
+    const m = moveOuts.find((v) => v.ma_yeu_cau === r.ma_yeu_cau);
+    const c = m && contracts.find((v) => v.ma_hop_dong === m.ma_hop_dong);
+    if (user.vai_tro === "KHACH_THUE" && m && (!c || c.ma_khach_thue !== user.ma_khach_thue)) return null;
+    const extra = d ? { renewal: { contractId: d.ma_hop_dong, packageMonths: d.goi_gia_han_thang, expectedEndDate: d.ngay_ket_thuc_de_xuat, legacyPackageMissing: d.goi_gia_han_thang == null } } : m ? { moveOut: { contractId: m.ma_hop_dong, requestedDate: m.ngay_tra_du_kien, approvedDate: m.ngay_tra_da_duyet, earlyReturnReason: m.ly_do_tra_som, minimumNormalMoveOutDate: addBusinessDays(r.ngay_gui, 30), contractStatus: c?.trang_thai ?? null, settled: c?.trang_thai === "DA_THANH_LY" } } : {};
     if (user.vai_tro === "CHU_TRO") return { ...r, ...extra };
     return { ma_yeu_cau: r.ma_yeu_cau, loai_yeu_cau: r.loai_yeu_cau, noi_dung: r.noi_dung, trang_thai: r.trang_thai, ngay_gui: r.ngay_gui, ly_do_xu_ly: r.ly_do_xu_ly, ngay_duyet: r.ngay_duyet, ma_phong: r.ma_phong, ...extra };
-  });
+  }).filter(Boolean);
 }
 module.exports = { packages, eligibility, validatePayload, context, create, approve, list };

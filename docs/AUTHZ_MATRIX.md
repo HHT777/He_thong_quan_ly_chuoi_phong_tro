@@ -154,10 +154,11 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | mvp.routes.js | PUT | /assets/:id | P2-2: sửa tài sản |
 | mvp.routes.js | DELETE | /assets/:id | P2-2: xóa tài sản |
 | mvp.routes.js | GET | /me/renewal-context | KT-09: KHACH_THUE; contracts from JWT only, read-only server eligibility and calendar packages; no client scope |
-| mvp.routes.js | POST | /requests | KT-09 GIA_HAN: KHACH_THUE; assert owned contract; server package/date; contract lock and one pending request; other types unchanged |
+| mvp.routes.js | POST | /requests | KT-09/KT-10: KHACH_THUE; assert owned contract; server package/date; contract lock, duplicate and bidirectional renewal/move-out conflicts; proposal unchanged |
+| mvp.routes.js | GET | /me/move-out-context | KT-10 UC-14: KHACH_THUE JWT contracts only; server Vietnam day/minimum notice and eligibility; no client scope; whitelist |
 | mvp.routes.js | GET | /requests | KT-09: JWT tenant scope or landlord owned building/room scope for all request types; tenant whitelist |
 | mvp.routes.js | PATCH | /requests/:id | KT-09: CHU_TRO assertOwned request before state/write; foreign/missing RESOURCE_NOT_FOUND; revalidate renewal and legacy package |
-| mvp.routes.js | POST | /requests/:id/revoke | P2-2: rút duyệt |
+| mvp.routes.js | POST | /requests/:id/revoke | KT-10: CHU_TRO assertOwned request in transaction before reads/writes; foreign/missing RESOURCE_NOT_FOUND; no tenant revoke |
 | mvp.routes.js | GET | /move-outs | G1 `282d06b` |
 | mvp.routes.js | GET | /me/billing-summary | KT-05 UC-12: KHACH_THUE only; JWT tenant scope, published periodic bills only; safe response whitelist, cash/deposit offsets distinct; no client scope IDs |
 | mvp.routes.js | GET | /me/contracts/:contractId/deposit | KT-04 FR-049: chỉ KHACH_THUE; assertOwned(contract), FK khách/phòng/căn và cọc/biên bản/khấu trừ/hoàn cùng hợp đồng; response whitelist chỉ đọc; khác khách/ID thiếu cùng 404 RESOURCE_NOT_FOUND, sai vai trò 403 |

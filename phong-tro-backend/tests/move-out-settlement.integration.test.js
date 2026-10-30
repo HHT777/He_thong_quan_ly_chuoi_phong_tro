@@ -19,7 +19,7 @@ const today = () => businessDate(FIXED_NOW);
 async function prepareMoveOut(landlord, fresh) {
   const created = await request("/api/v1/requests", {
     method: "POST", headers: headers(fresh.tenantToken), body: JSON.stringify({
-      type: "TRA_PHONG", content: "Quyết toán C.2", date: today(),
+      type: "TRA_PHONG", contractId: fresh.contract.ma_hop_dong, content: "Quyết toán C.2", date: today(),
       earlyReturnReason: "Hai bên thống nhất trả sớm",
     }),
   });
@@ -88,7 +88,7 @@ test("FR-096/187/188 settlement context, detailed deductions, debt offset and pa
   const violation = await ViPhamHopDong.create({ noi_dung: "Vi phạm nội quy", dieu_khoan_lien_quan: "Điều 4", muc_phat: 30000, ma_hop_dong: fresh.contract.ma_hop_dong });
   const incident = await SuCo.create({ loai_su_co: "HONG_THIET_BI", muc_do_uu_tien: "THAP", mo_ta: "Hỏng khóa", trang_thai: "DANG_XU_LY", ma_nguoi_gui: actor.ma_tai_khoan, ma_phong: fresh.room.ma_phong });
   const incidentCharge = await ChiPhiSuCoKhachThue.create({ ma_su_co: incident.ma_su_co, ma_hop_dong: fresh.contract.ma_hop_dong, so_tien: 40000, can_cu_trach_nhiem: "Khách làm hỏng" });
-  const oldBill = await ThanhToan.create({ ma_hop_dong: fresh.contract.ma_hop_dong, thang: 9, nam: 2026, loai_thanh_toan: "DINH_KY", tong_phai_tra: 50000, tong_da_thanh_toan: 0, so_tien_con_no: 50000, trang_thai: "CHUA_THANH_TOAN" });
+  const oldBill = await ThanhToan.create({ ma_hop_dong: fresh.contract.ma_hop_dong, thang: 9, nam: 2026, loai_thanh_toan: "DINH_KY", da_gui: true, ngay_gui: FIXED_NOW, tong_phai_tra: 50000, tong_da_thanh_toan: 0, so_tien_con_no: 50000, trang_thai: "CHUA_THANH_TOAN" });
   await ChiTietThanhToan.create({ ma_thanh_toan: oldBill.ma_thanh_toan, loai_khoan: "PHI_PHAT_SINH", so_tien: 50000, dien_giai: "Nợ cũ" });
 
   const settled = await request(`/api/v1/move-outs/${fresh.contract.ma_hop_dong}/settle`, {
@@ -147,7 +147,7 @@ test("FR-189 zero/negative settlement is idempotent and post-liquidation debt re
   await prepareMoveOut(landlord, zeroRental);
   const date = new Date(`${today()}T00:00:00Z`);
   const days = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
-  const currentBill = await ThanhToan.create({ ma_hop_dong: zeroRental.contract.ma_hop_dong, thang: date.getUTCMonth() + 1, nam: date.getUTCFullYear(), loai_thanh_toan: "DINH_KY", tong_phai_tra: 2500000, tong_da_thanh_toan: 2500000, so_tien_con_no: 0, trang_thai: "DA_THANH_TOAN" });
+  const currentBill = await ThanhToan.create({ ma_hop_dong: zeroRental.contract.ma_hop_dong, thang: date.getUTCMonth() + 1, nam: date.getUTCFullYear(), loai_thanh_toan: "DINH_KY", da_gui: true, ngay_gui: FIXED_NOW, tong_phai_tra: 2500000, tong_da_thanh_toan: 2500000, so_tien_con_no: 0, trang_thai: "DA_THANH_TOAN" });
   await ChiTietThanhToan.create({ ma_thanh_toan: currentBill.ma_thanh_toan, loai_khoan: "TIEN_PHONG", so_tien: 2500000, dien_giai: "Tiền phòng trả trước" });
   const water = Math.round(100000 * date.getUTCDate() / days * 100) / 100;
   const rent = Math.round(2500000 * date.getUTCDate() / days * 100) / 100;

@@ -250,6 +250,12 @@ router.get("/me/renewal-context", tenant, async (req, res, next) => {
     return data(res, await renewalRequestService.context(req.user));
   } catch (e) { next(e); }
 });
+router.get("/me/move-out-context", tenant, async (req, res, next) => {
+  try {
+    if (Object.keys(req.query).length || Object.keys(req.body || {}).length || ["tenantid", "khachthueid", "roomid", "contractid", "x-tenant-id", "x-room-id", "x-contract-id"].some((key) => req.headers[key])) throw fail(400, "Thông tin phạm vi chỉ lấy từ phiên đăng nhập", "INVALID_MOVE_OUT_PAYLOAD");
+    return data(res, await moveOutRequestService.context(req.user));
+  } catch (e) { next(e); }
+});
 router.post("/requests", tenant, async (req, res, next) => {
   try {
     const type = req.body.type; if (!["GIA_HAN", "TRA_PHONG", "DE_XUAT_BAN_CUNG_PHONG"].includes(type)) throw fail(422, "Loại yêu cầu không hợp lệ");
@@ -260,16 +266,8 @@ router.post("/requests", tenant, async (req, res, next) => {
     if (type === "DE_XUAT_BAN_CUNG_PHONG") {
       return data(res, await coTenantService.propose(req.user.ma_khach_thue, req.body), 201);
     }
-    const contract = await HopDong.findOne({ where: { ma_khach_thue: req.user.ma_khach_thue, trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN"] } } }); if (!contract) throw fail(404, "Không có hợp đồng hiệu lực");
-    const row = await sequelize.transaction(async (transaction) => {
-      const request = await YeuCau.create({ loai_yeu_cau: type, noi_dung: req.body.content || type, trang_thai: "CHO_XU_LY", ma_khach_thue: req.user.ma_khach_thue }, { transaction });
-      if (type === "TRA_PHONG") await YeuCauTraPhong.create({
-        ma_yeu_cau: request.ma_yeu_cau, ma_hop_dong: contract.ma_hop_dong,
-        ngay_tra_du_kien: req.body.date || req.body.expectedMoveOutDate || null,
-        ly_do_tra_som: req.body.earlyReturnReason || null,
-      }, { transaction });
-      return request;
-    }); return data(res, row, 201);
+    if (Object.keys(req.query).length || ["tenantid", "khachthueid", "roomid", "x-tenant-id", "x-room-id", "x-contract-id"].some((key) => req.headers[key])) throw fail(400, "Thông tin phạm vi chỉ lấy từ phiên đăng nhập", "INVALID_MOVE_OUT_PAYLOAD");
+    return data(res, await moveOutRequestService.create(req.user, req.body), 201);
   } catch (e) { next(e); }
 });
 router.get("/requests", async (req, res, next) => {
@@ -281,6 +279,12 @@ router.patch("/requests/:id", landlord, async (req, res, next) => {
     if (!["DA_PHE_DUYET", "TU_CHOI"].includes(status)) throw fail(422, "Trạng thái không hợp lệ");
     const result = await sequelize.transaction(async (transaction) => {
       await assertOwned(req.user, "request", req.params.id, { transaction });
+      // Same lock order as both creates: contract, then request. Revalidate
+      // current conflict rows after serialization, not from an earlier snapshot.
+      const renewalDetail = await YeuCauGiaHan.findByPk(req.params.id, { transaction });
+      const moveOutDetail = renewalDetail ? null : await YeuCauTraPhong.findByPk(req.params.id, { transaction });
+      const contractId = renewalDetail?.ma_hop_dong || moveOutDetail?.ma_hop_dong;
+      if (contractId) await HopDong.findByPk(contractId, { transaction, lock: transaction.LOCK.UPDATE });
       const row = await YeuCau.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!row) throw fail(404, "Yêu cầu không tồn tại");
       if (row.trang_thai !== "CHO_XU_LY") throw fail(409, "Yêu cầu này đã được xử lý");
@@ -312,7 +316,7 @@ router.patch("/requests/:id", landlord, async (req, res, next) => {
         };
       }
       const tenantRow = await KhachThue.findByPk(row.ma_khach_thue, { transaction });
-      if (tenantRow?.ma_tai_khoan) await require("../services/notification.service").createIdempotent({ loai_thong_bao: "KET_QUA_YEU_CAU", noi_dung: status === "DA_PHE_DUYET" ? `Yêu cầu ${row.loai_yeu_cau} của bạn đã được phê duyệt.` : `Yêu cầu ${row.loai_yeu_cau} của bạn đã bị từ chối. Lý do: ${String(req.body.reason || "").trim()}`, thoi_diem_tao: new Date(), ma_tai_khoan: tenantRow.ma_tai_khoan, khoa_su_kien: `YEU_CAU_KET_QUA:${row.ma_yeu_cau}:${status}` }, { transaction });
+      if (tenantRow?.ma_tai_khoan) await require("../services/notification.service").createIdempotent({ loai_thong_bao: "KET_QUA_YEU_CAU", noi_dung: status === "DA_PHE_DUYET" ? `Yêu cầu ${row.loai_yeu_cau} của bạn đã được phê duyệt.${automation?.approvedMoveOutDate ? ` Ngày trả được duyệt: ${automation.approvedMoveOutDate}.` : ""}` : `Yêu cầu ${row.loai_yeu_cau} của bạn đã bị từ chối. Lý do: ${String(req.body.reason || "").trim()}`, thoi_diem_tao: new Date(), ma_tai_khoan: tenantRow.ma_tai_khoan, khoa_su_kien: `YEU_CAU_KET_QUA:${row.ma_yeu_cau}:${status}` }, { transaction });
       await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "REQUEST_DECIDED", entityType: "YeuCau", entityId: row.ma_yeu_cau, after: { status, reason: req.body.reason || null } });
       return { request: row, automation };
     });

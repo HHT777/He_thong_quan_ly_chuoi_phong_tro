@@ -87,7 +87,8 @@ test("KT09 scoped renewal packages race legacy rejection revalidation and shared
   const tenantList = await call(c.tenantToken, "GET", url, null, 200); assert.ok(tenantList.data.some((r) => r.ly_do_xu_ly === "Yêu cầu cũ thiếu gói"));
   assert.ok(!JSON.stringify(tenantList).includes("nguoi_xu_ly_id"));
   assert.equal(await ThongBao.count({ where: { khoa_su_kien: `YEU_CAU_MOI:${id}` } }), 1);
-  const other = await call(b.tenantToken, "POST", url, { type: "TRA_PHONG", content: "Hồi quy trả phòng", date: addBusinessDays(today, 35) }, 201);
+  const moveRental = await createFreshRental(ownerB, "kt09-move-regression");
+  const other = await call(moveRental.tenantToken, "POST", url, { type: "TRA_PHONG", contractId: moveRental.contract.ma_hop_dong, content: "Hồi quy trả phòng", date: addBusinessDays(today, 35) }, 201);
   await call(ownerB, "PATCH", `${url}/${other.data.ma_yeu_cau}`, { status: "DA_PHE_DUYET" }, 200);
   const proposal = await request(url, { method: "POST", headers: headers(b.tenantToken), body: JSON.stringify({ type: "DE_XUAT_BAN_CUNG_PHONG" }) });
   assert.equal(proposal.response.status, 422);
