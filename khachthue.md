@@ -173,7 +173,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - Tạo `TRA_PHONG` theo route/request schema hiện hành; hiển thị tiến độ, quyết định, ngày được duyệt và lý do từ chối; không tự thanh lý hợp đồng/cọc/phòng.
 - Test boundary 29/30/31 ngày theo timezone app, yêu cầu đang chờ, đồng thời, trường hợp ngoại lệ, khách A/B, kết quả Chủ trọ.
 
-### KT-11 Đề xuất người ở cùng — `TODO`
+### KT-11 Đề xuất người ở cùng — `DONE`
 **SRS:** UC-08, UC-28, FR-050…054, FR-177…178. **Phụ thuộc:** KT-03.
 
 - Thêm tab tenant đúng module registry; dùng `GET/POST /api/v1/co-tenants` hiện hành nếu còn, xác minh payload/thông tin bắt buộc (họ tên, SĐT, CCCD/giấy tờ, sinh nhật, giới tính, thường trú, quan hệ, ngày vào, ghi chú theo SRS).
@@ -245,7 +245,7 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 | KT-08B | TODO | Quyết định mới §19.9 thay các đề xuất chờ cũ ở §19.8 | — | Ảnh tenant theo thời hạn hợp đồng; ảnh tham chiếu giữ vĩnh viễn; không replay sau hết hạn/xác nhận/thay ảnh; không dùng audit làm sổ key, cần ledger thì đề xuất DDL riêng |
 | KT-09 | DONE | §20.11: người dùng xác nhận DB đã kết nối lại và test đạt, yêu cầu đóng/commit; bằng chứng migration018/rollback2 lần, CHECK6/12/NULL,39 bảng, ca gia hạn/28 bất biến tại §20.10. Sau commit d455de0: unit210/223 đúng13 lỗi cũ, frontend121 đạt/1skip, build/diff PASS | `4705f0e` (migration/schema), `3df13c9` (backend/test/quyền), `5f208bf` (frontend/test), `d455de0` (tài liệu); commit hash cuối xem git log | Browser do người dùng kiểm; legacy NULL và chéo Chủ trọ chưa kiểm thật, chỉ bằng chứng tự động; N/browser/mobile chưa cung cấp rõ. Người dùng tự áp018 dev có Export. Trả phòng placeholder, chưa KT-10 |
 | KT-10 | DONE | §21.8–21.11: 12 unit KT-10; kiểm đóng trước/sau commit unit222/235 đúng tên13 lỗi cũ, frontend128 đạt/1skip, build/diff PASS; integration trước lượt đóng KT-10 1/1, KT-09 1/1, thanh lý5/5,28 bất biến0;4 phủ định đỏ→xanh; người dùng xác nhận các test đã đạt | `7954bd7` (Bước1), `0708742` (backend/test/quyền/fixture), `44ba4e8` (frontend/test), `35f0a18` (tài liệu đóng); commit docs hash cuối xem git log | Browser do người dùng kiểm; chéo Chủ trọ chưa kiểm thật (chỉ một tài khoản), có bằng chứng tự động; N/16/browser/mobile chưa cung cấp rõ, không tự ghi16/16 hay mobile đạt. Quy tắc không vượt hết hạn cần đối chiếu SRS; backlog giữ nguyên |
-| KT-11 | TODO — đã xác minh Bước1 | §22: source/SRS/quyền/PII/sức chứa/ngày vào-rời; chưa code/chạy test | — | Chờ duyệt phạm vi và §22.6; list/PATCH chéo Chủ trọ, SEC-10 và thời điểm tính người cần xử lý; chưa đề xuất DDL bắt buộc |
+| KT-11 | DONE | §22.9–22.12; unit231/244 đúng13 lỗi cũ, frontend134 đạt/1skip, build PASS; integration KT-11 1/1,28 nhóm bất biến0 trước/sau;5 phép thử phủ định đỏ→xanh; người dùng xác nhận kiểm trình duyệt/test đạt | `1e03128` (Bước1), `127d8d8` (backend), `365cceb` (frontend + bộ quét HTML); docs ghi tại §22.12/commit docs hậu kiểm | Chéo Chủ trọ chưa kiểm thật, chỉ bằng chứng tự động; chưa cung cấp N/17, tên trình duyệt/mobile. Không DDL/sửa công thức nước; ngày hiệu lực người ở giữ backlog. List toàn hệ thống đã vá và đóng |
 | KT-12 | TODO | — | — | |
 | KT-13 | TODO | — | — | |
 | KT-14 | TODO | — | — | |
@@ -2395,3 +2395,69 @@ Không mặc định sửa occupancy.service.js/billGeneration.service.js hoặc
 **File sửa:** chỉ khachthue.md (§6/§22). **Backend unit / integration / invariants / frontend test / build / phủ định / UI-mobile:** **CHƯA CHẠY theo yêu cầu**. Baseline lịch sử KT-10 là222/235 đúng13 lỗi cũ, frontend128 đạt/1skip; không nhận là kết quả kiểm mới. **Regression Chủ trọ:** chỉ đối chiếu source/test, chưa có kiểm động KT-11. **DB dev/thật/test và OCR:** không kết nối; không đọc/ghi upload, không sửa mã/test/.env, không commit/push/merge. Không có giá trị PII thực trong báo cáo; chỉ tên trường và ví dụ số lượng giả lập.
 
 **Trạng thái:** Bước1 hoàn thành; KT-11 giữ **TODO**, triển khai **BLOCKED chờ duyệt §22.6–22.7**, chưa có mã để ghi PENDING_VERIFY. Đặc biệt cần chốt phạm vi sửa quyền Chủ trọ/SEC-10, sức chứa/định danh/ngày hiệu lực và ngoại lệ thông báo; chưa duyệt DDL hoặc sửa công thức/kỳ tiền. Không làm KT-12. Dừng chờ người dùng duyệt phạm vi.
+
+### 22.9 Bước2 — phạm vi đã duyệt và triển khai (30/10/2026)
+
+**Task / FR / UC:** KT-11; UC-08/28, FR-050…054/177…178, SEC-10. Người dùng duyệt năm quyết định trong prompt đính kèm và commit riêng tài liệu Bước1. Đã stage đúng khachthue.md, kiểm cached stat chỉ một file, commit **1e03128 — docs: record KT-11 step 1 verification**; working tree sạch ngay sau commit, nhánh main; tag local checkpoint-before-kt11. Hash được ghi vào §6 trong tài liệu kết quả này, không tạo commit bổ sung ngay sau Bước1. Bước2 chưa stage/commit, không push/merge, không KT-12. §22.8 là mốc lịch sử trước duyệt, được thay bằng kết quả dưới đây.
+
+| FR / phạm vi | File đã sửa/thêm | Thay đổi và bằng chứng |
+|---|---|---|
+| FR-050…054, scope/PII | backend src/services/coTenant.service.js; src/routes/mvp.routes.js | List Chủ trọ scope căn; tenant chỉ member thuộc hợp đồng hiện hành của mình. Detail/PATCH dùng assertOwned; foreign/missing404 RESOURCE_NOT_FOUND, sai role403. GET me/co-tenant-context theo JWT, POST chỉ chấp nhận contractId hiện hành thuộc khách, từ chối client scope khác. POST requests truyền actorId đầy đủ. Context trả sức chứa, hợp đồng và đề xuất đã che giấy tờ. |
+| SEC-10 | backend src/utils/privacy.util.js (mới); src/config/database.js; src/middleware/errorHandler.js; src/services/auditLog.service.js; src/app.js; src/controllers/management.controller.js | Danh sách/tenant che giấy tờ, SĐT; chỉ detail owner được xem đủ hồ sơ. Che cả nested member trong danh sách Cư dân. Audit/notices không lưu payload định danh; SQL development chỉ log sự kiện, lỗi chỉ loại lỗi/reference, access log bỏ URL/query. Các file dùng chung này đã được báo trước khi sửa; không log hồ sơ trong diagnostic test. |
+| Trùng / sức chứa / quyết định | backend coTenant.service.js, mvp.routes.js | Chuẩn hóa SĐT/giấy tờ; trùng kiểm trong phòng với người đứng tên, member đang ở và pending; pending không giữ chỗ. Gửi và duyệt khóa hợp đồng rồi phòng trong transaction, kiểm lại sức chứa gồm người đứng tên và member đã duyệt có ngày vào tương lai. Gửi chỉ tạo request/proposal, không member/account; duyệt tạo một member, không account. Ngày thực/enum/độ dài được validate, Chủ trọ có thể điều chỉnh ngày vào khi duyệt. |
+| UC-08 ngoại lệ thông báo | backend coTenant.service.js | Đối chiếu UC-08 E5/AC3: request/proposal/audit commit trước, thông báo tạo sau commit; lỗi thông báo chỉ ghi mã sự kiện an toàn, đề xuất vẫn tồn tại để Chủ trọ xử lý. Không thêm outbox/ledger hoặc retry bền vững. Duyệt/từ chối giữ transaction thông báo hiện có. |
+| UI Khách thuê / hồi quy Chủ trọ | frontend src/modules/tenant/tenant-co-tenants.tab.js và tenant-co-tenants.model.mjs (mới); src/modules/residents-contracts/co-tenants.tab.js | Route /tenant/co-tenants theo module registry: chọn hợp đồng nếu nhiều, form→review→confirm, chỉ POST sau xác nhận, lịch sử/trạng thái/lý do, masked members, loading/empty/error/retry/401/double-submit. Draft chỉ trong bộ nhớ, không storage. Chủ trọ list che hồ sơ, detail riêng đủ dữ liệu, modal có Escape/focus; bổ sung ngày vào khi duyệt. Tái dùng token/thẻ/form hiện có. |
+| Test / ma trận | backend tests/kt11-co-tenant-proposal.test.js và .integration.test.js (mới), authz-route-manifest.test.js, error-redaction.test.js, frontend-innerhtml-safety.test.js; frontend tests/kt11-co-tenant-proposal.test.mjs (mới); docs/AUTHZ_MATRIX.md | Manifest134 route, ma trận đồng bộ hai endpoint mới. Test redaction cũ đòi log nguyên error đã được thay bằng kiểm reference/category và cấm raw SQL/error; bộ quét HTML cập nhật đúng dòng đã review, giữ kiểm fail-closed/XSS. Không sửa assertion13 lỗi baseline. Manifest/ma trận phải đi cùng route nếu được commit sau này. |
+
+**Giới hạn có chủ ý:** Không đổi schema/migration/index, occupancy.service.js, billGeneration.service.js, moveOut.service.js hay công thức/kỳ nước. Ngày vào/rời và hiệu lực kỳ nước vẫn là backlog: hành vi DA_ROI ngay dù ngày rời tương lai chưa được sửa. Capacity mới có test riêng; invariant roomCapacity cũ chưa đổi cách đếm. Proposal vẫn dùng quan hệ phòng/khách hiện có để tìm hợp đồng hiện hành khi duyệt, chưa có FK mới lưu hợp đồng gốc. Không có retry bền vững khi thông báo lỗi. Thay log raw SQL/error bằng metadata giảm chi tiết debug để tránh PII. Giữ toàn bộ backlog trước, không mở KT-12.
+
+### 22.10 Bằng chứng kiểm động và an toàn
+
+| Kiểm tra | Trước | Sau / bằng chứng |
+|---|---|---|
+| Backend unit qua scripts/run-test-suite.js unit |222/235 đạt,13 lỗi cũ | **231/244 đạt, đúng13 lỗi cũ theo tên,0skip**; KT-11 mới9/9. Log OS-temp kt11-baseline-unit.log và kt11-unit-updated.log. Lỗi thật previousIncidentId và các baseline §9.3 giữ nguyên. |
+| Frontend node --test --test-concurrency=1 tests/*.test.mjs |128 đạt/1skip | **134 đạt/1skip,0fail**; KT-11 mới6/6, log kt11-frontend.log. |
+| Frontend npm run build; node --check; git diff --check | — | **PASS**; syntax toàn bộ17 file JS/mjs thay đổi/thêm; log build kt11-build.log. |
+| Integration HTTP thật | Chưa có suite KT-11 | **1/1 PASS** trong kt11-co-tenant-proposal.integration.test.js: hai Chủ trọ/tenant, scope404/403/401, masked/full detail, normalized duplicates, nhiều hợp đồng, concurrent POST, gửi–duyệt đồng thời, hai duyệt tranh chỗ cuối, member tương lai, reject reason, không tạo account/member khi gửi, lỗi thông báo vẫn giữ đề xuất. Snapshot DB theo digest, không in hồ sơ. |
+| Disposable / invariants | Guard xác nhận chưa tồn tại | Runner guarded trên **ql_phong_tro_tmp_kt01_ci /127.0.0.1:3306**, upload OS-temp; **28 nhóm bất biến0 ở seed và sau integration**, runner đã DROP DB do chính lượt tạo và hậu kiểm **GUARD ABSENT**. Không tạo/xóa thủ công; không gọi OCR thật. Log kt11-integration.log. |
+| Phép thử phủ định | Mã gốc KT-11 xanh | Tắt lần lượt scope list, assertOwned PATCH, mask giấy tờ, metadata log an toàn, capacity duyệt: cả **5 nhóm đỏ đúng test**; loader chỉ thay mã trong bộ nhớ, filesystem/DB guard không bị vô hiệu hóa. Khôi phục chạy suite KT-11 **9/9 xanh**, không giữ mã sai; log kt11-negative-*.log và kt11-restored-unit.log trong OS-temp. |
+| Uploads thật canary | **1 file**, SHA-256 db5cda83020be259b7844e75a1b4637f27cd21fcc49d933fcfc2e44b7fed41cd | Sau các lượt vẫn **1 file, cùng hash**. Chỉ đọc metadata/hash, không ghi/xóa/di chuyển uploads thật. |
+
+Không kết nối DB dev, ql_phong_tro_test, phong_tro hoặc phong_tro_copy_ci; không seed/migrate/schema/.env trên các DB này. Chỉ runner bootstrap fixture trong DB disposable được duyệt. Không tuyên bố đã kiểm lại số bảng/dữ liệu DB được giữ lại vì không kết nối chúng. Không chạy toàn bộ integration: fixture co-tenant-detail.integration.test.js cũ còn giả JWT/expectation quyền/ngày vào theo hành vi trước; chưa sửa/chạy lại. Các integration KT-09/KT-10 không chạy lại trong lượt này; unit hiện có vẫn giữ nguyên13 lỗi cũ. Trình duyệt/mobile **CHƯA CHẠY**, không có ảnh chụp nghiệm thu UI.
+
+### 22.11 Checklist nghiệm thu trình duyệt — người dùng thực hiện
+
+1. Khách vào Người ở cùng: một hợp đồng hiện tĩnh; nhiều hợp đồng chọn đúng phòng/căn, sức chứa theo server; chưa có hợp đồng có empty state.
+2. Form đủ hồ sơ; thiếu/sai định dạng/ngày không hợp lệ hiện lỗi rõ; không hiển thị hồ sơ người khác.
+3. Chọn review rồi quay lại sửa còn nội dung; chỉ xác nhận mới gửi; bấm đôi chỉ tạo một đề xuất. Không có nút tạo account/người ở chính thức.
+4. Gửi thành công thấy Chờ xử lý; member chính thức chưa tăng. Gửi trùng SĐT/giấy tờ đã chuẩn hóa bị chặn.
+5. Phòng hết chỗ không gửi/duyệt thêm; người đứng tên và người đã duyệt ngày vào tương lai được tính sức chứa. Không đối chiếu thành quy tắc tính tiền nước mới.
+6. Chủ trọ list chỉ căn mình, giấy tờ đã che; mở hồ sơ mới thấy đủ dữ liệu; đóng modal bằng Escape và kiểm focus.
+7. Chủ trọ duyệt với ngày vào hợp lệ tạo một người ở, không account; từ chối bắt buộc lý do. Khách thấy kết quả/lý do và danh sách đã che.
+8. Nếu có hai Chủ trọ/khách, thử ID detail/PATCH/proposal chéo và ID không tồn tại qua DevTools: cùng404 RESOURCE_NOT_FOUND; sai role403. Nếu không có tài khoản phù hợp ghi chưa kiểm thật, chỉ bằng chứng tự động.
+9. Mạng lỗi: tải lại/retry được, lỗi gửi giữ form; phiên hết hiệu lực đi theo401 hiện có. Không lưu hồ sơ vào localStorage/sessionStorage.
+10. Thử tên/ghi chú chứa ký tự HTML với dữ liệu giả: hiển thị chữ, không thực thi. Kiểm bàn phím, label/focus, màn nhỏ/mobile; báo rõ trình duyệt và mobile thật/DevTools/chưa.
+
+**Trạng thái theo §6:** KT-11 **PENDING_VERIFY**; Bước2 chưa commit/push. Chờ người dùng kiểm trình duyệt và duyệt nghiệm thu, không tự ghi DONE, không KT-12.
+
+### 22.12 Đóng KT-11 — nghiệm thu người dùng và commit (30/10/2026)
+
+**Task / FR / UC:** chỉ đóng KT-11, UC-08/28, FR-050…054/177…178, SEC-10. HEAD/branch đầu lượt **1e03128 / main**. Đã chạy status/branch/log5, đối chiếu đủ **19 file** thuộc KT-11, index ban đầu rỗng; không có file ngoài phạm vi, không tách hunk. File backend tests/frontend-innerhtml-safety.test.js là bộ quét UI, đi nguyên file cùng nhóm frontend vì bảng vị trí dòng phụ thuộc màn co-tenants đã sửa; không có file cần chia giữa hai nhóm commit. Chỉ sửa tài liệu trong lượt đóng, không sửa mã/test/.env hoặc kết nối DB.
+
+**Nghiệm thu trình duyệt:** người dùng xác nhận “các test đã đạt” trong prompt đóng KT-11 và cho biết đã kiểm trình duyệt. Đây là kết quả **do người dùng thực hiện**, không phải tác nhân tự chạy. Không có dòng lỗi được báo, gồm không báo lỗi hai dòng lưu dữ liệu nhạy cảm vào browser storage. **Chéo Chủ trọ chưa kiểm thật vì chỉ có một tài khoản, chỉ có bằng chứng tự động** ở suite integration KT-11; không ghi đạt kiểm chéo thực tế. Người dùng chưa cung cấp số N/17 cụ thể, tên trình duyệt và mobile, nên không suy thành17/17 hoặc mobile đạt. Checklist §22.11 là hướng dẫn Bước2, không thay thế báo cáo nghiệm thu của người dùng.
+
+| Kiểm tra lượt đóng | Kết quả / bằng chứng |
+|---|---|
+| Backend node --env-file=.env.test.local scripts/run-test-suite.js unit | **231/244 đạt, đúng tên13 lỗi cũ,0skip**; so danh sách tên với baseline trước KT-11: BASELINE_NAMES_IDENTICAL=13. Log OS-temp kt11-close-unit.log. Không sửa13 lỗi cũ, gồm previousIncidentId là lỗi chức năng thật. |
+| Frontend node --test --test-concurrency=1 tests/*.test.mjs | **134 đạt/1skip,0fail**, log kt11-close-frontend.log. |
+| Frontend npm run build / git diff --check | **PASS**; log kt11-close-build.log. |
+| Uploads thật trước/sau | **1 file**, SHA-256 **db5cda83020be259b7844e75a1b4637f27cd21fcc49d933fcfc2e44b7fed41cd**, không đổi. Canary chỉ đọc; không ghi/xóa/di chuyển ảnh thật. |
+| DB / integration / OCR | **Không chạy hoặc kết nối trong lượt đóng**; dùng bằng chứng integration1/1,28 nhóm bất biến0 và5 phép thử phủ định đã có ở §22.10, không nhận là kết quả chạy mới. |
+
+**Commit theo nhóm:** `127d8d8 — feat(FR-050): secure co-tenant proposals and owner access` (13 file backend/test/manifest/ma trận); `365cceb — feat(FR-050): complete tenant co-tenant proposal interface` (5 file UI/test gồm bộ quét HTML). Mỗi nhóm stage theo đường dẫn cụ thể, kiểm cached stat/name trước commit; manifest/AUTHZ_MATRIX đi cùng route. Tài liệu khachthue.md commit riêng; hash tài liệu và hậu kiểm sau commit ghi bổ sung dưới đây. Không push/merge.
+
+**Đóng backlog co-tenants list toàn hệ thống:** đã vá scope Chủ trọ trong coTenant.service.list và kiểm hai Chủ trọ bằng kt11-co-tenant-proposal.test.js/.integration.test.js; tenant chỉ member hợp đồng hiện hành. Các ghi chú còn hở ở §8/§12–§21/§22.2 là mốc lịch sử trước KT-11, được thay bằng kết luận này; không tiếp tục coi lỗi list này là tồn đọng hiện hành. Không suy từ đây rằng mọi route khác đã an toàn.
+
+**Backlog giữ nguyên:** lệch kỳ nước theo ngày vào/rời (task riêng, chưa sửa công thức);30 ngày so với một tháng lịch; ngày trả không vượt ngày hết hạn chưa được SRS chốt; KT-08B; chuyển upload ra ngoài repo; canary không bảo đảm mất điện/kill cưỡng bức; gộp nợ sau thanh lý; bốn khác biệt có chủ ý /debt–billing-summary; thiếu snapshot đơn giá/sản lượng lịch sử; hoàn vượt cọc so với CHECK hoàn+khấu trừ≤cọc; cọc>0 so với≥0;13 lỗi Chủ trọ; bốn việc tách KT-02 (khóa5 lần sai/quên mật khẩu SĐT, idle30 phút/TTL, buộc Chủ trọ đổi mật khẩu khởi tạo, giữ nội dung modal qua401); fixture meter cũ; kỳ khóa bởi phiếu M+1 không có đường gỡ; OCR thật chưa kiểm; yêu cầu legacy gia hạn cần Chủ trọ từ chối. Không sửa thời điểm tính nước hoặc thêm retry thông báo bền vững trong lượt đóng.
+
+**Kết luận:** KT-11 **DONE** theo xác nhận người dùng và bằng chứng trên; giữ đúng giới hạn kiểm chéo thực tế/browser/mobile. §22.9–22.11 mô tả mốc PENDING_VERIFY trước nghiệm thu. Dừng chờ lệnh KT-12, không triển khai task tiếp theo.
