@@ -2,6 +2,7 @@ import { listTab } from "../../shared/components/tab-factory.js";
 import { date, escapeHtml, money } from "../../shared/components/view.js";
 import { buildCompletionPayload, buildCreateIncidentPayload, loadIncidentFormData, mountIncidentSelectors, showTenantResponsibility, tenantSelectionForResponsibility } from "./incident-form.mjs";
 import "./incidents-form.css";
+import { showIncidentImage } from "./incident-image.mjs";
 
 async function setupSelectors({ context, form, overlay, incidentRoomId = "", responsible = () => false }) {
   const status = document.createElement("p");
@@ -51,7 +52,11 @@ async function setupSelectors({ context, form, overlay, incidentRoomId = "", res
 export default listTab({ id: "incidents", route: "/operations/incidents", title: "Sự cố", tabLabel: "Sự cố", group: "incidents", order: 51, roles: ["CHU_TRO"] }, {
   title: "Sự cố",
   description: "Tiếp nhận, hoàn tất xử lý và ghi nhận đúng nhánh tài chính của sự cố. Chỉ xóa được báo cáo chưa tiếp nhận.",
-  endpoint: "/v1/incidents",
+  get endpoint() { return new URLSearchParams(window.location.hash.split("?")[1] || "").get("status") === "DA_HUY" ? "/v1/incidents?status=DA_HUY" : "/v1/incidents"; },
+  toolbarActions: [
+    { id: "active-incidents", label: "Sự cố đang theo dõi", run: () => { window.location.hash = "#/operations/incidents"; } },
+    { id: "cancelled-incidents", label: "Sự cố đã hủy", run: () => { window.location.hash = "#/operations/incidents?status=DA_HUY"; } },
+  ],
   create: {
     label: "Tạo sự cố",
     fields: [
@@ -85,13 +90,15 @@ export default listTab({ id: "incidents", route: "/operations/incidents", title:
     const room = roomsById?.get(row.ma_phong);
     return room ? { ...row, phongTro: { ...room, canTro: room.canTro || null } } : row;
   }),
-  statusOptions: [
+  get statusOptions() { return [
     { value: "CHO_TIEP_NHAN", label: "Chờ tiếp nhận" },
     { value: "DANG_XU_LY", label: "Đang xử lý" },
     { value: "DA_XU_LY", label: "Đã xử lý" },
-  ],
+    ...(new URLSearchParams(window.location.hash.split("?")[1] || "").get("status") === "DA_HUY" ? [{ value: "DA_HUY", label: "Đã hủy" }] : []),
+  ]; },
   columns: [{ label: "Phòng", format: (row) => row.phongTro?.so_phong ? `Phòng ${row.phongTro.so_phong}` : "Không rõ phòng" }, { label: "Căn", format: (row) => row.phongTro?.canTro?.ten_can || "—" }, { label: "Nội dung", key: "mo_ta" }, { label: "Ưu tiên", key: "muc_do_uu_tien" }, { label: "Trạng thái", key: "trang_thai" }, { label: "Chi phí", format: (row) => money(row.chi_phi_sua_chua) }, { label: "Ngày gửi", format: (row) => date(row.ngay_gui) }],
   rowActions: [
+    { id: "image", label: "Xem ảnh", visible: row => Boolean(row.hinh_anh_url), run: (context,row) => showIncidentImage(context.api,row.ma_su_co,document.activeElement) },
     {
       id: "accept",
       label: "Tiếp nhận",
