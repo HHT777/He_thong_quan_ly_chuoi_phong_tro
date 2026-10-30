@@ -42,6 +42,8 @@ async function validatePreviousIncident(previousId, roomId, newId, user, transac
 }
 
 async function create(payload, user) {
+  if (user.vai_tro === "KHACH_THUE") return require("./tenantIncident.service").mutate(user, payload);
+  if (Object.hasOwn(payload, "imageUrl")) throw fail(400, "Không nhận URL ảnh tùy ý", "INCIDENT_FIELDS_FORBIDDEN");
   const roomId = payload.roomId;
   const previousId = payload.previousIncidentId || null;
   if (previousId && !roomId) throw fail(422, "Không thể liên kết sự cố khu vực chung", "INCIDENT_COMMON_AREA_LINK_UNSUPPORTED");
@@ -163,7 +165,8 @@ async function update(incidentId, payload, user) {
       throw fail(409, "Chỉ được liên kết khi tạo sự cố mới", "INCIDENT_LINK_CREATE_ONLY");
     }
     const incident = await SuCo.findByPk(incidentId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!incident || incident.da_xoa) throw fail(404, "Sự cố không tồn tại", "INCIDENT_NOT_FOUND");
+    if (!incident || incident.da_xoa) throw notFoundError();
+    if (incident.trang_thai === "DA_HUY") throw fail(409, "Sự cố đã hủy", "INCIDENT_CANCELLED");
     if (incident.trang_thai === "DA_XU_LY") throw fail(409, "Sự cố đã xử lý không thể mở lại", "INCIDENT_ALREADY_COMPLETED");
 
     const nextStatus = payload.status || incident.trang_thai;
@@ -215,7 +218,7 @@ async function softDelete(incidentId, reason, user) {
     await assertOwned(user, "incident", incidentId, { transaction });
     if (!normalizedReason) throw fail(422, "Lý do xóa sự cố là bắt buộc", "DELETE_REASON_REQUIRED");
     const incident = await SuCo.findByPk(incidentId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!incident || incident.da_xoa) throw fail(404, "Sự cố không tồn tại", "INCIDENT_NOT_FOUND");
+    if (!incident || incident.da_xoa) throw notFoundError();
     const links = await financialLinks(incident.ma_su_co, transaction);
     const hasProcessingData = incident.trang_thai !== "CHO_TIEP_NHAN"
       || incident.nguoi_tiep_nhan_id

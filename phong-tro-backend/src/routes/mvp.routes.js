@@ -7,6 +7,8 @@ const authService = require("../services/auth.service");
 const authorize = require("../middleware/authorize");
 const moveOutService = require("../services/moveOut.service");
 const incidentService = require("../services/incident.service");
+const tenantIncident = require("../services/tenantIncident.service");
+const incidentUpload = require("../middleware/incidentUpload");
 const coTenantService = require("../services/coTenant.service");
 const cashflowReportService = require("../services/cashflowReport.service");
 const cashflowExportService = require("../services/cashflowExport.service");
@@ -373,8 +375,18 @@ router.post("/move-outs/:id/deposit-refunds", landlord, async (req, res, next) =
   try { return data(res, await moveOutService.recordDepositRefund(req.params.id, req.body, req.user.ma_tai_khoan), 201); } catch (e) { next(e); }
 });
 
-router.post("/incidents", async (req, res, next) => {
+router.get("/me/incident-context", tenant, async (req, res, next) => {
+  try { if (Object.keys(req.query).length || Object.keys(req.body || {}).length) throw fail(400, "Không nhận bộ lọc phạm vi", "INVALID_INCIDENT_QUERY"); return data(res, await tenantIncident.context(req.user)); } catch (error) { next(error); }
+});
+router.get("/incidents/:id/image", async (req, res, next) => {
+  try { const file = await tenantIncident.image(req.user, req.params.id); res.set("Cache-Control", "private, no-store"); res.type(file.mimeType); res.set("X-Content-Type-Options", "nosniff"); res.sendFile(file.path); } catch (error) { next(error); }
+});
+router.get("/incidents/:id", async (req, res, next) => {
+  try { return data(res, await tenantIncident.detail(req.user, req.params.id)); } catch (error) { next(error); }
+});
+router.post("/incidents", incidentUpload, async (req, res, next) => {
   try {
+    if (req.user.vai_tro === "KHACH_THUE") { const result = await tenantIncident.mutate(req.user, req.body, req.file); return data(res, result.incident, result.duplicate ? 200 : 201); }
     return data(res, await incidentService.create({ ...req.body, priority: incidentPriority(req.body.priority) }, req.user), 201);
   } catch (e) { next(e); }
 });
@@ -383,18 +395,21 @@ router.delete("/incidents/:id/previous", landlord, async (req, res, next) => {
 });
 router.get("/incidents", async (req, res, next) => {
   try {
+    if (req.user.vai_tro === "KHACH_THUE") return data(res, await tenantIncident.list(req.user));
     const where = { da_xoa: false };
     if (req.user.vai_tro === "KHACH_THUE") where.ma_nguoi_gui = req.user.ma_tai_khoan;
     else {
       const buildingIds = await getOwnedBuildingIds(req.user);
       const rooms = await PhongTro.findAll({ where: { ma_can: { [Op.in]: buildingIds } }, attributes: ["ma_phong"], raw: true });
       where.ma_phong = { [Op.in]: rooms.map((room) => room.ma_phong) };
+      where.trang_thai = req.query.status === "DA_HUY" ? "DA_HUY" : { [Op.ne]: "DA_HUY" };
     }
     return data(res, await SuCo.findAll({ where, order: [["ngay_gui", "DESC"]] }));
   } catch (e) { next(e); }
 });
-router.patch("/incidents/:id", landlord, async (req, res, next) => {
+router.patch("/incidents/:id", incidentUpload, async (req, res, next) => {
   try {
+    if (req.user.vai_tro === "KHACH_THUE") return data(res, (await tenantIncident.mutate(req.user, req.body, req.file, { id: req.params.id })).incident);
     return data(res, await incidentService.update(
       req.params.id,
       req.body,
@@ -402,8 +417,9 @@ router.patch("/incidents/:id", landlord, async (req, res, next) => {
     ));
   } catch (e) { next(e); }
 });
-router.delete("/incidents/:id", landlord, async (req, res, next) => {
+router.delete("/incidents/:id", async (req, res, next) => {
   try {
+    if (req.user.vai_tro === "KHACH_THUE") { if (Object.keys(req.body || {}).length) throw fail(400, "Không nhận trường thay đổi trạng thái hoặc chi phí", "INCIDENT_FIELDS_FORBIDDEN"); return data(res, (await tenantIncident.mutate(req.user, {}, null, { id: req.params.id, cancel: true })).incident); }
     return data(res, await incidentService.softDelete(
       req.params.id,
       req.body.reason,

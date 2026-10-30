@@ -26,17 +26,17 @@ test("authz route manifest: inventory changes require explicit review", () => {
     .flatMap((file) => [...fs.readFileSync(path.join(routesDir, file), "utf8")
       .matchAll(/router\.(get|post|put|patch|delete)\(\s*"([^"]+)"/g)]
       .map((match) => `${file} ${match[1].toUpperCase()} ${match[2]}`));
-  assert.equal(signatures.length, 134, "A new or removed route must be classified in AUTHZ_MATRIX.md");
+  assert.equal(signatures.length, 137, "A new or removed route must be classified in AUTHZ_MATRIX.md");
   assert.equal(new Set(signatures).size, signatures.length, "Duplicate method/path registration in a route file");
   assert.equal(phase1.length, 26);
   for (const route of phase1) assert.ok(signatures.includes(route), `Phase 1 route missing: ${route}`);
   const digest = crypto.createHash("sha256").update(signatures.sort().join("\n")).digest("hex");
-  assert.equal(digest, "865aa96ee0c6bc0bec91141d8a59d9ae496440bad02c827d17a4d5ce8b2a83de",
+  assert.equal(digest, "fc9eac5b19e27952bf3f1b30b3539a5fbc74270b77f9fa087b9ebb94a7cc45e4",
     "Route signature changed: review ownership scope and update the manifest deliberately");
   const matrix = fs.readFileSync(path.resolve(__dirname, "../../docs/AUTHZ_MATRIX.md"), "utf8");
   const documented = [...matrix.matchAll(/^\| ([A-Za-z]+\.routes\.js) \| (GET|POST|PUT|PATCH|DELETE) \| (\/[^| ]*) \|/gm)]
     .map((match) => `${match[1]} ${match[2]} ${match[3]}`);
-  assert.equal(documented.length, 134, "Each route requires one explicit matrix row");
+  assert.equal(documented.length, 137, "Each route requires one explicit matrix row");
   const meterRoutes = fs.readFileSync(path.join(routesDir, "meterReading.routes.js"), "utf8");
   for (const route of ["/me/meter-reading-context", "/me/meter-reading-ocr-previews", "/me/meter-readings"]) {
     assert.ok(meterRoutes.includes(`"${route}", authorize("KHACH_THUE")`));

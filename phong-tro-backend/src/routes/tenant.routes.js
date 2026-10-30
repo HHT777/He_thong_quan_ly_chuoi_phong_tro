@@ -12,7 +12,7 @@ router.get(
 );
 router.post(
   "/su-co",
-  authorize("suCo.write"),
+  authorize("KHACH_THUE"),
   controller.createIssue.bind(controller),
 );
 

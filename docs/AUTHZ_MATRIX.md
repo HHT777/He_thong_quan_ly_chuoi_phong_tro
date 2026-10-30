@@ -165,10 +165,13 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | mvp.routes.js | POST | /move-outs/:contractId/settle | G1 `481a9e9` |
 | mvp.routes.js | GET | /move-outs/:contractId/context | G1 `481a9e9` |
 | mvp.routes.js | POST | /move-outs/:id/deposit-refunds | G1 `354b895` |
-| mvp.routes.js | POST | /incidents | G2 FR-192: Chủ trọ phải sở hữu phòng và sự cố trước; khách không được liên kết. P2-2 còn việc kiểm phạm vi phòng khi khách báo sự cố. |
-| mvp.routes.js | GET | /incidents | G2 FR-192: Chủ trọ chỉ thấy sự cố trong căn sở hữu; khách chỉ thấy sự cố mình báo. |
-| mvp.routes.js | PATCH | /incidents/:id | G2 FR-192: Chủ trọ sở hữu mới sửa được; không nhận liên kết sau tạo. |
-| mvp.routes.js | DELETE | /incidents/:id | G2 FR-192: Chủ trọ sở hữu mới xóa được theo điều kiện nghiệp vụ cũ. |
+| mvp.routes.js | POST | /incidents | KT-12: tenant chọn contractId hiện hành đúng JWT, reject roomId/finance/URL; owner giữ scope phòng/link. Upload authorize trước ghi, dedup60s/transaction. |
+| mvp.routes.js | GET | /incidents | KT-12: tenant chỉ reporter JWT, DTO whitelist kể cả sau hết hợp đồng; owner theo căn, ẩn DA_HUY mặc định, status=DA_HUY chỉ mở lịch sử hủy đúng căn. |
+| mvp.routes.js | PATCH | /incidents/:id | KT-12: tenant assertOwned + hợp đồng hiện hành + CHO_TIEP_NHAN dưới khóa, whitelist; owner giữ scope và tiền, cấm mở lại DA_HUY. |
+| mvp.routes.js | DELETE | /incidents/:id | KT-12: tenant hủy DA_HUY khi còn hợp đồng và CHO_TIEP_NHAN; owner soft-delete cũ; foreign/missing404. |
+| mvp.routes.js | GET | /me/incident-context | KT-12: KHACH_THUE, hợp đồng/ngày hiện hành theo JWT, danh mục active/enum/policy ảnh server; owner403. |
+| mvp.routes.js | GET | /incidents/:id | KT-12: owner sở hữu căn hoặc đúng reporter tenant, không phụ thuộc hợp đồng còn hiệu lực để xem; DTO tenant không tiền/staff. |
+| mvp.routes.js | GET | /incidents/:id/image | KT-12: owner sở hữu căn hoặc đúng reporter, ảnh dưới upload context incidents; foreign/missing404, không public URL. |
 | mvp.routes.js | DELETE | /incidents/:id/previous | G2 FR-192: Chủ trọ sở hữu sự cố mới; 404 nếu không tồn tại/khác chủ, 403 sai vai trò |
 | mvp.routes.js | GET | /co-tenant-proposals/:id | KT-11: assertOwned request; tenant own proposal masked; owner own building full detail; foreign/missing RESOURCE_NOT_FOUND |
 | mvp.routes.js | GET | /me/co-tenant-context | KT-11: KHACH_THUE current JWT contracts, server capacity, own masked proposals/members; no client scope |
@@ -187,7 +190,7 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | phong.routes.js | PUT | /:id | P2-2: sửa phòng |
 | phong.routes.js | DELETE | /:id | P2-2: xóa phòng |
 | tenant.routes.js | GET | /thong-bao | P2-3: thông báo khách |
-| tenant.routes.js | POST | /su-co | P2-3: báo sự cố khách |
+| tenant.routes.js | POST | /su-co | KT-12: KHACH_THUE, legacy aliases qua cùng tenantIncident.mutate; reject roomId/URL/finance, kiểm contractId hiện hành JWT; owner403. |
 
 ## Rà producer thông báo (FR-159)
 
