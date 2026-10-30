@@ -15,6 +15,13 @@ const { assertOwned, notFoundError } = require("./ownership.service");
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 const dateOnly = businessDate;
 
+// Match the tenant write order. Locking SuCo first can deadlock against a
+// tenant holding its parent contract/room while waiting to edit/cancel SuCo.
+async function lockIncidentParents(roomId, transaction) {
+  await HopDong.findAll({ where: { ma_phong: roomId }, attributes: ["ma_hop_dong"], order: [["ma_hop_dong", "ASC"]], transaction, lock: transaction.LOCK.UPDATE });
+  await PhongTro.findByPk(roomId, { transaction, lock: transaction.LOCK.UPDATE });
+}
+
 async function validatePreviousIncident(previousId, roomId, newId, user, transaction) {
   if (!roomId) throw fail(422, "Không thể liên kết sự cố khu vực chung", "INCIDENT_COMMON_AREA_LINK_UNSUPPORTED");
   const seen = new Set([newId]);
@@ -54,7 +61,7 @@ async function create(payload, user) {
     throw fail(403, "Chỉ Chủ trọ được liên kết sự cố", "FORBIDDEN");
   }
   return sequelize.transaction(async (transaction) => {
-    if (user.vai_tro === "CHU_TRO") await assertOwned(user, "room", roomId, { transaction });
+    if (user.vai_tro === "CHU_TRO") { await assertOwned(user, "room", roomId, { transaction }); await lockIncidentParents(roomId, transaction); }
     const incident = SuCo.build({
       ma_nguoi_gui: user.ma_tai_khoan,
       ma_phong: roomId,
@@ -77,7 +84,8 @@ async function create(payload, user) {
 
 async function unlinkPrevious(incidentId, user) {
   return sequelize.transaction(async (transaction) => {
-    await assertOwned(user, "incident", incidentId, { transaction });
+    const owned = await assertOwned(user, "incident", incidentId, { transaction });
+    await lockIncidentParents(owned.ma_phong, transaction);
     const incident = await SuCo.findByPk(incidentId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!incident || incident.da_xoa) throw notFoundError();
     if (!incident.ma_su_co_truoc) throw fail(409, "Sự cố không có liên kết", "INCIDENT_PREVIOUS_NOT_SET");
@@ -160,7 +168,8 @@ async function createFinancialBranch(incident, payload, transaction) {
 
 async function update(incidentId, payload, user) {
   return sequelize.transaction(async (transaction) => {
-    await assertOwned(user, "incident", incidentId, { transaction });
+    const owned = await assertOwned(user, "incident", incidentId, { transaction });
+    await lockIncidentParents(owned.ma_phong, transaction);
     if (Object.hasOwn(payload, "previousIncidentId") || Object.hasOwn(payload, "ma_su_co_truoc") || Object.hasOwn(payload, "maSuCoTruoc")) {
       throw fail(409, "Chỉ được liên kết khi tạo sự cố mới", "INCIDENT_LINK_CREATE_ONLY");
     }
@@ -215,7 +224,8 @@ async function softDelete(incidentId, reason, user) {
   const normalizedReason = String(reason || "").trim();
 
   return sequelize.transaction(async (transaction) => {
-    await assertOwned(user, "incident", incidentId, { transaction });
+    const owned = await assertOwned(user, "incident", incidentId, { transaction });
+    await lockIncidentParents(owned.ma_phong, transaction);
     if (!normalizedReason) throw fail(422, "Lý do xóa sự cố là bắt buộc", "DELETE_REASON_REQUIRED");
     const incident = await SuCo.findByPk(incidentId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!incident || incident.da_xoa) throw notFoundError();

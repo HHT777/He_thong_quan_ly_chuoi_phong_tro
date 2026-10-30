@@ -51,7 +51,7 @@ async function editable(user, row, transaction) {
 }
 async function read(user, id, transaction) {
   await assertOwned(user, "incident", id, { transaction });
-  const row = await SuCo.findByPk(id, { transaction, include: roomInclude, ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}) });
+  const row = await SuCo.findByPk(id, { transaction, ...(transaction ? { lock: transaction.LOCK.UPDATE } : { include: roomInclude }) });
   if (!row || row.da_xoa) throw notFoundError();
   return row;
 }
