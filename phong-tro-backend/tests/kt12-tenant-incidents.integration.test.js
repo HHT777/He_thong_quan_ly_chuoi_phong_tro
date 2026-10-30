@@ -8,6 +8,10 @@ const { request, headers } = require("./helpers/integration-api");
 const base = process.env.TEST_BASE_URL, today = businessDate(); let seq = 0, step = "setup";
 test.after(() => db.close());
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aU1sAAAAASUVORK5CYII=", "base64");
+function tenantDto(value) {
+  const allowed = new Set(["id","type","priority","description","status","submittedAt","updatedAt","acceptedAt","completedAt","roomName","buildingName","response","imageUrl","canEdit","canCancel"]);
+  assert.equal(Boolean(value) && Object.keys(value).every(key=>allowed.has(key)), true, "HTTP DTO contains fields outside tenant whitelist");
+}
 async function snapshot() { const hashes = {}; for (const model of Object.values(db.models)) hashes[model.name] = crypto.createHash("sha256").update(JSON.stringify((await model.findAll({ raw: true })).map(r => JSON.stringify(r)).sort())).digest("hex"); return hashes; }
 async function actor(role, tenant) {
   const a = await m.TaiKhoan.create({ ten_dang_nhap: "kt12test" + (++seq), mat_khau: "KT12FixtureOnly!", vai_tro: role, trang_thai: "HOAT_DONG", bat_buoc_doi_mat_khau: false });
@@ -60,6 +64,7 @@ test("KT12 HTTP incident scope private multipart edit cancel race migration and 
     const race = await Promise.all([1,2].map(()=>request("/api/v1/incidents", {method:"POST",headers:headers(a.token),body:JSON.stringify(body)})));
     assert.deepEqual(race.map(r=>r.response.status).sort(),[200,201]); assert.equal(await m.SuCo.count({where:{ma_nguoi_gui:a.account.ma_tai_khoan}}),1);
     const id = race.find(r=>r.response.status===201).body.data.id;
+    for(const result of race)tenantDto(result.body.data);
     assert.equal(await m.ThongBao.count({where:{ma_tai_khoan:oa.account.ma_tai_khoan,ma_su_co:id}}),1); assert.equal(await m.ThongBao.count({where:{ma_tai_khoan:ob.account.ma_tai_khoan,ma_su_co:id}}),0);
     for (const token of [b.token,c.token,ob.token]) for (const suffix of ["","/image"]) assert.equal((await call(token,"GET","/api/v1/incidents/"+id+suffix,null,404)).error.code,"RESOURCE_NOT_FOUND");
     const edited = await call(a.token,"PATCH","/api/v1/incidents/"+id,{type:body.type,priority:body.priority,description:"TEST EDIT"},200); assert.equal(edited.data.description,"TEST EDIT");
@@ -85,6 +90,7 @@ test("KT12 HTTP incident scope private multipart edit cancel race migration and 
     await call(a.token,"PATCH","/api/v1/incidents/"+imageId,{type:body.type,priority:body.priority,description:"LATE"},409); await call(a.token,"DELETE","/api/v1/incidents/"+imageId,null,409);
     await call(oa.token,"PATCH","/api/v1/incidents/"+imageId,{status:"DA_XU_LY",responsible:"CHU_TRO",cost:0,note:"TEST PUBLIC RESULT"},200);
     const done=await call(a.token,"GET","/api/v1/incidents/"+imageId,null,200); assert.equal(done.data.response,"TEST PUBLIC RESULT"); assert.equal(Object.hasOwn(done.data,"chi_phi_sua_chua"),false); assert.equal(Object.hasOwn(done.data,"doi_tuong_chiu_phi"),false);
+    tenantDto(done.data);for(const item of (await call(a.token,"GET","/api/v1/incidents",null,200)).data)tenantDto(item);
     const cancelled=await call(a.token,"DELETE","/api/v1/incidents/"+id,null,200); assert.equal(cancelled.data.status,"DA_HUY"); assert.equal((await m.SuCo.findByPk(id)).da_xoa,false);
     await call(a.token,"DELETE","/api/v1/incidents/"+id,null,409); await call(oa.token,"PATCH","/api/v1/incidents/"+id,{status:"DANG_XU_LY"},409);
     const ownerList=await call(oa.token,"GET","/api/v1/incidents",null,200); assert.equal(ownerList.data.some(r=>r.ma_su_co===id),false);
@@ -98,6 +104,16 @@ test("KT12 HTTP incident scope private multipart edit cancel race migration and 
       request("/api/v1/incidents/"+raceRow.data.id,{method:"PATCH",headers:headers(oa.token),body:JSON.stringify({status:"DANG_XU_LY"})})
     ]);
     assert.deepEqual(transitions.map(r=>r.response.status).sort(),[200,409]);
+    const editRace = await call(a.token,"POST","/api/v1/incidents",{...body,description:"TEST EDIT ACCEPT RACE"},201);
+    const [editResult, acceptResult] = await Promise.all([
+      request("/api/v1/incidents/"+editRace.data.id,{method:"PATCH",headers:headers(a.token),body:JSON.stringify({type:body.type,priority:body.priority,description:"TEST CONCURRENT EDIT"})}),
+      request("/api/v1/incidents/"+editRace.data.id,{method:"PATCH",headers:headers(oa.token),body:JSON.stringify({status:"DANG_XU_LY"})})
+    ]);
+    assert.equal(acceptResult.response.status,200);
+    assert.equal([200,409].includes(editResult.response.status),true);
+    const afterEditRace = await m.SuCo.findByPk(editRace.data.id);
+    assert.equal(afterEditRace.trang_thai,"DANG_XU_LY");
+    if(editResult.response.status===200)assert.equal(afterEditRace.mo_ta,"TEST CONCURRENT EDIT");
     const privateUser={ma_tai_khoan:a.account.ma_tai_khoan,ma_khach_thue:a.tenant.ma_khach_thue,vai_tro:"KHACH_THUE"};
     const original=notices.createIdempotent;notices.createIdempotent=async()=>{throw Error("TEST PRIVATE ERROR")}; const oldLog=console.error,logs=[];console.error=(...args)=>logs.push(args);try{await service.mutate(privateUser,{...body,description:"TEST NOTICE FAILURE"});assert.equal(logs.flat().join(" "),"[INCIDENT_NOTICE_FAILED]");}finally{console.error=oldLog;notices.createIdempotent=original;}
     await a.contract.update({trang_thai:"HET_HAN",ngay_ket_thuc:days(today,-1)});
