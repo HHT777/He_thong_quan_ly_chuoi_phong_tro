@@ -1,22 +1,25 @@
-import { shellPage, escapeHtml, date, datePadded, openFormModal, confirmAction } from "../../shared/components/view.js";
+import { shellPage, escapeHtml, date, openFormModal, confirmAction } from "../../shared/components/view.js";
 import { requiredText } from "../../core/idempotency.js";
 import { loadBuildingScope } from "./building-scope.js";
+import { moveOutCardsMarkup } from "./request-cards.mjs";
+import "../../shared/components/content-card.css";
 
 export default {
   id: "requests", route: "/residents-contracts/requests", title: "Yêu cầu cư dân", tabLabel: "Yêu cầu", group: "residents-contracts", order: 34, roles: ["CHU_TRO"],
   async render(context) {
     context.main.innerHTML = shellPage("Yêu cầu cư dân", "Duyệt gia hạn, trả phòng và đề xuất người ở cùng sau khi đối chiếu thông tin.");
     const content = context.main.querySelector("[data-content]");
+    content.className = "module-page__content content-card-stack";
     const actions = context.main.querySelector("[data-actions]");
     try {
       const [result, scope] = await Promise.all([context.api.get("/v1/requests"), loadBuildingScope(context.api)]);
       scope.mount(actions, () => this.render(context));
       const data = (result.data || []).filter((row) => scope.matchesRoom(row.ma_phong));
-      content.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Loại</th><th>Nội dung</th><th>Ngày gửi</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${data.map((item, index) => `<tr><td>${escapeHtml(item.loai_yeu_cau)}</td><td>${escapeHtml(item.noi_dung)}</td><td>${escapeHtml(date(item.ngay_gui))}</td><td>${escapeHtml(item.trang_thai)}</td><td>${item.trang_thai === "CHO_XU_LY" ? `${item.loai_yeu_cau === "DE_XUAT_BAN_CUNG_PHONG" ? "Cần đối chiếu hồ sơ định danh trước khi duyệt" : `<button data-approve="${index}">Duyệt</button>`} <button data-reject="${index}">Từ chối</button>` : item.loai_yeu_cau === "TRA_PHONG" && item.trang_thai === "DA_PHE_DUYET" ? `<button data-revoke="${index}">Rút duyệt</button>` : "—"}</td></tr>`).join("")}</tbody></table></div><p data-message role="status"></p>`;
+      content.innerHTML = `<section class="panel panel--padded"><div class="table-wrap"><table><thead><tr><th>Loại</th><th>Nội dung</th><th>Ngày gửi</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${data.map((item, index) => `<tr><td>${escapeHtml(item.loai_yeu_cau)}</td><td>${escapeHtml(item.noi_dung)}</td><td>${escapeHtml(date(item.ngay_gui))}</td><td>${escapeHtml(item.trang_thai)}</td><td>${item.trang_thai === "CHO_XU_LY" ? `${item.loai_yeu_cau === "DE_XUAT_BAN_CUNG_PHONG" ? "Cần đối chiếu hồ sơ định danh trước khi duyệt" : `<button class="btn btn--secondary" data-approve="${index}">Duyệt</button>`} <button class="btn btn--secondary" data-reject="${index}">Từ chối</button>` : item.loai_yeu_cau === "TRA_PHONG" && item.trang_thai === "DA_PHE_DUYET" ? `<button class="btn btn--secondary" data-revoke="${index}">Rút duyệt</button>` : "—"}</td></tr>`).join("")}</tbody></table></div></section><p data-message role="status"></p>`;
       if (data.some((item) => item.loai_yeu_cau === "DE_XUAT_BAN_CUNG_PHONG" && item.trang_thai === "CHO_XU_LY")) content.insertAdjacentHTML("afterbegin", '<p><a href="#/residents-contracts/residents">Mở Cư dân để quản lý người ở cùng</a></p>');
       const message = content.querySelector("[data-message]");
-      const moveOutRows = data.filter((item) => item.moveOut);
-      if (moveOutRows.length) content.insertAdjacentHTML("afterbegin", `<section class="panel"><h2>Ngày trả phòng và ngoại lệ</h2>${moveOutRows.map((item) => `<article><h3>${escapeHtml(item.noi_dung)}</h3><dl class="contract-detail-grid"><div><dt>Ngày đề nghị</dt><dd>${escapeHtml(datePadded(item.moveOut.requestedDate))}</dd></div><div><dt>Mốc thông thường</dt><dd>${escapeHtml(datePadded(item.moveOut.minimumNormalMoveOutDate))}</dd></div><div><dt>Ngày được duyệt</dt><dd>${escapeHtml(datePadded(item.moveOut.approvedDate))}</dd></div></dl><p>Lý do ngoại lệ: ${escapeHtml(item.moveOut.earlyReturnReason || "Không có")}</p></article>`).join("")}</section>`);
+      const moveOutCards = moveOutCardsMarkup(data);
+      if (moveOutCards) content.insertAdjacentHTML("afterbegin", moveOutCards);
       if (data.some((item) => item.trang_thai === "CHO_XU_LY" && item.renewal?.legacyPackageMissing)) {
         const notice = document.createElement("p"); notice.setAttribute("role", "status");
         notice.textContent = "Có yêu cầu gia hạn cũ chưa lưu gói 6/12 tháng. Không thể duyệt; vui lòng từ chối kèm lý do để Khách thuê gửi lại.";

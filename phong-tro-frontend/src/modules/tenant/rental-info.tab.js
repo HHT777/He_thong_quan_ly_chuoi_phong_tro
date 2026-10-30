@@ -2,6 +2,7 @@ import { readOnlyTab } from "../../shared/components/tab-factory.js";
 import { detailMarkup, historyMarkup, loadContracts, overviewMarkup, violationsMarkup } from "./rental-contract.model.mjs";
 import { loadDepositSection } from "./rental-deposit.model.mjs";
 import "../residents-contracts/contracts.css";
+import "../../shared/components/content-card.css";
 
 let activeDetail = null;
 
@@ -65,7 +66,7 @@ export default readOnlyTab({
   view: overviewMarkup,
   bind: (content, context) => {
     const renewalLink = document.createElement("a");
-    renewalLink.className = "btn btn--secondary"; renewalLink.href = "#/tenant/requests";
+    renewalLink.className = "btn btn--secondary content-card-action"; renewalLink.href = "#/tenant/requests";
     renewalLink.textContent = "Yêu cầu gia hạn hợp đồng"; content.prepend(renewalLink);
     content.querySelectorAll("[data-contract-detail]").forEach((button) => {
       button.addEventListener("click", () => openContractDetail(context, button.dataset.contractDetail, button));

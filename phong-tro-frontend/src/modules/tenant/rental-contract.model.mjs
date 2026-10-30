@@ -24,14 +24,14 @@ export async function loadContracts(api) {
 
 export function overviewMarkup(rows) {
   if (!rows.length) return '<div class="panel empty-state"><h2>Chưa có hợp đồng thuê phòng</h2><p>Khi Chủ trọ lập hợp đồng cho bạn, thông tin phòng và hợp đồng sẽ hiện ở đây.</p></div>';
-  const card = (row) => `<article class="panel" data-contract-card><h3>${shown(row.phongTro?.canTro?.ten_can)} · Phòng ${shown(row.phongTro?.so_phong)}</h3>
+  const card = (row) => `<article class="panel panel--padded" data-contract-card><h3>${shown(row.phongTro?.canTro?.ten_can)} · Phòng ${shown(row.phongTro?.so_phong)}</h3>
     <p>${shown(statusLabel(row.trang_thai))} · ${shown(date(row.ngay_bat_dau))} – ${shown(date(row.ngay_ket_thuc))}</p>
     <p>Giá thuê theo hợp đồng: <strong>${shown(price(row.gia_thue))}</strong></p>
     <button type="button" class="btn btn--secondary" data-contract-detail="${shown(row.ma_hop_dong)}">Xem chi tiết</button></article>`;
   const current = rows.filter((row) => currentStates.has(row.trang_thai));
   const previous = rows.filter((row) => !currentStates.has(row.trang_thai));
-  return `<section aria-label="Hợp đồng hiện hành"><h2>Hợp đồng hiện hành</h2>${current.length ? current.map(card).join("") : '<p class="panel">Không có hợp đồng đang hiệu lực.</p>'}</section>
-    <section aria-label="Hợp đồng trước đây"><h2>Hợp đồng trước đây</h2>${previous.length ? previous.map(card).join("") : '<p class="panel">Chưa có hợp đồng trước đây.</p>'}</section>`;
+  return `<div class="content-card-stack"><section class="content-card-stack" aria-label="Hợp đồng hiện hành"><h2>Hợp đồng hiện hành</h2>${current.length ? current.map(card).join("") : '<p class="panel panel--padded">Không có hợp đồng đang hiệu lực.</p>'}</section>
+    <section class="content-card-stack" aria-label="Hợp đồng trước đây"><h2>Hợp đồng trước đây</h2>${previous.length ? previous.map(card).join("") : '<p class="panel panel--padded">Chưa có hợp đồng trước đây.</p>'}</section></div>`;
 }
 
 export function detailMarkup(contract) {
