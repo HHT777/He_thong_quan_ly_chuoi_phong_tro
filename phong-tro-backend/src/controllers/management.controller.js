@@ -4,6 +4,7 @@ const schemas = require("../validations/management.validation");
 const { writeAuditLog } = require("../services/auditLog.service");
 const { getOwnedBuildingIds } = require("../services/ownership.service");
 const { Op } = require("sequelize");
+const { maskDocument } = require("../utils/privacy.util");
 
 function notFound(message) {
   return { status: 404, message };
@@ -106,7 +107,14 @@ class ManagementController {
       });
       res.json({
         success: true,
-        data,
+        data: data.map((item) => {
+          const row = item.get ? item.get({ plain: true }) : item;
+          for (const contract of row.hopDongs || []) for (const member of contract.thanhVienPhongs || []) {
+            member.cccd_giay_to = maskDocument(member.cccd_giay_to);
+            member.so_dien_thoai = maskDocument(member.so_dien_thoai);
+          }
+          return row;
+        }),
         message: "Lấy danh sách khách thuê thành công",
       });
     } catch (error) {

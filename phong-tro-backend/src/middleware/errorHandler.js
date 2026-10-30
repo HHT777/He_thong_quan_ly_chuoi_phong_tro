@@ -13,7 +13,7 @@ const errorHandler = (err, req, res, next) => {
   const isExpected = !isDatabaseError && Number.isInteger(err?.status) && err.status >= 400 && err.status < 500;
   if (!isExpected) {
     const referenceId = randomUUID();
-    console.error(`[INTERNAL_ERROR ${referenceId}]`, err);
+    console.error(`[INTERNAL_ERROR ${referenceId}]`, require("../utils/privacy.util").safeFailureMetadata(err));
     if (typeof res.apiError === "function" && req.path.startsWith("/api/v1/")) {
       return res.apiError(500, "INTERNAL_ERROR", "Lỗi máy chủ nội bộ", { referenceId });
     }

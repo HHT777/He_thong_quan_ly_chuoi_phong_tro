@@ -264,7 +264,8 @@ router.post("/requests", tenant, async (req, res, next) => {
       return data(res, await renewalRequestService.create(req.user, req.body), 201);
     }
     if (type === "DE_XUAT_BAN_CUNG_PHONG") {
-      return data(res, await coTenantService.propose(req.user.ma_khach_thue, req.body), 201);
+      if (Object.keys(req.query).length || ["tenantid", "roomid", "x-tenant-id", "x-room-id", "x-contract-id"].some((k) => req.headers[k])) throw fail(400, "Tham số phạm vi không hợp lệ", "INVALID_CO_TENANT_PAYLOAD");
+      return data(res, await coTenantService.propose(req.user.ma_khach_thue, req.body, req.user.ma_tai_khoan), 201);
     }
     if (Object.keys(req.query).length || ["tenantid", "khachthueid", "roomid", "x-tenant-id", "x-room-id", "x-contract-id"].some((key) => req.headers[key])) throw fail(400, "Thông tin phạm vi chỉ lấy từ phiên đăng nhập", "INVALID_MOVE_OUT_PAYLOAD");
     return data(res, await moveOutRequestService.create(req.user, req.body), 201);
@@ -285,6 +286,8 @@ router.patch("/requests/:id", landlord, async (req, res, next) => {
       const moveOutDetail = renewalDetail ? null : await YeuCauTraPhong.findByPk(req.params.id, { transaction });
       const contractId = renewalDetail?.ma_hop_dong || moveOutDetail?.ma_hop_dong;
       if (contractId) await HopDong.findByPk(contractId, { transaction, lock: transaction.LOCK.UPDATE });
+      const proposalDetail = contractId ? null : await DeXuatBanCungPhong.findByPk(req.params.id, { transaction });
+      if (proposalDetail) await coTenantService.lockProposalContext(req.params.id, transaction);
       const row = await YeuCau.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!row) throw fail(404, "Yêu cầu không tồn tại");
       if (row.trang_thai !== "CHO_XU_LY") throw fail(409, "Yêu cầu này đã được xử lý");
@@ -308,6 +311,7 @@ router.patch("/requests/:id", landlord, async (req, res, next) => {
         });
       }
       if (status === "DA_PHE_DUYET" && row.loai_yeu_cau === "DE_XUAT_BAN_CUNG_PHONG") {
+        Object.defineProperty(row, "coTenantStartDate", { value: req.body.startDate, configurable: true });
         const member = await coTenantService.approve(row, transaction, req.user.ma_tai_khoan);
         automation = {
           type: "CO_TENANT_ADMITTED",
@@ -316,8 +320,10 @@ router.patch("/requests/:id", landlord, async (req, res, next) => {
         };
       }
       const tenantRow = await KhachThue.findByPk(row.ma_khach_thue, { transaction });
-      if (tenantRow?.ma_tai_khoan) await require("../services/notification.service").createIdempotent({ loai_thong_bao: "KET_QUA_YEU_CAU", noi_dung: status === "DA_PHE_DUYET" ? `Yêu cầu ${row.loai_yeu_cau} của bạn đã được phê duyệt.${automation?.approvedMoveOutDate ? ` Ngày trả được duyệt: ${automation.approvedMoveOutDate}.` : ""}` : `Yêu cầu ${row.loai_yeu_cau} của bạn đã bị từ chối. Lý do: ${String(req.body.reason || "").trim()}`, thoi_diem_tao: new Date(), ma_tai_khoan: tenantRow.ma_tai_khoan, khoa_su_kien: `YEU_CAU_KET_QUA:${row.ma_yeu_cau}:${status}` }, { transaction });
-      await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "REQUEST_DECIDED", entityType: "YeuCau", entityId: row.ma_yeu_cau, after: { status, reason: req.body.reason || null } });
+      const isCoTenant = row.loai_yeu_cau === "DE_XUAT_BAN_CUNG_PHONG";
+      const noticeContent = isCoTenant ? `Đề xuất người ở cùng đã được xử lý. Trạng thái: ${status}. Vui lòng xem chi tiết yêu cầu.` : status === "DA_PHE_DUYET" ? `Yêu cầu ${row.loai_yeu_cau} của bạn đã được phê duyệt.${automation?.approvedMoveOutDate ? ` Ngày trả được duyệt: ${automation.approvedMoveOutDate}.` : ""}` : `Yêu cầu ${row.loai_yeu_cau} của bạn đã bị từ chối. Lý do: ${String(req.body.reason || "").trim()}`;
+      if (tenantRow?.ma_tai_khoan) await require("../services/notification.service").createIdempotent({ loai_thong_bao: "KET_QUA_YEU_CAU", noi_dung: noticeContent, thoi_diem_tao: new Date(), ma_tai_khoan: tenantRow.ma_tai_khoan, khoa_su_kien: `YEU_CAU_KET_QUA:${row.ma_yeu_cau}:${status}` }, { transaction });
+      await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "REQUEST_DECIDED", entityType: "YeuCau", entityId: row.ma_yeu_cau, after: isCoTenant ? { status } : { status, reason: req.body.reason || null } });
       return { request: row, automation };
     });
     return data(res, result);
@@ -413,17 +419,27 @@ router.get("/co-tenant-proposals/:id", async (req, res, next) => {
     return data(res, await coTenantService.getProposal(value, req.user));
   } catch (error) { next(error); }
 });
-router.post("/co-tenants", tenant, async (req, res, next) => {
+router.get("/me/co-tenant-context", tenant, async (req, res, next) => {
   try {
-    return data(res, await coTenantService.propose(
-      req.user.ma_khach_thue,
-      req.body,
-      req.user.ma_tai_khoan,
-    ), 201);
+    if (Object.keys(req.query).length || Object.keys(req.body || {}).length || ["tenantid", "contractid", "roomid", "x-tenant-id", "x-room-id", "x-contract-id"].some((k) => req.headers[k])) throw fail(400, "Tham số phạm vi không hợp lệ", "INVALID_CO_TENANT_PAYLOAD");
+    return data(res, await coTenantService.context(req.user));
   } catch (e) { next(e); }
 });
-router.get("/co-tenants", async (req, res, next) => { try { const where = {}; if (req.user.vai_tro === "KHACH_THUE") { const contracts = await HopDong.findAll({ where: { ma_khach_thue: req.user.ma_khach_thue }, attributes: ["ma_hop_dong"], raw: true }); where.ma_hop_dong = { [Op.in]: contracts.map((c) => c.ma_hop_dong) }; } return data(res, await ThanhVienPhong.findAll({ where })); } catch (e) { next(e); } });
-router.patch("/co-tenants/:id", landlord, async (req, res, next) => { try { const row = await sequelize.transaction(async (transaction) => { const member = await ThanhVienPhong.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE }); if (!member) throw fail(404, "Thành viên phòng không tồn tại"); const before = member.get({ plain: true }); if (req.body.status === "DA_ROI") await member.update({ trang_thai_cu_tru: "DA_ROI", ngay_roi: req.body.leaveDate || new Date() }, { transaction }); await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "CO_TENANT_UPDATED", entityType: "ThanhVienPhong", entityId: member.ma_thanh_vien_phong, before, after: member }); return member; }); return data(res, row); } catch (e) { next(e); } });
+router.post("/co-tenants", tenant, async (req, res, next) => {
+  try {
+    if (Object.keys(req.query).length || ["tenantid", "roomid", "x-tenant-id", "x-room-id", "x-contract-id"].some((k) => req.headers[k])) throw fail(400, "Tham số phạm vi không hợp lệ", "INVALID_CO_TENANT_PAYLOAD");
+    return data(res, await coTenantService.propose(req.user.ma_khach_thue, req.body, req.user.ma_tai_khoan), 201);
+  } catch (e) { next(e); }
+});
+router.get("/co-tenants", async (req, res, next) => {
+  try { return data(res, await coTenantService.list(req.user)); } catch (e) { next(e); }
+});
+router.get("/co-tenants/:id", landlord, async (req, res, next) => {
+  try { return data(res, await coTenantService.getMember(req.params.id, req.user)); } catch (e) { next(e); }
+});
+router.patch("/co-tenants/:id", landlord, async (req, res, next) => {
+  try { return data(res, await coTenantService.updateMember(req.params.id, req.body, req.user)); } catch (e) { next(e); }
+});
 
 router.get("/notifications", async (req, res, next) => { try { return data(res, await ThongBao.findAll({ where: { ma_tai_khoan: req.user.ma_tai_khoan }, order: [["thoi_diem_tao", "DESC"]] })); } catch (e) { next(e); } });
 router.patch("/notifications/:id/read", async (req, res, next) => { try { const row = await ThongBao.findOne({ where: { ma_thong_bao: req.params.id, ma_tai_khoan: req.user.ma_tai_khoan } }); if (!row) throw fail(404, "Thông báo không tồn tại"); await row.update({ da_doc: true }); return data(res, row); } catch (e) { next(e); } });

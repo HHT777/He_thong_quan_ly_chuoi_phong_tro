@@ -170,10 +170,12 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | mvp.routes.js | PATCH | /incidents/:id | G2 FR-192: Chủ trọ sở hữu mới sửa được; không nhận liên kết sau tạo. |
 | mvp.routes.js | DELETE | /incidents/:id | G2 FR-192: Chủ trọ sở hữu mới xóa được theo điều kiện nghiệp vụ cũ. |
 | mvp.routes.js | DELETE | /incidents/:id/previous | G2 FR-192: Chủ trọ sở hữu sự cố mới; 404 nếu không tồn tại/khác chủ, 403 sai vai trò |
-| mvp.routes.js | GET | /co-tenant-proposals/:id | P2-2: đề xuất người ở cùng |
-| mvp.routes.js | POST | /co-tenants | P2-2: đề xuất người ở cùng |
-| mvp.routes.js | GET | /co-tenants | P2-2: danh sách người ở cùng |
-| mvp.routes.js | PATCH | /co-tenants/:id | P2-2: sửa người ở cùng |
+| mvp.routes.js | GET | /co-tenant-proposals/:id | KT-11: assertOwned request; tenant own proposal masked; owner own building full detail; foreign/missing RESOURCE_NOT_FOUND |
+| mvp.routes.js | GET | /me/co-tenant-context | KT-11: KHACH_THUE current JWT contracts, server capacity, own masked proposals/members; no client scope |
+| mvp.routes.js | POST | /co-tenants | KT-11: KHACH_THUE current owned contract; contract/room locks, normalized duplicate and capacity guards; atomic proposal/audit, optional notice after commit |
+| mvp.routes.js | GET | /co-tenants | KT-11: landlord owned buildings; tenant current contracts only; whitelist and masked documents |
+| mvp.routes.js | GET | /co-tenants/:id | KT-11: CHU_TRO assertOwned coTenant; full detail only within own building; foreign/missing RESOURCE_NOT_FOUND |
+| mvp.routes.js | PATCH | /co-tenants/:id | KT-11: CHU_TRO assertOwned before writes/audit; validated departure; masked response |
 | mvp.routes.js | GET | /notifications | P2-2: danh sách thông báo |
 | mvp.routes.js | PATCH | /notifications/:id/read | P2-2: đánh dấu đã đọc |
 | mvp.routes.js | POST | /notifications/broadcast | G1 `1bb2fc7`: chỉ khách trong căn của chủ |
