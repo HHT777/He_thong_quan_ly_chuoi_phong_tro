@@ -43,7 +43,7 @@ test("KT09 result cards include distinct textual status badges and padded dates"
     if (status === "TU_CHOI") { assert.match(html, /Lý do từ chối/); assert.match(html, /&lt;b&gt;/); assert.doesNotMatch(html, /<b>/); }
     assert.doesNotMatch(html, /<button|<input/);
   }
-  assert.match(moveOutMarkup(), /Chức năng yêu cầu trả phòng sẽ có trong bản tiếp theo/);
+  assert.match(moveOutMarkup(), /tải điều kiện từ hệ thống/);
   assert.doesNotMatch(moveOutMarkup(), /<form|<button|<input|<textarea/);
 });
 
@@ -81,17 +81,18 @@ function harness(t, api = {}) {
   };
   return { main, gets, posts, events, render: () => tab.render({ main, api: transport }), root: () => main.querySelector("[data-content]") };
 }
-test("KT09 move-out tab is a keyboard-accessible placeholder and triggers no API calls", async (t) => {
+test("KT09 keyboard tabs preserve renewal and KT10 loads move-out only when selected", async (t) => {
   const h = harness(t); await h.render(); const root = h.root();
   assert.equal(h.gets.length, 2); assert.match(root.innerHTML, /role="tablist"/); assert.match(root.innerHTML, /aria-controls="request-move-out-panel"/);
   const [renewal, move] = root.querySelectorAll('[role="tab"]');
-  move.onclick(); assert.equal(move.attributes["aria-selected"], "true"); assert.equal(move.tabIndex, 0);
+  await move.onclick(); assert.equal(move.attributes["aria-selected"], "true"); assert.equal(move.tabIndex, 0);
   assert.equal(root.querySelector("#request-renewal-panel").hidden, true); assert.equal(root.querySelector("#request-move-out-panel").hidden, false);
-  await root.querySelector("[data-refresh]").onclick(); assert.equal(h.gets.length, 2); assert.equal(h.posts.length, 0);
+  await root.querySelector("[data-refresh]").onclick(); assert.equal(h.gets.length, 4); assert.equal(h.posts.length, 0);
+  assert.deepEqual(h.gets.slice(2), ["/v1/me/move-out-context", "/v1/requests"]);
   let prevented = 0; move.onkeydown({ key: "Home", preventDefault() { prevented++; } });
   assert.equal(renewal.focused, true); assert.equal(renewal.attributes["aria-selected"], "true");
   renewal.onkeydown({ key: "ArrowRight", preventDefault() { prevented++; } }); assert.equal(move.attributes["aria-selected"], "true");
-  move.onkeydown({ key: "ArrowLeft", preventDefault() { prevented++; } }); assert.equal(prevented, 3); assert.equal(h.gets.length, 2);
+  move.onkeydown({ key: "ArrowLeft", preventDefault() { prevented++; } }); assert.equal(prevented, 3); assert.equal(h.gets.length, 4);
 });
 test("KT09 submit failure preserves typed form content and selected package for retry", async (t) => {
   const h = harness(t, { post: async () => { throw Object.assign(Error("Mất mạng"), { status: 0 }); } }); await h.render();
@@ -127,17 +128,17 @@ test("KT09 expired session does not overwrite the shared 401 flow", async (t) =>
   form.querySelector('[name="content"]').value = "Đề nghị"; form.querySelector('[name="packageMonths"]').value = "6";
   await form.onsubmit({ preventDefault() {} }); assert.notEqual(root.querySelector("[data-message]").textContent, "Unauthorized"); assert.equal(h.posts.length, 1);
 });
-test("KT09 form suppresses duplicate posts and preserves draft when visiting placeholder", async (t) => {
+test("KT09 form suppresses duplicate posts and preserves renewal draft when visiting move-out", async (t) => {
   let release;
   const h = harness(t, { post: async () => new Promise((resolve) => { release = resolve; }) }); await h.render();
   const root = h.root(), slot = root.querySelector("[data-form]"), form = slot.querySelector("[data-renewal]");
   form.querySelector('[name="content"]').value = "Đề nghị giữ lại"; form.querySelector('[name="content"]').oninput();
   form.querySelector('[name="packageMonths"]').value = "6";
-  const [renewal, move] = root.querySelectorAll('[role="tab"]'); move.onclick(); renewal.onclick();
-  assert.equal(form.querySelector('[name="content"]').value, "Đề nghị giữ lại"); assert.equal(h.gets.length, 2);
+  const [renewal, move] = root.querySelectorAll('[role="tab"]'); await move.onclick(); renewal.onclick();
+  assert.equal(form.querySelector('[name="content"]').value, "Đề nghị giữ lại"); assert.equal(h.gets.length, 4);
   const pending = form.onsubmit({ preventDefault() {} }); await form.onsubmit({ preventDefault() {} });
   assert.equal(h.posts.length, 1); assert.equal(slot.querySelector("[data-submit]").disabled, true);
-  move.onclick(); release({ data: {} }); await pending; assert.equal(h.gets.length, 2, "move-out must not trigger a post-submit refresh");
+  await move.onclick(); release({ data: {} }); await pending; assert.equal(h.gets.length, 4, "hidden renewal must not trigger a post-submit refresh");
 });
 test("KT09 ineligible form never posts even when submitted programmatically", async (t) => {
   const h = harness(t, { get: async (url) => ({ data: url.endsWith("renewal-context") ? { contracts: [fixture({ eligible: false, reasonCode: "CONTRACT_NOT_EXPIRING" })] } : [] }) });

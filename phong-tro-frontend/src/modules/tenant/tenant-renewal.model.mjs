@@ -1,5 +1,6 @@
 import { escapeHtml, datePadded } from "../../shared/components/view.js";
 const reasons = { CONTRACT_NOT_ACTIVE: "Hợp đồng không còn hiệu lực.", CONTRACT_EXPIRED: "Hợp đồng đã hết hạn.", CONTRACT_NOT_EXPIRING: "Chưa đến thời gian gửi yêu cầu gia hạn.", RENEWAL_ALREADY_PENDING: "Đã có yêu cầu gia hạn chờ xử lý.", RENEWAL_PACKAGES_UNAVAILABLE: "Chưa có gói hợp lệ, vui lòng liên hệ Chủ trọ.", CONTRACT_END_DATE_MISSING: "Chưa có ngày hết hạn." };
+reasons.CONTRACT_REQUEST_CONFLICT = "Hợp đồng có yêu cầu trả phòng chờ xử lý hoặc đã duyệt. Vui lòng liên hệ Chủ trọ.";
 export function contractMarkup(c, months) {
   const p = c.allowedPackages.find((v) => v.months === Number(months));
   return `<dl class="contract-detail-grid"><div><dt>Căn / Phòng</dt><dd>${escapeHtml(c.buildingName)} / ${escapeHtml(c.roomName)}</dd></div><div><dt>Ngày hết hạn hiện tại</dt><dd>${escapeHtml(datePadded(c.currentEndDate))}</dd></div><div><dt>Ngày dự kiến theo gói</dt><dd>${escapeHtml(p ? datePadded(p.expectedEndDate) : "Chọn gói để xem ngày dự kiến")}</dd></div></dl>
@@ -11,7 +12,7 @@ export function historyMarkup(rows) {
   const items = rows.filter((r) => r.loai_yeu_cau === "GIA_HAN");
   return items.length ? items.map((r) => `<article class="panel renewal-card"><div class="renewal-card__heading"><h3>Gia hạn ${escapeHtml(r.renewal?.packageMonths == null ? "(yêu cầu cũ thiếu gói)" : `${r.renewal.packageMonths} tháng`)}</h3><span class="badge badge--${badges[r.trang_thai] || "neutral"}">${escapeHtml(labels[r.trang_thai] || r.trang_thai)}</span></div><p class="renewal-content">${escapeHtml(r.noi_dung)}</p><dl class="contract-detail-grid"><div><dt>Ngày gửi</dt><dd>${escapeHtml(datePadded(r.ngay_gui))}</dd></div><div><dt>Ngày dự kiến lúc gửi</dt><dd>${escapeHtml(datePadded(r.renewal?.expectedEndDate))}</dd></div></dl>${r.ly_do_xu_ly ? `<div class="renewal-notice"><strong>${r.trang_thai === "TU_CHOI" ? "Lý do từ chối" : "Lý do xử lý"}</strong><p>${escapeHtml(r.ly_do_xu_ly)}</p></div>` : ""}</article>`).join("") : '<div class="empty-state" role="status">Chưa có yêu cầu gia hạn</div>';
 }
-export const moveOutMarkup = () => '<div class="empty-state"><h2>Trả phòng</h2><p>Chức năng yêu cầu trả phòng sẽ có trong bản tiếp theo</p></div>';
+export const moveOutMarkup = () => '<div class="empty-state" role="status">Chọn tab Trả phòng để tải điều kiện từ hệ thống.</div>';
 export function formMarkup(contracts, draft) {
   if (!contracts.length) return '<section class="panel renewal-card empty-state" role="status">Chưa có hợp đồng để gửi yêu cầu gia hạn.</section>';
   const c = contracts.find((v) => v.contractId === draft.contractId) || contracts[0];

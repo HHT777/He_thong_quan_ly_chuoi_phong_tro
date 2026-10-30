@@ -1,4 +1,4 @@
-import { shellPage, escapeHtml, date, openFormModal, confirmAction } from "../../shared/components/view.js";
+import { shellPage, escapeHtml, date, datePadded, openFormModal, confirmAction } from "../../shared/components/view.js";
 import { requiredText } from "../../core/idempotency.js";
 import { loadBuildingScope } from "./building-scope.js";
 
@@ -15,6 +15,8 @@ export default {
       content.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Loại</th><th>Nội dung</th><th>Ngày gửi</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${data.map((item, index) => `<tr><td>${escapeHtml(item.loai_yeu_cau)}</td><td>${escapeHtml(item.noi_dung)}</td><td>${escapeHtml(date(item.ngay_gui))}</td><td>${escapeHtml(item.trang_thai)}</td><td>${item.trang_thai === "CHO_XU_LY" ? `${item.loai_yeu_cau === "DE_XUAT_BAN_CUNG_PHONG" ? "Cần đối chiếu hồ sơ định danh trước khi duyệt" : `<button data-approve="${index}">Duyệt</button>`} <button data-reject="${index}">Từ chối</button>` : item.loai_yeu_cau === "TRA_PHONG" && item.trang_thai === "DA_PHE_DUYET" ? `<button data-revoke="${index}">Rút duyệt</button>` : "—"}</td></tr>`).join("")}</tbody></table></div><p data-message role="status"></p>`;
       if (data.some((item) => item.loai_yeu_cau === "DE_XUAT_BAN_CUNG_PHONG" && item.trang_thai === "CHO_XU_LY")) content.insertAdjacentHTML("afterbegin", '<p><a href="#/residents-contracts/residents">Mở Cư dân để quản lý người ở cùng</a></p>');
       const message = content.querySelector("[data-message]");
+      const moveOutRows = data.filter((item) => item.moveOut);
+      if (moveOutRows.length) content.insertAdjacentHTML("afterbegin", `<section class="panel"><h2>Ngày trả phòng và ngoại lệ</h2>${moveOutRows.map((item) => `<article><h3>${escapeHtml(item.noi_dung)}</h3><dl class="contract-detail-grid"><div><dt>Ngày đề nghị</dt><dd>${escapeHtml(datePadded(item.moveOut.requestedDate))}</dd></div><div><dt>Mốc thông thường</dt><dd>${escapeHtml(datePadded(item.moveOut.minimumNormalMoveOutDate))}</dd></div><div><dt>Ngày được duyệt</dt><dd>${escapeHtml(datePadded(item.moveOut.approvedDate))}</dd></div></dl><p>Lý do ngoại lệ: ${escapeHtml(item.moveOut.earlyReturnReason || "Không có")}</p></article>`).join("")}</section>`);
       if (data.some((item) => item.trang_thai === "CHO_XU_LY" && item.renewal?.legacyPackageMissing)) {
         const notice = document.createElement("p"); notice.setAttribute("role", "status");
         notice.textContent = "Có yêu cầu gia hạn cũ chưa lưu gói 6/12 tháng. Không thể duyệt; vui lòng từ chối kèm lý do để Khách thuê gửi lại.";
@@ -24,6 +26,17 @@ export default {
         const button = event.target.closest("[data-approve],[data-reject],[data-revoke]"); if (!button) return;
         const row = data[Number(button.dataset.approve ?? button.dataset.reject ?? button.dataset.revoke)];
         if (button.dataset.approve != null) {
+          if (row.loai_yeu_cau === "TRA_PHONG") {
+            openFormModal({ title: "Duyệt ngày trả phòng (không thanh lý)", submitLabel: "Duyệt ngày trả", fields: [
+              { name: "approvedMoveOutDate", label: "Ngày trả được Chủ trọ chấp thuận", type: "date", required: true, value: row.moveOut?.requestedDate || "" },
+              { name: "earlyReturnReason", label: "Lý do / thỏa thuận ngoại lệ (bắt buộc nếu trả sớm)", type: "textarea", value: row.moveOut?.earlyReturnReason || "" },
+            ], submit: async (raw) => {
+              if (!await confirmAction("Chỉ duyệt ngày trả; hợp đồng, phòng và cọc chưa thanh lý. Tiếp tục?")) return false;
+              await context.api.patch(`/v1/requests/${encodeURIComponent(row.ma_yeu_cau)}`, { status: "DA_PHE_DUYET", approvedMoveOutDate: raw.approvedMoveOutDate, earlyReturnReason: raw.earlyReturnReason });
+              await this.render(context);
+            } });
+            return;
+          }
           if (!await confirmAction(`Duyệt yêu cầu ${row.loai_yeu_cau}?`)) return;
           button.disabled = true;
           try { await context.api.patch(`/v1/requests/${encodeURIComponent(row.ma_yeu_cau)}`, { status: "DA_PHE_DUYET" }); await this.render(context); }
