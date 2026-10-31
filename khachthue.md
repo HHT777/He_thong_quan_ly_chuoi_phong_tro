@@ -1,6 +1,6 @@
 # KẾ HOẠCH TRIỂN KHAI CHỨC NĂNG KHÁCH THUÊ — CODEX TASKS
 
-> Cập nhật hiện hành: **KT-00…KT-11 DONE**, giới hạn nghiệm thu xem §6 và các mục kết quả; chore padding đã commit tại §23. **KT-12 đã kiểm động trên MariaDB: case KT-12/migration/28 invariants đạt, đã vá deadlock; BLOCKED vì quét47 file integration còn29 lỗi (§24.12).** Uploads2 file/hash đã duyệt không đổi. Trình duyệt/mobile chờ người dùng. Không làm KT-13.
+> Cập nhật hiện hành: **KT-00…KT-11 DONE**, giới hạn nghiệm thu xem §6 và các mục kết quả; chore padding đã commit tại §23. **KT-12 đã kiểm động trên MariaDB: case KT-12/migration/28 invariants đạt, đã vá deadlock; BLOCKED vì quét47 file integration còn29 lỗi (§24.12).** Uploads2 file/hash đã duyệt không đổi. Trình duyệt/mobile chờ người dùng. KT-13 PENDING_VERIFY ở §25 do kiểm chứng DB bị chặn; không làm KT-14.
 >
 > Repository: https://github.com/HHT777/He_thong_quan_ly_chuoi_phong_tro
 >
@@ -188,12 +188,16 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 - Không để Khách thuê tự đặt trạng thái hoàn tất, chi phí hoặc đối tượng chịu phí. PATCH/DELETE kiểm hợp đồng hiện hành và CHO_TIEP_NHAN; hủy DA_HUY qua migration019 đã kiểm trên disposable. Chỉ Chủ trọ xử lý tài chính. Case KT-12/28 invariants đã đạt; toàn bộ integration còn lỗi và trình duyệt chờ người dùng (§24.12).
 - Test: cross-tenant, upload validation, trạng thái, tài nguyên không có, phản hồi owner, quyền ghi cấm, không lộ ảnh private.
 
-### KT-13 Thông báo khách thuê — `TODO`
+### KT-13 Thông báo khách thuê — `PENDING_VERIFY`
 **SRS:** UC-25, FR-159/162. **Phụ thuộc:** KT-01.
 
 - Sửa chuông tenant hướng về route **tồn tại** `/#/notifications/inbox` (hoặc route thực tế sau KT-00), giữ shared inbox cho cả hai vai trò.
 - Danh sách thông báo, unread count theo API thật, đánh dấu đã đọc `PATCH /api/v1/notifications/:id/read`, loading/error/retry, click vào đích chỉ khi route/ID được xác minh và có quyền.
 - Test: thông báo tenant A/B cách ly, unread count, mark read idempotent, chủ trọ không hồi quy, notification tạo đúng `khoaSuKien` nếu cần sửa backend.
+
+### KT-13B Cô lập lỗi thông báo khỏi transaction nghiệp vụ — `TODO`
+
+**Bước1 xác minh trước:** phân tích billingCron.service.js/sendOne và các producer tương tự, chống trùng/gửi lại, da_gui, số lần gửi/audit và ranh giới transaction. Không triển khai trong KT-13; lỗi tạo thông báo hiện vẫn có thể ảnh hưởng nghiệp vụ ở các producer trong transaction.
 
 ### KT-14 Kiểm tra tích hợp end-to-end Khách thuê ↔ Chủ trọ — `TODO`
 **Phụ thuộc:** KT-02…13 đã xong hoặc giải trình block.
@@ -247,7 +251,8 @@ Các đường dẫn/API trong bảng là **thông tin từ handoff cũ**, phả
 | KT-10 | DONE | §21.8–21.11: 12 unit KT-10; kiểm đóng trước/sau commit unit222/235 đúng tên13 lỗi cũ, frontend128 đạt/1skip, build/diff PASS; integration trước lượt đóng KT-10 1/1, KT-09 1/1, thanh lý5/5,28 bất biến0;4 phủ định đỏ→xanh; người dùng xác nhận các test đã đạt | `7954bd7` (Bước1), `0708742` (backend/test/quyền/fixture), `44ba4e8` (frontend/test), `35f0a18` (tài liệu đóng); commit docs hash cuối xem git log | Browser do người dùng kiểm; chéo Chủ trọ chưa kiểm thật (chỉ một tài khoản), có bằng chứng tự động; N/16/browser/mobile chưa cung cấp rõ, không tự ghi16/16 hay mobile đạt. Quy tắc không vượt hết hạn cần đối chiếu SRS; backlog giữ nguyên |
 | KT-11 | DONE | §22.9–22.12; unit231/244 đúng13 lỗi cũ, frontend134 đạt/1skip, build PASS; integration KT-11 1/1,28 nhóm bất biến0 trước/sau;5 phép thử phủ định đỏ→xanh; người dùng xác nhận kiểm trình duyệt/test đạt | `1e03128` (Bước1), `127d8d8` (backend), `365cceb` (frontend + bộ quét HTML), `494b6bb` (docs đóng); commit docs hậu kiểm xem git log | Chéo Chủ trọ chưa kiểm thật, chỉ bằng chứng tự động; chưa cung cấp N/17, tên trình duyệt/mobile. Không DDL/sửa công thức nước; ngày hiệu lực người ở giữ backlog. List toàn hệ thống đã vá và đóng |
 | KT-12 | BLOCKED — hồi quy integration | §24.12: KT-12 HTTP1/1, migration019 áp2 lần/rollback/CHECK/39 bảng PASS;28 invariants trước/sau0;4 phủ định HTTP đỏ→xanh. Unit239/252 đúng13 lỗi cũ;frontend146 đạt/1skip,build/syntax/diff PASS. Quét47 file:82/111 đạt,29 lỗi | `d2800e0`, `b030e46`, `399e024`, `d1d0b5b`, `162ba15`, `57263b1`; vá `fce86f7`, test `f78f9ce`; docs cuối xem git log | Uploads2 file/hash25311f4d…cb8864 không đổi;47/47 lượt dọn DB. Chưa áp019 lên dev. Trình duyệt/mobile chờ người dùng; không DONE vì còn29 lỗi integration và23 lượt thiếu hậu kiểm |
-| KT-13 | TODO | — | — | |
+| KT-13 | PENDING_VERIFY — DB | §25: unit242/255 đúng13 lỗi cũ;frontend156 đạt/1skip,DOM10/10,build/syntax/diff PASS;4 phủ định đỏ→xanh. HTTP/invariants/snapshot DB chưa chạy đủ | Chưa commit — chỉ khi đủ tiêu chí tự động | READ ONLY timeout/Opening tables; producer/transaction giữ nguyên; chưa kiểm trình duyệt/mobile/OCR thật |
+| KT-13B | TODO — Bước1 xác minh | Phân tích cô lập lỗi producer; bắt đầu billingCron/sendOne | — | Không làm trong KT-13; lỗi tạo thông báo vẫn có thể ảnh hưởng transaction nghiệp vụ |
 | KT-14 | TODO | — | — | |
 | KT-15 | TODO | — | — | |
 
@@ -2850,3 +2855,84 @@ Số trong ngoặc là số vi phạm; bảng này áp dụng cho lượt KT-12,
 **Commit:** `fce86f7` sửa hai service; `f78f9ce` test HTTP. Tài liệu này và hướng dẫn migration được commit riêng cuối lượt, hash xem git log/báo cáo; không sửa thêm sau commit cuối, không push. Giữ toàn bộ backlog §24.11, gồm khu vực chung, notice/outbox, FR-115/119 và previousIncidentId. Không có quyết định tiền/DDL mới được tự chọn. Đề xuất tiếp theo: duyệt xử lý23 fixture/suite regression còn đỏ, chạy lại rồi mới quyết định đóng KT-12 và áp migration dev; **không làm KT-13**.
 
 **Checklist người dùng sau khi riêng biệt duyệt áp019 lên dev:** báo có/không ảnh, xem ảnh/chi tiết; sửa/hủy khi chờ và409 sau tiếp nhận; thử ID/ảnh khách khác/Chủ trọ khác; đúng chủ nhận thông báo và khách thấy tiến độ; tải lại/lỗi mạng/401; mobile/bàn phím/Escape. Đây là việc **chờ người dùng xác nhận**, không phải bằng chứng UI đã đạt.
+
+## 25. KT-13 — thông báo Khách thuê (31/10/2026) — PENDING_VERIFY
+
+**Phạm vi đã duyệt:** UC-25/FR-159/162; chỉ inbox, quyền người nhận JWT, unread/read/read-all, chuông/route-policy/đích đã kiểm quyền và hồi quy Chủ trọ. KT-12 giữ trạng thái cũ; không tiếp tục đóng KT-12, không KT-14.
+
+### 25.1 Quyết định giới hạn và KT-13B
+
+**Mọi producer và ranh giới transaction giữ nguyên**, kể cả billingCron.service.js. Không thay chống trùng/gửi lại phiếu, da_gui, số lần gửi, audit, quy tắc tiền/thời hạn; không DDL/migration/.env.
+
+**Tồn đọng có chủ ý:** lỗi tạo thông báo hiện vẫn có thể ảnh hưởng nghiệp vụ ở các producer trong transaction. **KT-13 không cô lập lỗi thông báo khỏi nghiệp vụ.**
+
+**KT-13B là task riêng, Bước1 xác minh trước:** phân tích cô lập lỗi thông báo khỏi transaction nghiệp vụ, bắt đầu sendOne của billingCron.service.js và các producer tương tự; đối chiếu idempotency/gửi lại, cờ gửi, số lần gửi/audit trước khi đề xuất cách thay đổi. Chưa triển khai KT-13B.
+
+### 25.2 Xác minh và thay đổi
+
+Git đầu lượt main/768ee1d sạch; đã chạy status/branch/log5. Guard xác nhận DB disposable chưa tồn tại trước chuẩn bị,127.0.0.1:3306. Mốc uploads hiện hành2 file được đối chiếu trước/sau.
+
+- Chuông đã trỏ shared inbox từ KT-01; cả hai roles có tab /notifications/inbox qua module-registry/route-policy. Không tạo hệ thống phiên/quyền song song.
+- API cũ lọc người nhận nhưng không giới hạn, trả ORM đầy đủ; PATCH read thiếu mã404 chuẩn; shell suy dot từ list. Nay có pagination tối đa100/thứ tự timestamp+ID, DTO allowlist và unread count API.
+- ThongBao không có cột thời điểm đọc: không thêm/bịa readAt; chỉ false→true, không đổi thời điểm tạo, retry không ghi lại khi đã đọc.
+- DTO: ma_thong_bao, loai_thong_bao, noi_dung, thoi_diem_tao, da_doc, target; không trả recipient/khoaSuKien/FK/path/ORM metadata. Redact nhãn thông tin riêng tư và chuỗi liên hệ theo mẫu khi đọc, không sửa dữ liệu producer hoặc API chi tiết task khác. Không tuyên bố nhận diện hoàn hảo mọi PII trong free text.
+- Chỉ ma_su_co có assertOwned incident thành công mới có target tab sự cố đúng vai trò. Frontend kiểm verified/resourceType/route-policy; không đưa ID chưa kiểm vào URL. Loại khác chỉ mark-read, không suy URL từ nội dung/event key.
+- Giữ API client/session401 KT-01, lifecycle abort, escaped HTML, không lưu nội dung vào browser storage; dùng CSS inbox/nút/badge/token hiện có, thêm responsive/focus scoped.
+- Source có producer gia hạn/trả phòng/người ở cùng/sự cố/chỉ số/phiếu/thu/broadcast và khoaSuKien. Chưa kiểm động các producer trong lượt này. HTTP logger chỉ method/status/duration; SQL/error metadata đã được dự án giảm dữ liệu nhạy cảm; không thêm log PII/token.
+
+| Nhóm | File |
+|---|---|
+| Backend | src/services/notification.service.js; src/routes/mvp.routes.js (chỉ notification handlers); src/controllers/tenant.controller.js (legacy list) |
+| Quyền/test backend | tests/authz-route-manifest.test.js; docs/AUTHZ_MATRIX.md:140 route/140 dòng; tests/kt13-notifications.test.js; tests/kt13-notifications.integration.test.js |
+| Shared frontend | src/modules/notifications/inbox.tab.js, inbox-view.mjs, inbox.css; src/layout/app-shell.js, notification-bell.mjs |
+| DOM/dependency/harness | package.json/package-lock.json (jsdom26.1.0 dev-only); tests/kt13-notifications.test.mjs; tests/kt01-session-routing.test.mjs, ui2-shell.test.mjs |
+| Tài liệu | khachthue.md; không sửa producer, schema hay migration |
+
+Backend/frontend paths trong bảng tính từ thư mục ứng dụng tương ứng. Harness cũ theo helper chuông/API count mới, giữ các kiểm tra quyền/session/contrast; không sửa13 baseline backend.
+
+API đã viết, **chưa kiểm chứng HTTP**:
+
+| Method/path | Contract/phạm vi |
+|---|---|
+| GET /api/v1/notifications | data[] + pagination; page/limit/status/q; principal JWT, whitelist, cap100 |
+| GET /api/v1/notifications/unread-count | data.unreadCount chỉ principal; không nhận danh tính từ client |
+| PATCH /api/v1/notifications/:id/read | assertOwned notification + recipient predicates trên UPDATE/SELECT, idempotent; cross/missing404 RESOURCE_NOT_FOUND |
+| PATCH /api/v1/notifications/read | ID thiếu, cùng404 |
+| PATCH /api/v1/notifications/read-all | Chỉ false của principal; changed/unreadCount; retry changed0 nếu không có thông báo mới |
+| GET /api/thong-bao | Legacy dùng chung service/DTO/pagination |
+| POST broadcast / các producer | Không sửa |
+
+### 25.3 Bằng chứng tự động
+
+| Lớp | Trước | Sau |
+|---|---|---|
+| Backend: node --env-file=.env.test.local scripts/run-test-suite.js unit |239/252,13 lỗi |**242/255, đúng tên13 lỗi cũ**,0skip; KT-13 mới3/3 |
+| Frontend: node --test --test-concurrency=1 tests/*.test.mjs |146 đạt/1skip |**156 đạt,0lỗi,1skip cũ**,157 tổng; KT-13 DOM10/10 |
+| npm run build frontend | — |**PASS** sau sửa frontend |
+| node --check JS/MJS thay đổi; git diff --check | — |**PASS**, kể cả cú pháp file HTTP chưa chạy |
+| Phủ định list scope | — | Bỏ recipient where chỉ trong bộ nhớ VM → unit list đỏ |
+| Phủ định mark-read ownership | — | Bỏ assertOwned và recipient predicates chỉ trong VM → unit denied/idempotency đỏ |
+| Phủ định route-policy inbox tenant | — | ESM loader child từ chối tenant → policy/bell DOM đỏ |
+| Phủ định rollback | — | ESM loader child bỏ phục hồi state sau PATCH lỗi → DOM rollback đỏ |
+| Khôi phục | — | Source gốc KT-13 unit3/3 và DOM xanh, không giữ mã sai/loader/NODE_OPTIONS trong phiên app |
+| HTTP KT-13 / producer / hồi quy Chủ trọ | — |**CHƯA CHẠY — BLOCKED môi trường DB** |
+| Invariants28 nhóm trước/sau | — |**CHƯA CHẠY**, không ghi0 vi phạm |
+| Snapshot ql_phong_tro_test:39 bảng/digest trước-sau | — |**CHƯA XÁC MINH**, snapshot đọc không hoàn tất |
+| Trình duyệt/mobile/OCR thật | — |**CHƯA KIỂM**, DOM không thay kiểm trình duyệt |
+
+Hai case HTTP mới có approvedDisposableTarget trong test.before trước fixture: hai Chủ trọ/ba khách, scope/pagination/unread/read-all/idempotency/404, legacy, target/PII,401 và snapshot không ghi khi GET/từ chối. Chưa được thực thi; chưa thay thế kiểm producer thực tế của các task trước. Các guard backend mới hiện có bằng chứng unit VM, chưa có bằng chứng HTTP thật.
+
+Log OS-temp: kt13-unit-before/after/restored.log; kt13-frontend-before/final.log; kt13-build.log; kt13-negative-{list,owner,route,rollback}.log và summary. jsdom chỉ dùng test; npm còn3 cảnh báo audit hiện hữu, không tự audit-fix.
+
+### 25.4 Điểm dừng và bàn giao
+
+- Disposable ql_phong_tro_tmp_kt01_ci đã được guard xác nhận chưa tồn tại lúc chuẩn bị. Sau đó **không chạy integration/CREATE/DROP/seed/migration** trong lượt KT-13, không tạo DB disposable cần dọn.
+- Snapshot ql_phong_tro_test chỉ gửi truy vấn đọc trong transaction READ ONLY. Phiên đầu chờ lâu, agent dừng đúng client do mình tạo. Phiên có timeout10 giây báo **PROTOCOL_SEQUENCE_TIMEOUT**; client đọc cũng đã dừng. Không KILL session người khác, không sửa quyền/DB.
+- Metadata chỉ đọc, lọc đúng ql_phong_tro_test, thấy **hai Query ở trạng thái Opening tables**. **Chưa kết luận nguyên nhân phía MariaDB**; không tự gọi là schema sai/corruption hoặc sửa nghiệp vụ để vượt lỗi. Không thử lặp integration sau tình trạng này.
+- Không thực hiện lệnh ghi trên ql_phong_tro_test, nhưng **chưa có đủ digest để khẳng định dữ liệu trước/sau không đổi**. Không kết nối DB dev/phong_tro/phong_tro_copy_ci.
+- Uploads thật vẫn **2 file**, SHA-256 **25311f4d7139c52dc9d5480ed7416eb98afeac414a3f095a86afc15d41cb8864** trước/sau các kiểm tra. Không ghi/xóa/di chuyển uploads thật; runner unit dùng OS-temp.
+- **PENDING_VERIFY**, không DONE. Theo điều kiện commit của chủ dự án, **chưa stage/commit/push**; thay đổi chưa commit chỉ thuộc KT-13. Không reset/stash/xóa để làm sạch. Manifest và ma trận phải cùng commit backend khi đủ điều kiện.
+- Khi DB hoạt động: đo snapshot bảo vệ, kiểm guard disposable chưa tồn tại, chạy HTTP KT-13 và hồi quy producer/Chủ trọ cần thiết, invariants28 nhóm/canary; sửa lỗi thật trong phạm vi; sau đó mới xét DONE/commit. Không dùng DB khác để lách guard/.env.
+- Khi đủ bằng chứng để DONE phải ghi: **“Nghiệm thu bằng bằng chứng tự động; người dùng chưa kiểm trình duyệt/mobile; chưa kiểm OCR/dịch vụ ngoài”.** Hiện tự động chưa hoàn tất, không tuyên bố đã nghiệm thu.
+- **Backlog kiểm trình duyệt thông báo:** bell hai vai trò, unread count, mark-read/mark-all, click điều hướng/mobile, gom checklist KT-14/KT-15; không bắt người dùng nghiệm thu riêng KT-13.
+- Giữ toàn bộ backlog cũ và KT-13B. **Lỗi tạo thông báo trong producer transaction vẫn có thể ảnh hưởng nghiệp vụ, chưa được KT-13 cô lập.**

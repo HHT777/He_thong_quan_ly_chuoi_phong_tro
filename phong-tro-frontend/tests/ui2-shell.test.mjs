@@ -21,8 +21,9 @@ test("UI-2a-1 token text and graphic pairs meet WCAG contrast thresholds", () =>
 });
 
 test("UI-2a-1 shell retains real navigation, hides unread dot until API confirms and only lists real creation tabs", () => {
-  assert.match(shell, /get\("\/v1\/notifications"\)/);
-  assert.match(shell, /hasUnreadNotifications\(result\.data\)/);
+  assert.match(shell, /mountNotificationBell\(\{ root, api, navigate: go, signal: shellEvents.signal \}\)/);
+  const bell = readFileSync(new URL("../src/layout/notification-bell.mjs", import.meta.url), "utf8");
+  assert.match(bell, /get\("\/v1\/notifications\/unread-count"\)/);
   assert.match(shell, /id="unreadNotificationDot" hidden/);
   assert.match(shell, /CREATE_SHORTCUTS\.map[\s\S]*available\.find/);
   assert.match(shell, /createShortcuts\.length >= 2/);

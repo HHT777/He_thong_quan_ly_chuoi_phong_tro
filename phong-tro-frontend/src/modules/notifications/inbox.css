@@ -1,4 +1,5 @@
 .inbox-panel {
+  min-width: 0;
   overflow: hidden;
   border: 1px solid #d8e2f1;
   border-radius: 16px;
@@ -13,6 +14,13 @@
   padding: 16px 18px;
   border-bottom: 1px solid #e7edf6;
 }
+.inbox-actions { flex-wrap: wrap; gap: var(--space-3); }
+.inbox-footer { padding: var(--space-4); display: flex; justify-content: center; }
+#headerNotificationBtn { position: relative; }
+#headerNotificationBtn [data-unread-count] { position: absolute; inset-block-end: -0.35rem; inset-inline-end: -0.35rem; font-size: 0.625rem; line-height: 1; padding: var(--space-1); }
+.inbox-item__body { min-width: 0; }
+.inbox-item__meta { flex-wrap: wrap; }
+.inbox-panel :is(button, input, select):focus-visible { outline: 2px solid var(--color-primary, #315bb2); outline-offset: 3px; }
 
 .inbox-search { flex: 1 1 320px; }
 .inbox-search input,
@@ -62,4 +70,5 @@
   .inbox-count { margin-left: 0; }
   .inbox-item { grid-template-columns: 8px minmax(0, 1fr); gap: 10px; padding: 14px 12px; }
   .inbox-item__button, .inbox-item__read { grid-column: 2; justify-self: start; }
+  .inbox-actions .btn, .inbox-footer .btn { width: 100%; min-height: 44px; }
 }

@@ -4,7 +4,7 @@ import { logout } from "../core/session.js";
 import { escapeHtml } from "../shared/components/view.js";
 import { icons } from "../shared/components/icons.js";
 import { api } from "../core/api.js";
-import { hasUnreadNotifications } from "./shell-data.mjs";
+import { mountNotificationBell } from "./notification-bell.mjs";
 import { openProfileModal, openSettingsModal, openSupportModal } from "./modals.js";
 
 const GROUP_LABELS = {
@@ -158,6 +158,7 @@ export function mountShell(root, currentUser) {
             <button class="navbar-icon-btn" id="headerNotificationBtn" title="Thông báo hệ thống" aria-label="Thông báo">
               ${icons.bell(18)}
               <span class="navbar-notification-dot" id="unreadNotificationDot" hidden></span>
+              <span class="badge badge--neutral" data-unread-count role="status" aria-live="polite">—</span>
             </button>
 
             <!-- User Avatar & Dropdown -->
@@ -307,24 +308,7 @@ export function mountShell(root, currentUser) {
     openSupportModal();
   });
 
-  // Notification button navigates to notifications if available
-  root.querySelector("#headerNotificationBtn")?.addEventListener("click", () => {
-    go("/notifications/inbox");
-  });
-
-  const refreshNotificationDot = async () => {
-    try {
-      const result = await api.get("/v1/notifications");
-      const unread = hasUnreadNotifications(result.data);
-      const dot = root.querySelector("#unreadNotificationDot");
-      if (dot) dot.hidden = !unread;
-    } catch (_) {
-      const dot = root.querySelector("#unreadNotificationDot");
-      if (dot) dot.hidden = true;
-    }
-  };
-  refreshNotificationDot();
-  window.addEventListener("focus", refreshNotificationDot, { signal: shellEvents.signal });
+  mountNotificationBell({ root, api, navigate: go, signal: shellEvents.signal });
 
   const createButton = root.querySelector("#createMenuBtn");
   const createMenu = root.querySelector("#createMenu");

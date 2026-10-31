@@ -3,11 +3,8 @@ const { ThongBao } = require("../models");
 class TenantController {
   async listNotifications(req, res, next) {
     try {
-      const data = await ThongBao.findAll({
-        where: { ma_tai_khoan: req.user.ma_tai_khoan },
-        order: [["thoi_diem_tao", "DESC"]],
-      });
-      res.json({ success: true, data, message: "Lấy thông báo thành công" });
+      const result = await require("../services/notification.service").list(req.user, req.query, req.body);
+      res.json({ success: true, ...result, message: "Lấy thông báo thành công" });
     } catch (error) {
       next(error);
     }

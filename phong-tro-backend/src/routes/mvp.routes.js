@@ -457,8 +457,11 @@ router.patch("/co-tenants/:id", landlord, async (req, res, next) => {
   try { return data(res, await coTenantService.updateMember(req.params.id, req.body, req.user)); } catch (e) { next(e); }
 });
 
-router.get("/notifications", async (req, res, next) => { try { return data(res, await ThongBao.findAll({ where: { ma_tai_khoan: req.user.ma_tai_khoan }, order: [["thoi_diem_tao", "DESC"]] })); } catch (e) { next(e); } });
-router.patch("/notifications/:id/read", async (req, res, next) => { try { const row = await ThongBao.findOne({ where: { ma_thong_bao: req.params.id, ma_tai_khoan: req.user.ma_tai_khoan } }); if (!row) throw fail(404, "Thông báo không tồn tại"); await row.update({ da_doc: true }); return data(res, row); } catch (e) { next(e); } });
+router.get("/notifications", async (req, res, next) => { try { return res.json({ success: true, ...await require("../services/notification.service").list(req.user, req.query, req.body) }); } catch (e) { next(e); } });
+router.get("/notifications/unread-count", async (req, res, next) => { try { return data(res, await require("../services/notification.service").unreadCount(req.user, req.query, req.body)); } catch (e) { next(e); } });
+router.patch("/notifications/read-all", async (req, res, next) => { try { return data(res, await require("../services/notification.service").markAllRead(req.user, req.query, req.body)); } catch (e) { next(e); } });
+router.patch("/notifications/read", async (req, res, next) => { try { return data(res, await require("../services/notification.service").markRead(req.user, undefined, req.query, req.body)); } catch (e) { next(e); } });
+router.patch("/notifications/:id/read", async (req, res, next) => { try { return data(res, await require("../services/notification.service").markRead(req.user, req.params.id, req.query, req.body)); } catch (e) { next(e); } });
 router.post("/notifications/broadcast", landlord, async (req, res, next) => {
   try {
     const subject = String(req.body.subject || "").trim(); const content = String(req.body.content || "").trim();

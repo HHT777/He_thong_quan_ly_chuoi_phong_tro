@@ -179,8 +179,11 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | mvp.routes.js | GET | /co-tenants | KT-11: landlord owned buildings; tenant current contracts only; whitelist and masked documents |
 | mvp.routes.js | GET | /co-tenants/:id | KT-11: CHU_TRO assertOwned coTenant; full detail only within own building; foreign/missing RESOURCE_NOT_FOUND |
 | mvp.routes.js | PATCH | /co-tenants/:id | KT-11: CHU_TRO assertOwned before writes/audit; validated departure; masked response |
-| mvp.routes.js | GET | /notifications | P2-2: danh sách thông báo |
-| mvp.routes.js | PATCH | /notifications/:id/read | P2-2: đánh dấu đã đọc |
+| mvp.routes.js | GET | /notifications | KT-13 FR-159/162: JWT hai vai trò; principal-only, whitelist, phân trang tối đa100 |
+| mvp.routes.js | GET | /notifications/unread-count | KT-13 FR-162: số chưa đọc chỉ của principal JWT |
+| mvp.routes.js | PATCH | /notifications/read-all | KT-13 FR-162: chỉ cập nhật thông báo chưa đọc của principal |
+| mvp.routes.js | PATCH | /notifications/read | KT-13 FR-162: ID thiếu trả404 RESOURCE_NOT_FOUND cùng cấu trúc |
+| mvp.routes.js | PATCH | /notifications/:id/read | KT-13 FR-162: assertOwned notification + recipient predicate; idempotent; cross/missing404 |
 | mvp.routes.js | POST | /notifications/broadcast | G1 `1bb2fc7`: chỉ khách trong căn của chủ |
 | mvp.routes.js | GET | /reports/cashflow | G3 FR-194: tổng hợp chỉ căn sở hữu; buildingId lạ/khác chủ 404 |
 | mvp.routes.js | GET | /reports/cashflow.xlsx | G3 FR-194: xuất cùng dữ liệu cashflow của căn sở hữu; chỉ Chủ trọ |
@@ -189,7 +192,7 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | phong.routes.js | GET | /:id | BE-1 FR-026: phòng khác chủ/không tồn tại 404 |
 | phong.routes.js | PUT | /:id | P2-2: sửa phòng |
 | phong.routes.js | DELETE | /:id | P2-2: xóa phòng |
-| tenant.routes.js | GET | /thong-bao | P2-3: thông báo khách |
+| tenant.routes.js | GET | /thong-bao | KT-13 FR-162: legacy dùng chung list principal-only, whitelist/phân trang |
 | tenant.routes.js | POST | /su-co | KT-12: KHACH_THUE, legacy aliases qua cùng tenantIncident.mutate; reject roomId/URL/finance, kiểm contractId hiện hành JWT; owner403. |
 
 ## Rà producer thông báo (FR-159)
