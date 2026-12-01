@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   activeContractsForTenant, buildCompletionPayload, buildCreateIncidentPayload,
-  contractsForOccupant, deriveFromTenant, filterOptions, formatEntityLabel, loadAllPages,
+  contractsForOccupant, deriveFromTenant, filterOptions, formatEntityLabel, loadAllPages, loadIncidentFormData,
   isValidIncidentSelection, normalizeSearch, occupantsForRoom, showTenantResponsibility,
   tenantSelectionForResponsibility,
 } from "../src/modules/operations/incident-form.mjs";
@@ -91,6 +91,22 @@ test("loadAllPages includes every page and stops at the API pagination boundary"
   } };
   assert.deepEqual(await loadAllPages(api, "/hop-dong"), ["row-1", "row-2", "row-3"]);
   assert.deepEqual(calls, ["/hop-dong?limit=100&page=1", "/hop-dong?limit=100&page=2", "/hop-dong?limit=100&page=3"]);
+});
+
+test("incident form loads the unpaged tenant endpoint without unsupported query parameters", async () => {
+  const calls = [];
+  const api = { get: async (path) => {
+    calls.push(path);
+    if (path === "/management/khach-thue") return { data: tenants };
+    if (path.startsWith("/phong?")) return { data: rooms };
+    if (path.startsWith("/hop-dong?")) return { data: contracts };
+    return { data: [] };
+  } };
+  const data = await loadIncidentFormData(api);
+  assert.deepEqual(data.tenants, tenants);
+  assert.equal(data.warnings.length, 0);
+  assert.ok(calls.includes("/management/khach-thue"));
+  assert.ok(!calls.some((path) => path.startsWith("/management/khach-thue?")));
 });
 
 test("UUID audit screens render human room and tenant labels rather than raw identifiers", () => {

@@ -137,7 +137,7 @@ export async function loadIncidentFormData(api) {
     loadAllPages(api, paths[1]),
     api.get(paths[2]),
     api.get(paths[3]),
-    loadAllPages(api, paths[4]),
+    api.get(paths[4]),
   ]);
   const roomsResult = results[0];
   if (roomsResult.status === "rejected") {
@@ -156,7 +156,7 @@ export async function loadIncidentFormData(api) {
     contracts: valueAt(1, []),
     members: valueAt(2, { data: [] }).data || [],
     categories: valueAt(3, { data: [] }).data || [],
-    tenants: valueAt(4, []),
+    tenants: valueAt(4, { data: [] }).data || [],
     warnings,
   };
 }
