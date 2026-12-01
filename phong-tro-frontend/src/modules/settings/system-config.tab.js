@@ -38,7 +38,9 @@ const descriptions = {
   namedLockTimeoutSeconds: "Thời gian tối đa chờ để tránh chạy trùng tác vụ.",
 };
 const displayValue = (row, value) => row.key === "maxFileSizeBytes" ? Number(value) / 1048576 : value;
-const formatValue = (row, value) => `${displayValue(row, value)}${units[row.key] ? ` ${units[row.key]}` : ""}`;
+const formatValue = (row, value) => row.type === "boolean" ? (value ? "Bật" : "Tắt")
+  : row.type === "buildingIds" ? (value?.length ? `${value.length} căn` : "Tất cả căn")
+    : `${displayValue(row, value)}${units[row.key] ? ` ${units[row.key]}` : ""}`;
 
 const date = (value) => value ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa sửa";
 const caution = (row) => row.affectsMoney
@@ -47,6 +49,8 @@ const caution = (row) => row.affectsMoney
 
 function input(row) {
   if (row.type === "timezone") return `<select class="form-control" id="setting-${escapeHtml(row.key)}" data-input>${row.domain.options.map((option) => `<option value="${escapeHtml(option)}" ${row.value === option ? "selected" : ""}>${escapeHtml(option === "Asia/Ho_Chi_Minh" ? "Giờ Việt Nam (khuyến nghị)" : "Giờ Việt Nam (tên cũ)")}</option>`).join("")}</select>`;
+  if (row.type === "boolean") return `<select class="form-control" id="setting-${escapeHtml(row.key)}" data-input><option value="false" ${row.value === false ? "selected" : ""}>Tắt</option><option value="true" ${row.value === true ? "selected" : ""}>Bật</option></select>`;
+  if (row.type === "buildingIds") return `<textarea class="form-control" id="setting-${escapeHtml(row.key)}" data-input rows="3" placeholder="Mỗi dòng một mã căn; để trống để áp dụng tất cả căn">${escapeHtml((row.value || []).join("\n"))}</textarea>`;
   const isSize = row.key === "maxFileSizeBytes";
   return `<input class="form-control" id="setting-${escapeHtml(row.key)}" data-input type="number" step="${isSize ? "any" : "1"}" min="${escapeHtml(isSize ? row.domain.min / 1048576 : row.domain.min)}" max="${escapeHtml(isSize ? row.domain.max / 1048576 : row.domain.max)}" value="${escapeHtml(displayValue(row, row.value))}">`;
 }

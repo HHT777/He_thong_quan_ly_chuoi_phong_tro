@@ -1,6 +1,7 @@
 import { shellPage, escapeHtml, date, openFormModal, confirmAction } from "../../shared/components/view.js";
 import { requiredText } from "../../core/idempotency.js";
 import { loadBuildingScope } from "./building-scope.js";
+import "../../shared/components/content-card.css";
 import "./requests.css";
 
 const REQUEST_LABELS = {

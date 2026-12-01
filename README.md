@@ -1,12 +1,14 @@
-﻿# Hệ thống quản lý chuỗi phòng trọ
+# Quản lý chuỗi phòng trọ ISK19
 
-Mã nguồn chạy hệ thống gồm API Express/MySQL (`phong-tro-backend`), giao diện Vite (`phong-tro-frontend`) và dịch vụ OCR FastAPI cùng hai model (`phong-tro-ocr`).
+Ứng dụng gồm frontend Vite trong [`phong-tro-frontend/`](phong-tro-frontend/), API Express/MySQL trong [`phong-tro-backend/`](phong-tro-backend/) và dịch vụ OCR FastAPI cùng hai model trong [`phong-tro-ocr/`](phong-tro-ocr/). Lệnh `npm start` của backend tự chuẩn bị môi trường Python và khởi động OCR; xem [`docs/OCR_SETUP.md`](docs/OCR_SETUP.md).
 
-## Cài đặt
+## Tiếp tục phát triển
 
-1. Chuẩn bị MySQL 8 và schema theo `data2.md`; áp dụng các migration cần thiết trong `phong-tro-backend/migrations` theo hướng dẫn `docs/DB_SETUP.md`.
-2. Cấu hình biến môi trường backend theo `phong-tro-backend/README.md`. Không đưa mật khẩu hoặc file `.env` lên Git.
-3. Trong `phong-tro-backend`, chạy `npm ci` rồi `npm start`. Lệnh start khởi động API và OCR; xem `docs/OCR_SETUP.md`.
-4. Trong `phong-tro-frontend`, chạy `npm ci` rồi `npm run dev` để phát triển, hoặc `npm run build` để tạo bản triển khai.
+- Nghiệp vụ hiện hành: [`SRS.md`](SRS.md). Schema và dữ liệu mẫu 37 bảng: [`data2.md`](data2.md).
+- Trạng thái chức năng Chủ trọ: [`chutro.md`](chutro.md). Quyền route: [`docs/AUTHZ_MATRIX.md`](docs/AUTHZ_MATRIX.md).
+- Chạy frontend: xem [`phong-tro-frontend/README.md`](phong-tro-frontend/README.md). Chạy và kiểm thử backend: xem [`phong-tro-backend/README.md`](phong-tro-backend/README.md).
+- Quy tắc an toàn dữ liệu và bàn giao: [`AGENTS.md`](AGENTS.md).
 
-Mã kiểm thử trong hai thư mục `tests` đi kèm để xác minh thay đổi trước khi triển khai. Backend không tự cập nhật schema của database đang dùng.
+Frontend đang dùng `index.html` và `src/main.js` với router SPA; bộ trang tĩnh `pages/`, `assets/`, `components/` của nguyên mẫu đã được bỏ. URL cũ dạng `/pages/*.html` cần chuyển sang route `/#/...` tương ứng.
+
+Các báo cáo triển khai và tài liệu nguyên mẫu đã cũ vẫn xem được trong lịch sử Git. Bản tổng kết 7 giai đoạn được giữ ở [`docs/archive/audit_1_7.md`](docs/archive/audit_1_7.md) để truy vết, không dùng làm trạng thái hiện tại.

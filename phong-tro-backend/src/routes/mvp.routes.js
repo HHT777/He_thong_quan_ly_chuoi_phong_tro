@@ -392,23 +392,29 @@ router.get("/move-outs", landlord, async (req, res, next) => {
   try {
     const buildingIds = await getOwnedBuildingIds(req.user);
     const contracts = await HopDong.findAll({
+      where: { trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN", "HET_HAN"] } },
       attributes: ["ma_hop_dong", "trang_thai"],
-      include: [{ model: PhongTro, as: "phongTro", attributes: [], required: true, where: { ma_can: { [Op.in]: buildingIds } } }],
+      include: [{ model: PhongTro, as: "phongTro", attributes: [], required: true,
+        where: { ma_can: { [Op.in]: buildingIds }, trang_thai: "DANG_XU_LY_TRA_PHONG" } }],
       raw: true,
     });
     const details = await YeuCauTraPhong.findAll({
-      where: { ma_hop_dong: { [Op.in]: contracts.map((row) => row.ma_hop_dong) } }, raw: true,
+      where: { ma_hop_dong: { [Op.in]: contracts.map((row) => row.ma_hop_dong) },
+        ngay_tra_da_duyet: { [Op.lte]: businessDate(new Date()) } }, raw: true,
     });
     const requests = await YeuCau.findAll({
-      where: { loai_yeu_cau: "TRA_PHONG", ma_yeu_cau: { [Op.in]: details.map((row) => row.ma_yeu_cau) } },
+      where: { loai_yeu_cau: "TRA_PHONG", trang_thai: "DA_PHE_DUYET",
+        ma_yeu_cau: { [Op.in]: details.map((row) => row.ma_yeu_cau) } },
       order: [["ngay_gui", "DESC"]],
       raw: true,
     });
     const contractByRequest = new Map(details.map((row) => [row.ma_yeu_cau, row.ma_hop_dong]));
+    const dateByRequest = new Map(details.map((row) => [row.ma_yeu_cau, row.ngay_tra_da_duyet]));
     const statusByContract = new Map(contracts.map((row) => [row.ma_hop_dong, row.trang_thai]));
     return data(res, requests.map((row) => {
       const contractId = contractByRequest.get(row.ma_yeu_cau) || null;
-      return { ...row, ma_hop_dong: contractId, trang_thai_hop_dong: statusByContract.get(contractId) || null };
+      return { ...row, ma_hop_dong: contractId, trang_thai_hop_dong: statusByContract.get(contractId) || null,
+        ngay_tra_da_duyet: dateByRequest.get(row.ma_yeu_cau) || null };
     }));
   } catch (e) { next(e); }
 });

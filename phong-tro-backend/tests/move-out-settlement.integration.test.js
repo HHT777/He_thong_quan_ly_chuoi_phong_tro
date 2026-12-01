@@ -52,9 +52,17 @@ test("FR-187/188 Vietnam business day controls settlement, meter month and refun
   const landlord = await login(integration.landlord);
   const fresh = await createFreshRental(landlord, "settlement-vietnam-boundary");
   const requestId = await prepareMoveOut(landlord, fresh);
-  // Legacy approved requests may lack a stored date; exercise the settlement fallback clock.
+  // A legacy approved request without its approved date must not be settled.
   await YeuCauTraPhong.update({ ngay_tra_da_duyet: null }, { where: { ma_yeu_cau: requestId } });
   const actor = await TaiKhoan.findOne({ where: { ten_dang_nhap: integration.landlord.username } });
+  const missingDateContext = await request(`/api/v1/move-outs/${fresh.contract.ma_hop_dong}/context`, { headers: headers(landlord) });
+  assert.equal(missingDateContext.response.status, 409);
+  await assert.rejects(
+    moveOutService.settle(fresh.contract.ma_hop_dong, baseSettlement({ deduction: 1 }), actor.ma_tai_khoan, { now: instant }),
+    { status: 409, code: "MOVE_OUT_APPROVED_DATE_REQUIRED" },
+  );
+  assert.equal(await BienBanTraPhong.count({ where: { ma_hop_dong: fresh.contract.ma_hop_dong } }), 0);
+  await YeuCauTraPhong.update({ ngay_tra_da_duyet: today() }, { where: { ma_yeu_cau: requestId } });
   const settled = await moveOutService.settle(fresh.contract.ma_hop_dong, baseSettlement({ deduction: 1 }), actor.ma_tai_khoan, { now: instant });
   assert.equal(settled.report.ngay_quyet_toan, "2026-11-01");
   assert.equal(settled.report.ngay_kiem_tra, "2026-11-01");
@@ -80,6 +88,9 @@ test("FR-096/187/188 settlement context, detailed deductions, debt offset and pa
   const context = await request(`/api/v1/move-outs/${fresh.contract.ma_hop_dong}/context`, { headers: headers(landlord) });
   assert.equal(context.response.status, 200, JSON.stringify(context.body));
   assert.equal(context.body.data.contract.ma_hop_dong, fresh.contract.ma_hop_dong);
+  const beforeList = await request("/api/v1/move-outs", { headers: headers(landlord) });
+  assert.equal(beforeList.response.status, 200, JSON.stringify(beforeList.body));
+  assert.ok(beforeList.body.data.some((row) => row.ma_hop_dong === fresh.contract.ma_hop_dong));
   assert.equal(context.body.data.latestElectricityReading.loai_chi_so, "DAU_HOP_DONG");
   const forbidden = await request(`/api/v1/move-outs/${fresh.contract.ma_hop_dong}/context`, { headers: headers(fresh.tenantToken) });
   assert.equal(forbidden.response.status, 403);
@@ -100,6 +111,9 @@ test("FR-096/187/188 settlement context, detailed deductions, debt offset and pa
     })),
   });
   assert.equal(settled.response.status, 200, JSON.stringify(settled.body));
+  const afterList = await request("/api/v1/move-outs", { headers: headers(landlord) });
+  assert.equal(afterList.response.status, 200, JSON.stringify(afterList.body));
+  assert.equal(afterList.body.data.some((row) => row.ma_hop_dong === fresh.contract.ma_hop_dong), false);
   assert.ok(Number(settled.body.data.refund) > 0);
   assert.ok(Number(settled.body.data.snapshot.water) > 0);
   assert.ok(Number(settled.body.data.snapshot.proratedRent) > 0);

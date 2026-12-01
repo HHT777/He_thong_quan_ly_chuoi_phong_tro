@@ -351,7 +351,7 @@ export function mountShell(root, currentUser) {
     }
   });
 
-  if (currentUser?.vai_tro === "KHACH_THUE" && (currentUser.mustChangePassword === true || currentUser.bat_buoc_doi_mat_khau === true)) openProfileModal(currentUser, { required: true });
+  if (currentUser?.vai_tro === "KHACH_THUE" && currentUser.mustChangePassword === true) openProfileModal(currentUser, { required: true });
   return root.querySelector("#module-root");
 }
 

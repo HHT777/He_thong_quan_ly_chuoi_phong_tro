@@ -12,6 +12,7 @@ test("KT-07 preview never offers manual fallback for unavailable OCR or a below-
   assert.doesNotMatch(previewMarkup({ ocrStatus: "MANUAL_REQUIRED" }), /<input|nhập tay/);
   assert.match(previewMarkup({ ocrStatus: "RECOGNIZED", ocrValue: '<script>x</script>', canSubmit: false }), /&lt;script/);
   assert.match(previewMarkup({ ocrStatus: "RECOGNIZED", ocrValue: "100", canSubmit: false }), /nhỏ hơn kỳ trước/);
+  assert.match(previewMarkup({ ocrStatus: "RECOGNIZED", ocrValue: "00123", canSubmit: true }), /tối đa 5 số đầu[\s\S]*<output>00123<\/output>/);
 });
 test("KT-07 image validation follows server MIME and byte policy", () => {
   const policy = { mimeTypes: ["image/jpeg", "image/png"], maxBytes: 1024 };
@@ -35,7 +36,7 @@ const policy = { mimeTypes: ["image/jpeg", "image/png"], maxBytes: 10485760 };
 const initial = () => ({ room: { code: "101", buildingName: "Căn A" }, period: "2026-10", submissionWindowOpen: true, previousReading: { value: 0 }, imagePolicy: policy });
 const recognized = () => ({ data: { ocrStatus: "RECOGNIZED", ocrValue: "150", canSubmit: true, uploadToken: "signed-preview" } });
 class Element {
-  constructor() { this.innerHTML = ""; this.textContent = ""; this.isConnected = true; this.disabled = false; this.hidden = false; this.style = {}; this.children = new Map(); this.files = []; }
+  constructor() { this.innerHTML = ""; this.textContent = ""; this.isConnected = true; this.disabled = false; this.hidden = false; this.style = {}; this.classList = { add() {} }; this.children = new Map(); this.files = []; }
   querySelector(selector) { if (!this.children.has(selector)) this.children.set(selector, new Element()); return this.children.get(selector); }
   setAttribute(key, value) { this[key] = value; }
   removeAttribute(key) { delete this[key]; }

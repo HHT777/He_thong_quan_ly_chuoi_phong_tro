@@ -34,11 +34,14 @@ Thử trực tiếp với ảnh do bạn cung cấp: `python run.py <duong-dan-a
 ```json
 {
   "success": true,
-  "ocr_value": "012345",
+  "ocr_value": "01234",
   "error_code": null
 }
 ```
 
 Nếu không tìm được vùng số hoặc OCR không đọc được số, API trả `success: false`;
 `error_code` lần lượt là `METER_DISPLAY_NOT_FOUND` hoặc `OCR_FAILED`.
-Node.js nên kiểm tra `success` và độ dài `ocr_value` trước khi dùng kết quả.
+`ocr_value` giữ đủ 5 chữ số kWh, kể cả số `0` ở đầu. Ô 1/10 nền sáng
+ở cuối mặt số không được đưa vào kết quả. Nếu không nhận đủ 5 ô số,
+API trả `success: false` để Chủ trọ kiểm tra và nhập tay, tránh lưu
+nhầm chữ số thập phân thành chỉ số điện.

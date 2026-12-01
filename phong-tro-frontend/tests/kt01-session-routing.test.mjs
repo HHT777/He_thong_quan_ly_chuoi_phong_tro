@@ -31,8 +31,10 @@ test("KT-01 router replaces forbidden hash without adding a back-button loop and
   assert.match(router, /const target = routeAllowed\(route, context\.user\) \? route : defaultRoute\(context\.user\)/);
   assert.match(router, /history\.replaceState\(null, "",/);
   assert.match(router, /return Boolean\(findTab\(clean\(route\), currentUser\)\)/);
-  assert.match(shell, /api\.get\("\/v1\/notifications\/unread-count"\)/);
-  assert.match(readFileSync(new URL("../src/layout/notification-bell.mjs", import.meta.url), "utf8"), /navigate\("\/notifications\/inbox"\)/);
+  const bell = readFileSync(new URL("../src/layout/notification-bell.mjs", import.meta.url), "utf8");
+  assert.match(shell, /mountNotificationBell\(/);
+  assert.match(bell, /api\.get\("\/v1\/notifications\/unread-count"\)/);
+  assert.match(bell, /navigate\("\/notifications\/inbox"\)/);
   assert.doesNotMatch(shell, /\/tenant\/notifications/);
   assert.match(shell, /href="#\$\{defaultRoute\(currentUser\)\}"/);
   assert.ok(entry.indexOf("await validateSession()") < entry.indexOf("mountShell(root, currentUser)"));

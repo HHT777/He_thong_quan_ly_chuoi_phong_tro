@@ -56,26 +56,100 @@ class DigitPipeline:
             raise OcrPipelineError("METER_DISPLAY_NOT_FOUND")
         return cropped
 
+    @staticmethod
+    def _has_zero_ring(image: np.ndarray, center_x: float, spacing: float,
+                       top: int, bottom: int) -> bool:
+        """Kiểm tra nét khép kín của số 0 ở ô đầu mà YOLO bỏ sót."""
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        half_width = max(8, int(spacing * 0.4))
+        left = max(0, int(center_x) - half_width)
+        right = min(gray.shape[1], int(center_x) + half_width)
+        # Phần dưới vùng crop chứa mũi tên và số chú thích, không thuộc mặt số.
+        roi = gray[max(0, top + 8):min(gray.shape[0], bottom - 12), left:right]
+        if roi.size == 0:
+            return False
+        _, binary = cv2.threshold(roi, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        contours, hierarchy = cv2.findContours(binary, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+        if hierarchy is None:
+            return False
+        min_area = roi.shape[0] * roi.shape[1] * 0.08
+        for index, contour in enumerate(contours):
+            area = cv2.contourArea(contour)
+            if area < min_area:
+                continue
+            child = hierarchy[0][index][2]
+            if child >= 0 and cv2.contourArea(contours[child]) >= area * 0.18:
+                return True
+        return False
+
     def _read_digits(self, cropped_region: np.ndarray) -> str:
-        """Nhận diện digit và ghép chúng theo thứ tự từ trái sang phải."""
+        """Đọc tối đa năm ô số nguyên; bỏ ô thập phân có nền sáng."""
         result = self.digit_model.predict(
             cropped_region, conf=self.conf_digit, verbose=False
         )[0]
         if result.boxes is None or len(result.boxes) == 0:
             raise OcrPipelineError("OCR_FAILED")
 
-        detected_digits: list[tuple[float, str]] = []
+        detected_digits: list[tuple[float, str, float, int, int]] = []
         for box in result.boxes:
-            x1, _, x2, _ = box.xyxy[0].tolist()
+            x1, y1, x2, y2 = box.xyxy[0].tolist()
             class_id = int(box.cls[0])
             label = str(self.digit_model.names[class_id])
-            detected_digits.append(((x1 + x2) / 2, label))
+            if len(label) != 1 or not label.isdigit():
+                continue
+            roi = cropped_region[int(y1):int(y2), int(x1):int(x2)]
+            if roi.size == 0:
+                continue
+            brightness = float(cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY).mean())
+            detected_digits.append(((x1 + x2) / 2, label, brightness, int(y1), int(y2)))
 
         detected_digits.sort(key=lambda digit: digit[0])
-        ocr_value = "".join(label for _, label in detected_digits)
-        if not ocr_value:
+        if not detected_digits:
             raise OcrPipelineError("OCR_FAILED")
-        return ocr_value
+
+        # Ở công tơ cơ, ô 1/10 có nền trắng/đỏ, sáng hơn rõ rệt so với
+        # năm ô kWh nền đen. Không để nó thế chỗ một chữ số nguyên bị mất.
+        if len(detected_digits) >= 5:
+            base_brightness = float(np.median([d[2] for d in detected_digits[:4]]))
+            if detected_digits[-1][2] > base_brightness + 45:
+                detected_digits.pop()
+
+        if len(detected_digits) >= 4:
+            spacing = float(np.median(np.diff([d[0] for d in detected_digits])))
+            for index, (center, label, brightness, top, bottom) in enumerate(detected_digits):
+                if label != "8":
+                    continue
+                # Một số mặt số đang chuyển bánh số làm YOLO nhìn số 2
+                # thành số 8. Đọc lại riêng ô đó với viền đen rộng hơn.
+                half_width = max(8, int(spacing * 0.46))
+                digit = cropped_region[max(0, top - 9):min(cropped_region.shape[0], bottom - 12),
+                                       max(0, int(center) - half_width):min(cropped_region.shape[1], int(center) + half_width)]
+                if digit.size == 0:
+                    continue
+                border = max(20, int(digit.shape[0] * 0.55))
+                isolated = cv2.copyMakeBorder(digit, border, border, border, border,
+                                              cv2.BORDER_CONSTANT, value=(20, 20, 20))
+                second_result = self.digit_model.predict(isolated, conf=0.3, verbose=False)[0]
+                if second_result.boxes is None or len(second_result.boxes) != 1:
+                    continue
+                second_box = second_result.boxes[0]
+                if (str(self.digit_model.names[int(second_box.cls[0])]) == "2"
+                        and float(second_box.conf[0]) >= 0.3):
+                    detected_digits[index] = (center, "2", brightness, top, bottom)
+
+        if len(detected_digits) == 4:
+            centers = [d[0] for d in detected_digits]
+            spacing = float(np.median(np.diff(centers)))
+            missing_x = centers[0] - spacing
+            if (spacing > 0 and missing_x > spacing * 0.35
+                    and self._has_zero_ring(cropped_region, missing_x, spacing,
+                                            detected_digits[0][3], detected_digits[0][4])):
+                detected_digits.insert(0, (missing_x, "0", 0.0,
+                                           detected_digits[0][3], detected_digits[0][4]))
+
+        if len(detected_digits) < 5:
+            raise OcrPipelineError("OCR_FAILED")
+        return "".join(d[1] for d in detected_digits[:5])
 
     def run_image(self, image: np.ndarray) -> str:
         """Chạy OCR trên một ảnh OpenCV BGR và trả về dãy số dạng chuỗi."""

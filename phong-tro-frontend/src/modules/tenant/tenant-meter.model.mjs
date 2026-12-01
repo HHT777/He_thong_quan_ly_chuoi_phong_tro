@@ -20,7 +20,7 @@ export function contextMarkup(context) {
 export function previewMarkup(preview) {
   if (preview.ocrStatus !== "RECOGNIZED") return `<p><span class="meter-status meter-status--tu_choi">Chưa đọc được chỉ số</span></p><p>${unavailable}</p>`;
   return `<p><span class="meter-status meter-status--${preview.canSubmit ? "da_xac_nhan" : "tu_choi"}">${preview.canSubmit ? "Nhận dạng thành công" : "Chỉ số chưa hợp lệ"}</span></p>
-    <dl class="contract-detail-grid"><div><dt>Chỉ số đọc từ ảnh (kWh)</dt><dd><output>${escapeHtml(preview.ocrValue)}</output></dd></div></dl>
+    <dl class="contract-detail-grid"><div><dt>Chỉ số đọc từ ảnh (tối đa 5 số đầu, kWh)</dt><dd><output>${escapeHtml(preview.ocrValue)}</output></dd></div></dl>
     ${preview.canSubmit ? "" : "<p>Chỉ số nhỏ hơn kỳ trước. Vui lòng tải ảnh khác hoặc liên hệ Chủ trọ.</p>"}`;
 }
 export function imagePolicyLabel(policy) {

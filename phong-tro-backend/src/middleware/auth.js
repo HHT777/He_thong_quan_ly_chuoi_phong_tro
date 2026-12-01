@@ -25,9 +25,12 @@ const authMiddleware = async (req, res, next) => {
         || !decoded.passwordFingerprint || decoded.passwordFingerprint !== authService.passwordFingerprint(account.mat_khau)) {
         return res.status(401).json({ success: false, message: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn" });
       }
-      req.user = { ...decoded, ten_dang_nhap: account.ten_dang_nhap, bat_buoc_doi_mat_khau: account.bat_buoc_doi_mat_khau, ma_khach_thue: tenantId };
+      const mustChangePassword = decoded.mustChangePassword === true
+        && await authService.mustChangeTenantPassword(account);
+      req.user = { ...decoded, ten_dang_nhap: account.ten_dang_nhap,
+        bat_buoc_doi_mat_khau: mustChangePassword, mustChangePassword, ma_khach_thue: tenantId };
       delete req.user.passwordFingerprint;
-      if (decoded.mustChangePassword === true) {
+      if (mustChangePassword) {
         const route = `${req.baseUrl || ""}${req.path || ""}`;
         if (!((req.method === "GET" && route === "/api/auth/profile") || (req.method === "PATCH" && route === "/api/v1/account/password"))) {
           return res.status(403).json({ success: false, code: "PASSWORD_CHANGE_REQUIRED", message: "Cần đổi mật khẩu trước khi tiếp tục" });

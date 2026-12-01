@@ -3,6 +3,20 @@ export function validateSetting(row, raw) {
     if (!row.domain.options.includes(raw)) throw new Error("Múi giờ không hợp lệ.");
     return raw;
   }
+  if (row.type === "boolean") {
+    if (raw === true || raw === "true") return true;
+    if (raw === false || raw === "false") return false;
+    throw new Error("Vui lòng chọn Bật hoặc Tắt.");
+  }
+  if (row.type === "buildingIds") {
+    if (!Array.isArray(raw) && typeof raw !== "string") throw new Error("Danh sách mã căn không hợp lệ.");
+    const ids = Array.isArray(raw) ? raw : raw.trim().split(/[\s,]+/).filter(Boolean);
+    if (ids.length > 1000 || ids.some((id) => typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id)) || new Set(ids).size !== ids.length) {
+      throw new Error("Danh sách mã căn phải hợp lệ và không trùng.");
+    }
+    return ids;
+  }
+  if (row.type !== "integer") throw new Error("Loại cấu hình không được hỗ trợ.");
   const text = String(raw).trim();
   if (!/^(0|[1-9]\d*)$/.test(text)) throw new Error("Vui lòng nhập số nguyên hợp lệ.");
   const value = Number(text);

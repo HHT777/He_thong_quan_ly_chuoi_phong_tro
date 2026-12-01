@@ -185,8 +185,11 @@ async function callOcr(filePath) {
     form.append("file", new File([fs.readFileSync(filePath)], path.basename(filePath), { type: path.extname(filePath).toLowerCase() === ".png" ? "image/png" : "image/jpeg" }));
     const response = await fetch(`${process.env.OCR_BASE_URL || "http://127.0.0.1:8000"}/ocr`, { method: "POST", body: form, signal: controller.signal });
     const body = await response.json().catch(() => null);
-    if (!response.ok || body?.success !== true || !/^\d+$/.test(body.ocr_value || "")) throw Object.assign(new Error("OCR_FAILED"), { code: "OCR_FAILED" });
-    return { status: "RECOGNIZED", rawValue: body.ocr_value, numericValue: Number(body.ocr_value) };
+    const recognizedDigits = String(body?.ocr_value ?? "");
+    if (!response.ok || body?.success !== true || !/^\d+$/.test(recognizedDigits)) throw Object.assign(new Error("OCR_FAILED"), { code: "OCR_FAILED" });
+    // Keep the first five OCR digits so previews and saved readings use the same value.
+    const readingDigits = recognizedDigits.slice(0, 5);
+    return { status: "RECOGNIZED", rawValue: readingDigits, numericValue: Number(readingDigits) };
   } catch (error) {
     const code = error.name === "AbortError" ? "OCR_TIMEOUT" : error.code === "OCR_FAILED" ? "OCR_FAILED" : "OCR_UNAVAILABLE";
     const message = code === "OCR_FAILED" ? "Không đọc được chỉ số từ ảnh. Vui lòng nhập tay hoặc thử ảnh rõ hơn." : "Dịch vụ OCR không sẵn sàng. Vui lòng nhập tay.";

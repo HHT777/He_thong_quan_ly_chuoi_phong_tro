@@ -29,6 +29,18 @@ test("FR-065 OCR read and timeout have deterministic fallback statuses", async (
   } finally { global.fetch = original; }
 });
 
+test("FR-065 OCR keeps only the first five digits for both meter previews and submission tokens", async () => {
+  const original = global.fetch;
+  try {
+    global.fetch = async () => ({ ok: true, json: async () => ({ success: true, ocr_value: "123456" }) });
+    assert.deepEqual(await service.callOcr(path.resolve(__dirname, "../package.json")),
+      { status: "RECOGNIZED", rawValue: "12345", numericValue: 12345 });
+    global.fetch = async () => ({ ok: true, json: async () => ({ success: true, ocr_value: "001239" }) });
+    assert.deepEqual(await service.callOcr(path.resolve(__dirname, "../package.json")),
+      { status: "RECOGNIZED", rawValue: "00123", numericValue: 123 });
+  } finally { global.fetch = original; }
+});
+
 test("FR-065 distinguishes an unreadable image from an offline OCR service", async () => {
   const original = global.fetch;
   try {

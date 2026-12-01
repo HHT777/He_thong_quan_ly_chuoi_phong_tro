@@ -1,10 +1,22 @@
 const jwt = require("jsonwebtoken");
 const crypto = require("node:crypto");
-const { TaiKhoan, KhachThue } = require("../models");
+const { TaiKhoan, KhachThue, AuditLog } = require("../models");
 const sequelize = require("../config/database");
 const { writeAuditLog } = require("./auditLog.service");
 
 class AuthService {
+  async mustChangeTenantPassword(account, authenticatedPassword) {
+    if (account?.vai_tro !== "KHACH_THUE" || account.bat_buoc_doi_mat_khau !== true) return false;
+    const temporaryPassword = authenticatedPassword === undefined
+      ? await account.checkPassword("1") : authenticatedPassword === "1";
+    if (!temporaryPassword) return false;
+    const reset = await AuditLog.findOne({
+      where: { action: "ACCOUNT_PASSWORD_RESET", entity_type: "TaiKhoan", entity_id: String(account.ma_tai_khoan) },
+      attributes: ["id"],
+    });
+    return Boolean(reset);
+  }
+
   passwordFingerprint(passwordHash) {
     return crypto.createHmac("sha256", process.env.JWT_SECRET).update(passwordHash).digest("hex").slice(0, 16);
   }
@@ -15,7 +27,7 @@ class AuthService {
       ten_dang_nhap: account.ten_dang_nhap,
       vai_tro: "KHACH_THUE",
       ma_khach_thue: tenantId,
-      bat_buoc_doi_mat_khau: account.bat_buoc_doi_mat_khau,
+      bat_buoc_doi_mat_khau: mustChangePassword,
       mustChangePassword,
       passwordFingerprint: this.passwordFingerprint(account.mat_khau),
     };
@@ -78,7 +90,7 @@ class AuthService {
     if (taiKhoan.vai_tro === "KHACH_THUE") return this.issueTenantSession(
       taiKhoan,
       taiKhoan.khachThue?.ma_khach_thue || null,
-      taiKhoan.bat_buoc_doi_mat_khau === true || mat_khau === "1",
+      await this.mustChangeTenantPassword(taiKhoan, mat_khau),
     );
 
     // Generate token
@@ -126,7 +138,7 @@ class AuthService {
         mat_khau: data.mat_khau,
         vai_tro: "KHACH_THUE",
         trang_thai: "HOAT_DONG",
-        bat_buoc_doi_mat_khau: true,
+        bat_buoc_doi_mat_khau: false,
       }, { transaction });
       const tenant = await KhachThue.create({
         ho_ten: data.ho_ten,
@@ -164,11 +176,12 @@ class AuthService {
     }
 
     if (taiKhoan.vai_tro === "KHACH_THUE") {
+      const mustChangePassword = await this.mustChangeTenantPassword(taiKhoan);
       return {
         ma_tai_khoan: taiKhoan.ma_tai_khoan, ten_dang_nhap: taiKhoan.ten_dang_nhap,
         vai_tro: taiKhoan.vai_tro, trang_thai: taiKhoan.trang_thai,
-        bat_buoc_doi_mat_khau: taiKhoan.bat_buoc_doi_mat_khau,
-        mustChangePassword: taiKhoan.bat_buoc_doi_mat_khau === true,
+        bat_buoc_doi_mat_khau: mustChangePassword,
+        mustChangePassword,
         khachThue: taiKhoan.khachThue && {
           ma_khach_thue: taiKhoan.khachThue.ma_khach_thue,
           ho_ten: taiKhoan.khachThue.ho_ten,

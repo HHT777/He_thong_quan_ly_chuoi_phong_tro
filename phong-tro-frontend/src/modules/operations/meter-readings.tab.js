@@ -208,13 +208,13 @@ export default {
           const preview = (await context.api.postForm("/v1/meter-readings/ocr-previews", body)).data;
           if (request !== previewRequest) return;
           token = preview.uploadToken;
-          if (preview.suggestedReading != null) form.elements.readingValue.value = preview.suggestedReading;
+          if (preview.ocrValue != null) form.elements.readingValue.value = preview.ocrValue;
           else form.elements.readingValue.value = "";
           const warning = preview.warnings?.[0];
           const fallback = warning?.code === "OCR_UNAVAILABLE" ? "Không kết nối được OCR. Bạn có thể nhập chỉ số thủ công."
             : warning?.code === "OCR_TIMEOUT" ? "OCR hết thời gian. Thử lại hoặc nhập chỉ số thủ công."
               : "Không đọc được ảnh. Thử ảnh rõ hơn hoặc nhập chỉ số thủ công.";
-          form.querySelector("[data-preview-result]").textContent = preview.ocrStatus === "MANUAL_REQUIRED" ? `${fallback} Chỉ số trước: ${preview.previousReading}.` : `OCR gợi ý ${preview.suggestedReading}; chỉ số trước ${preview.previousReading}.`;
+          form.querySelector("[data-preview-result]").textContent = preview.ocrStatus === "MANUAL_REQUIRED" ? `${fallback} Chỉ số trước: ${preview.previousReading}.` : `OCR đọc ${preview.ocrValue} (chỉ lấy tối đa 5 số đầu); chỉ số trước ${preview.previousReading}.`;
         } catch (error) { if (request === previewRequest) { token = null; form.querySelector("[data-preview-result]").textContent = ""; message.textContent = error.message; } } finally { button.disabled = !filters.elements.roomId.value; }
       });
       form.addEventListener("submit", async (event) => {
