@@ -17,7 +17,12 @@ const integer = (value, name, { negative = false } = {}) => {
   return value;
 };
 
-export function formatVnd(value) { return `${MONEY.format(integer(value, "VND", { negative: true }))} đ`; }
+const amount = (value, name, { negative = false } = {}) => {
+  if (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER || (!negative && value < 0)) throw new TypeError(`Invalid ${name}`);
+  return value;
+};
+
+export function formatVnd(value) { return `${MONEY.format(amount(value, "VND", { negative: true }))} đ`; }
 export function formatBusinessDate(value) {
   if (typeof value !== "string" || !/^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])/.test(value)) return "—";
   return `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}`;
@@ -30,8 +35,8 @@ export function readInsights(response) {
       !Array.isArray(data.occupancyByBuilding) || !Array.isArray(data.tasks) || data.tasks.length !== TASK_ORDER.length) throw new TypeError("Invalid dashboard insights");
   const cashflow6m = data.cashflow6m.map((row) => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(row.month || "")) throw new TypeError("Invalid cashflow month");
-    return { month: row.month, totalRevenue: integer(row.totalRevenue, "totalRevenue"),
-      totalExpenses: integer(row.totalExpenses, "totalExpenses"), profit: integer(row.profit, "profit", { negative: true }),
+    return { month: row.month, totalRevenue: amount(row.totalRevenue, "totalRevenue"),
+      totalExpenses: amount(row.totalExpenses, "totalExpenses"), profit: amount(row.profit, "profit", { negative: true }),
       unassignedExpenses: row.unassignedExpenses };
   });
   if (cashflow6m[5].month !== data.period || new Set(cashflow6m.map((row) => row.month)).size !== 6) throw new TypeError("Invalid cashflow period");
