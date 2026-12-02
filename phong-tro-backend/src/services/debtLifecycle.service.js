@@ -58,11 +58,14 @@ async function processOne(id, local, config, now, userId) {
     return { billId: id, events };
   });
 }
-async function run({ now = new Date(), actorId: explicitActor } = {}) {
+async function run({ now = new Date(), actorId: explicitActor, requester } = {}) {
   const config = await getPersistedSystemConfig(); const local = localParts(now, config.timezone); const userId = await actorId(explicitActor);
   if (!userId) throw Object.assign(new Error("Không có tài khoản chủ trọ cho tác vụ"), { status: 409, code: "CRON_ACTOR_NOT_FOUND" });
+  const buildingIds = requester ? await getOwnedBuildingIds(requester) : null;
+  const include = buildingIds ? [{ model: HopDong, as: "hopDong", required: true, attributes: [],
+    include: [{ model: PhongTro, as: "phongTro", required: true, attributes: [], where: { ma_can: { [Op.in]: buildingIds } } }] }] : undefined;
   return withNamedLock(`qlpt:debt:${local.year}-${local.month}-${local.day}`, async () => {
-    const rows = await ThanhToan.findAll({ where: { loai_thanh_toan: "DINH_KY", da_gui: true }, attributes: ["ma_thanh_toan", "nam", "thang"] });
+    const rows = await ThanhToan.findAll({ where: { loai_thanh_toan: "DINH_KY", da_gui: true }, attributes: ["ma_thanh_toan", "nam", "thang"], include });
     const minimum = earliestPeriod(local, config.billingCronLookbackMonths); const eligible = rows.filter((row) => periodKey(row.nam, row.thang) >= minimum && periodKey(row.nam, row.thang) <= periodKey(local.year, local.month));
     const processed = []; const errors = [];
     for (const row of eligible) {

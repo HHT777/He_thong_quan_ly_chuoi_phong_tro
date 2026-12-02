@@ -10,7 +10,7 @@ const tenantName = (row) => row.thanhToan?.hopDong?.khachThue?.ho_ten || "Không
 const roomOf = (row) => row.thanhToan?.hopDong?.phongTro;
 const buildingOf = (row) => roomOf(row)?.canTro;
 const labelOf = (row) => `${tenantName(row)} · Phòng ${roomOf(row)?.so_phong || "không xác định"}`;
-const noteOf = (row) => row.khoanThu?.ghi_chu || row.ly_do_huy || "Không có ghi chú";
+const noteOf = (row) => row.khoanThu?.ghi_chu || "Không có ghi chú";
 const currentDate = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 
 async function allPages(api, base) {
@@ -22,7 +22,7 @@ async function allPages(api, base) {
   }
 }
 
-function openPaymentDrawer(row, { confirm, cancel }) {
+function openPaymentDrawer(row, { confirm, cancel, api }) {
   const previous = document.activeElement;
   const overlay = document.createElement("div");
   const badge = paymentBadge(row);
@@ -37,21 +37,84 @@ function openPaymentDrawer(row, { confirm, cancel }) {
       <div><dt>Trạng thái</dt><dd><span class="payment-badge payment-badge--${badge.tone}">${badge.icon} ${badge.label}</span></dd></div>
       <div><dt>Nguồn</dt><dd>${row.nguon_thanh_toan === "KHAU_TRU_COC" ? "Khấu trừ cọc" : "Thu tiền"}</dd></div>
       <div><dt>Kỳ phiếu</dt><dd>${escapeHtml(period)}</dd></div><div><dt>Ghi chú</dt><dd>${escapeHtml(noteOf(row))}</dd></div>
-      <div><dt>Minh chứng</dt><dd>${row.minh_chung_url ? "Có minh chứng; chưa có đường tải an toàn" : "Chưa có minh chứng"}</dd></div></dl>
+      ${row.trang_thai_xac_nhan === "DA_HUY" ? `<div><dt>Lý do hủy</dt><dd>${escapeHtml(row.ly_do_huy || "Không có thông tin")}</dd></div>
+      <div><dt>Người hủy (mã tài khoản)</dt><dd>${escapeHtml(row.nguoi_huy_id || "Không xác định")}</dd></div>
+      <div><dt>Thời điểm hủy</dt><dd>${escapeHtml(paymentDate(row.ngay_huy))}</dd></div>` : ""}
+      <div><dt>Minh chứng</dt><dd>${row.minh_chung_url ? '<button type="button" class="btn btn--secondary" data-evidence>Xem ảnh minh chứng</button>' : "Chưa có minh chứng"}</dd></div></dl>
+      <p data-evidence-status role="status" hidden></p><img class="payment-evidence-image" data-evidence-image alt="Ảnh minh chứng thanh toán" hidden>
+      <button type="button" class="btn btn--secondary" data-close-evidence hidden>Đóng ảnh</button>
     </div><footer>${canConfirm(row) ? '<button class="btn btn--primary" data-confirm>Xác nhận minh chứng</button>' : ""}${canCancel(row) ? '<button class="btn btn--secondary" data-cancel>Hủy giao dịch…</button>' : ""}</footer>
   </aside>`;
-  const close = () => { document.removeEventListener("keydown", onKeydown); overlay.remove(); previous?.focus?.(); };
+  let imageUrl;
+  const viewEvidence = overlay.querySelector("[data-evidence]");
+  const closeEvidence = overlay.querySelector("[data-close-evidence]");
+  const image = overlay.querySelector("[data-evidence-image]");
+  const evidenceStatus = overlay.querySelector("[data-evidence-status]");
+  const resetEvidence = () => {
+    if (imageUrl) {
+      URL.revokeObjectURL(imageUrl);
+      imageUrl = undefined;
+    }
+    image.onerror = null;
+    image.removeAttribute("src");
+    image.hidden = closeEvidence.hidden = evidenceStatus.hidden = true;
+    if (viewEvidence) viewEvidence.hidden = false;
+  };
+  closeEvidence.addEventListener("click", () => {
+    resetEvidence();
+    viewEvidence?.focus();
+  });
+  const close = () => {
+    resetEvidence();
+    document.removeEventListener("keydown", onKeydown);
+    overlay.remove();
+    previous?.focus?.();
+  };
   const onKeydown = (event) => {
+    if (!overlay.contains(document.activeElement)) return;
     if (event.key === "Escape") close();
     if (event.key !== "Tab") return;
-    const focusable = [...overlay.querySelectorAll("button:not([disabled])")];
+    const focusable = [...overlay.querySelectorAll("button:not([disabled]):not([hidden])")];
     const first = focusable[0]; const last = focusable.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   };
   overlay.addEventListener("click", (event) => { if (event.target === overlay || event.target.closest("[data-close]")) close(); });
-  overlay.querySelector("[data-confirm]")?.addEventListener("click", () => confirm(row, close));
+  overlay.querySelector("[data-confirm]")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try { await confirm(row, close); } finally { button.disabled = false; }
+  });
   overlay.querySelector("[data-cancel]")?.addEventListener("click", () => cancel(row, close));
+  viewEvidence?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    evidenceStatus.hidden = false;
+    evidenceStatus.textContent = "Đang tải ảnh minh chứng…";
+    try {
+      const { blob } = await api.getBlob(`/v1/payments/${encodeURIComponent(row.ma_giao_dich)}/evidence`);
+      if (!overlay.isConnected) return;
+      if (!["image/jpeg", "image/png"].includes(blob.type)) throw new Error("Tệp minh chứng không phải ảnh hợp lệ.");
+      imageUrl = URL.createObjectURL(blob);
+      image.onerror = () => {
+        const restoreFocus = document.activeElement === closeEvidence;
+        resetEvidence();
+        evidenceStatus.hidden = false;
+        evidenceStatus.textContent = "Không thể hiển thị ảnh minh chứng.";
+        if (restoreFocus) button.focus();
+      };
+      image.src = imageUrl;
+      image.hidden = false;
+      button.hidden = true;
+      evidenceStatus.hidden = true;
+      closeEvidence.hidden = false;
+      closeEvidence.focus({ preventScroll: true });
+    } catch (error) {
+      evidenceStatus.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
   document.addEventListener("keydown", onKeydown);
   document.body.append(overlay);
   overlay.querySelector("[data-close]").focus();
@@ -122,7 +185,33 @@ export default {
     const saveUrl = () => { const url = new URL(window.location.href); const query = new URLSearchParams(); if (state.building !== "ALL") query.set("building", state.building); if (state.status !== "ALL") query.set("status", state.status); if (state.fromDate) query.set("from", state.fromDate); if (state.toDate) query.set("to", state.toDate); if (state.page > 1) query.set("page", String(state.page)); url.hash = `/finance/payments${query.size ? `?${query}` : ""}`; history.replaceState(null, "", url); };
     const cancel = (row, close) => openFormModal({ title: "Hủy giao dịch", fieldErrors: true, submitLabel: "Hủy giao dịch", fields: [{ name: "reason", label: "Lý do (công nợ và khoản thu sẽ cập nhật lại)", type: "textarea", required: true }], validate: ({ reason }) => ({ errors: reason.trim() ? {} : { reason: "Nhập lý do hủy." } }), submit: async ({ reason }) => { await context.api.post(`/v1/payments/${encodeURIComponent(row.ma_giao_dich)}/cancel`, { reason: reason.trim() }); close?.(); showToast(`Đã hủy giao dịch của ${tenantName(row)}.`, "success"); await refresh(); } });
     const confirm = async (row, close) => { if (!await confirmAction(`Xác nhận minh chứng của ${tenantName(row)}? Số tiền sẽ được ghi nhận và công nợ cập nhật.`)) return; try { await context.api.post(paymentPath(row), {}); state.selected.delete(row.ma_giao_dich); close?.(); showToast(`Đã xác nhận minh chứng của ${tenantName(row)}.`, "success"); await refresh(); } catch (error) { showToast(error.message, "error"); } };
-    const selectionBar = () => { const target = root.querySelector("[data-selection]"); if (!target) return; target.innerHTML = state.selected.size ? `<span>Đã chọn ${state.selected.size} giao dịch</span><button class="btn btn--primary" data-confirm-selected>Xác nhận đã chọn</button><button class="btn btn--secondary" data-clear-selected>Bỏ chọn</button>` : ""; target.hidden = !state.selected.size; target.querySelector("[data-clear-selected]")?.addEventListener("click", () => { state.selected.clear(); render(); }); target.querySelector("[data-confirm-selected]")?.addEventListener("click", async (event) => { const ids = state.rows.filter((row) => state.selected.has(row.ma_giao_dich) && canConfirm(row)); if (!ids.length) return; if (!await confirmAction(`Xác nhận ${ids.length} minh chứng? Số tiền được ghi nhận và công nợ của từng phiếu sẽ cập nhật.`)) return; event.currentTarget.disabled = true; let success = 0; const failures = []; for (const row of ids) { try { await context.api.post(paymentPath(row), {}); state.selected.delete(row.ma_giao_dich); success += 1; } catch (error) { failures.push(`${labelOf(row)}: ${error.message}`); } } showToast(`Đã xác nhận ${success}/${ids.length}; thất bại ${failures.length}.${failures.length ? ` ${failures.join("; ")}` : ""}`, failures.length ? "error" : "success"); await refresh(); }); };
+    const selectionBar = () => {
+      const target = root.querySelector("[data-selection]");
+      if (!target) return;
+      target.innerHTML = state.selected.size ? `<span>Đã chọn ${state.selected.size} giao dịch</span><button class="btn btn--primary" data-confirm-selected>Xác nhận đã chọn</button><button class="btn btn--secondary" data-clear-selected>Bỏ chọn</button>` : "";
+      target.hidden = !state.selected.size;
+      target.querySelector("[data-clear-selected]")?.addEventListener("click", () => { state.selected.clear(); render(); });
+      target.querySelector("[data-confirm-selected]")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        const rows = state.rows.filter((row) => state.selected.has(row.ma_giao_dich) && canConfirm(row));
+        if (!rows.length) return;
+        button.disabled = true;
+        try {
+          if (!await confirmAction(`Xác nhận ${rows.length} minh chứng? Số tiền được ghi nhận và công nợ của từng phiếu sẽ cập nhật.`)) return;
+          let success = 0;
+          const failures = [];
+          for (const row of rows) {
+            try {
+              await context.api.post(paymentPath(row), {});
+              state.selected.delete(row.ma_giao_dich);
+              success++;
+            } catch (error) { failures.push(`${labelOf(row)}: ${error.message}`); }
+          }
+          showToast(`Đã xác nhận ${success}/${rows.length}; thất bại ${failures.length}.${failures.length ? ` ${failures.join("; ")}` : ""}`, failures.length ? "error" : "success");
+          await refresh();
+        } finally { button.disabled = false; }
+      });
+    };
     const render = () => {
       const start = state.total ? (state.page - 1) * 20 + 1 : 0; const end = Math.min(state.page * 20, state.total);
       const rows = state.rows.map((row) => { const badge = paymentBadge(row); const name = tenantName(row); const location = `Phòng ${roomOf(row)?.so_phong || "không xác định"} · ${buildingOf(row)?.ten_can || "Không xác định"}`; const note = noteOf(row); const id = escapeHtml(row.ma_giao_dich); const select = canConfirm(row) ? `<input type="checkbox" data-select="${id}" aria-label="Chọn giao dịch của ${escapeHtml(name)}" ${state.selected.has(row.ma_giao_dich) ? "checked" : ""}>` : ""; const status = `<span class="payment-badge payment-badge--${badge.tone}">${badge.icon} ${badge.label}</span>${row.nguon_thanh_toan === "KHAU_TRU_COC" ? '<small class="payment-source">Khấu trừ cọc</small>' : ""}`; return `<tr class="${canConfirm(row) ? "payment-row--pending" : ""}" data-row="${id}" tabindex="0"><td>${select}</td><td><strong title="${escapeHtml(name)}">${escapeHtml(ellipsis(name, 38))}</strong><small title="${escapeHtml(location)}">${escapeHtml(ellipsis(location, 44))}</small></td><td class="payment-amount">${escapeHtml(paymentMoney(row.so_tien))}</td><td>${escapeHtml(paymentDate(row.thoi_diem_ghi_nhan))}</td><td>${status}</td><td class="payment-note" title="${escapeHtml(note)}">${escapeHtml(ellipsis(note, 36))}</td><td>${canConfirm(row) ? `<button class="btn btn--secondary" data-open="${id}">Xác nhận</button>` : `<details class="payment-menu"><summary aria-label="Thao tác với giao dịch của ${escapeHtml(name)}">⋯</summary><button data-open="${id}">Xem chi tiết</button>${canCancel(row) ? `<button data-cancel="${id}">Hủy giao dịch…</button>` : ""}</details>`}</td></tr>`; }).join("");
@@ -148,9 +237,23 @@ export default {
       root.querySelector("[data-select-all]").onchange = (event) => { state.rows.filter(canConfirm).forEach((row) => event.target.checked ? state.selected.add(row.ma_giao_dich) : state.selected.delete(row.ma_giao_dich)); render(); };
       root.querySelectorAll("[data-select]").forEach((input) => { input.onchange = () => { if (input.checked) state.selected.add(input.dataset.select); else state.selected.delete(input.dataset.select); selectionBar(); }; });
       const find = (id) => state.rows.find((row) => row.ma_giao_dich === id);
-      root.querySelectorAll("[data-open]").forEach((button) => { button.onclick = (event) => { event.stopPropagation(); const row = find(button.dataset.open); if (row) openPaymentDrawer(row, { confirm, cancel }); }; });
-      root.querySelectorAll("[data-cancel]").forEach((button) => { button.onclick = (event) => { event.stopPropagation(); const row = find(button.dataset.cancel); if (row && canCancel(row)) cancel(row); }; });
-      root.querySelectorAll("[data-row]").forEach((tr) => { tr.onclick = (event) => { if (event.target.closest("button,input,details,summary")) return; const row = find(tr.dataset.row); if (row) openPaymentDrawer(row, { confirm, cancel }); }; tr.onkeydown = (event) => { if (event.target === tr && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); tr.click(); } }; });
+      const drawer = (row) => openPaymentDrawer(row, { confirm, cancel, api: context.api });
+      root.querySelectorAll(".payment-menu").forEach((menu) => {
+        menu.addEventListener("toggle", () => {
+          if (!menu.open || !menu.isConnected) return;
+          root.querySelectorAll(".payment-menu[open]").forEach((other) => { if (other !== menu) other.open = false; });
+          const closeOutside = (event) => {
+            if (menu.open && menu.isConnected && menu.contains(event.target)) return;
+            menu.open = false;
+            document.removeEventListener("click", closeOutside, true);
+          };
+          document.addEventListener("click", closeOutside, true);
+          menu.addEventListener("toggle", () => document.removeEventListener("click", closeOutside, true), { once: true });
+        });
+      });
+      root.querySelectorAll("[data-open]").forEach((button) => { button.onclick = (event) => { event.stopPropagation(); const menu = button.closest(".payment-menu"); if (menu) menu.open = false; const row = find(button.dataset.open); if (row) drawer(row); }; });
+      root.querySelectorAll("[data-cancel]").forEach((button) => { button.onclick = (event) => { event.stopPropagation(); const menu = button.closest(".payment-menu"); if (menu) menu.open = false; const row = find(button.dataset.cancel); if (row && canCancel(row)) cancel(row); }; });
+      root.querySelectorAll("[data-row]").forEach((tr) => { tr.onclick = (event) => { if (event.target.closest("button,input,details,summary")) return; const row = find(tr.dataset.row); if (row) drawer(row); }; tr.onkeydown = (event) => { if (event.target === tr && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); tr.click(); } }; });
     };
     const refresh = async () => {
       state.controller?.abort(); const controller = new AbortController(); state.controller = controller; const sequence = ++state.sequence;

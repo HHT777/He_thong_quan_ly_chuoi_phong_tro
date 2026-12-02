@@ -163,7 +163,14 @@ const DeXuatBanCungPhong = sequelize.define("DeXuatBanCungPhong", {
 }, opts("DeXuatBanCungPhong"));
 const GiaoDichThanhToan = sequelize.define("GiaoDichThanhToan", {
   ma_giao_dich: id("maGiaoDich"), so_tien: money("soTien", true), thoi_diem_ghi_nhan: { type: DataTypes.DATE, field: "thoiDiemGhiNhan", allowNull: false, defaultValue: DataTypes.NOW },
-  minh_chung_url: { type: DataTypes.STRING(500), field: "minhChungUrl", allowNull: true }, trang_thai_xac_nhan: { type: DataTypes.STRING(30), field: "trangThaiXacNhan", allowNull: false },
+  minh_chung_url: {
+    type: DataTypes.STRING(500), field: "minhChungUrl", allowNull: true,
+    get() {
+      return this.getDataValue("minh_chung_url")
+        ? `/v1/payments/${encodeURIComponent(this.getDataValue("ma_giao_dich"))}/evidence` : null;
+    },
+  },
+  trang_thai_xac_nhan: { type: DataTypes.STRING(30), field: "trangThaiXacNhan", allowNull: false },
   thoi_diem_xac_nhan: { type: DataTypes.DATE, field: "thoiDiemXacNhan", allowNull: true }, ly_do_huy: { type: DataTypes.STRING(1000), field: "lyDoHuy", allowNull: true },
   ngay_huy: { type: DataTypes.DATE, field: "ngayHuy", allowNull: true }, nguoi_huy_id: ref("nguoiHuyId", true), ma_thanh_toan: ref("maThanhToan"),
   nguon_thanh_toan: { type: DataTypes.STRING(30), field: "nguonThanhToan", allowNull: false, defaultValue: "THU_TIEN" },

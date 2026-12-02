@@ -77,7 +77,22 @@ function validateLogin(name, value) {
   return value;
 }
 
-async function resetAndSeed(databaseName) {
+async function copyDemoSeedImages(connection, seed, uploads) {
+  const image = fs.readFileSync(path.join(__dirname, "demo-seed-image.jpg"));
+  const references = new Set(seed.match(/\/demo\/images\/[\w-]+\.jpg\b/g) || []);
+  uploads.mkdir(uploads.resolve("demo", "images"));
+  for (const reference of references) {
+    uploads.writeFile(uploads.resolve("demo", "images", path.basename(reference)), image);
+  }
+  // The protected evidence endpoint resolves historical references by payment UUID.
+  const [payments] = await connection.query("SELECT maGiaoDich, minhChungUrl FROM GiaoDichThanhToan WHERE minhChungUrl LIKE '/demo/images/%'");
+  uploads.mkdir(uploads.resolve("payment-evidence"));
+  for (const { maGiaoDich, minhChungUrl } of payments) {
+    if (references.has(minhChungUrl)) uploads.writeFile(uploads.resolve("payment-evidence", maGiaoDich), image);
+  }
+}
+
+async function resetAndSeed(databaseName, uploads) {
   const admin = await mysql.createConnection(connectionOptions());
   const escapedName = `\`${databaseName}\``;
   assertAuthorizedDatabaseTarget(databaseName, "DROP");
@@ -93,6 +108,7 @@ async function resetAndSeed(databaseName) {
     .replace(/^create database[^;]+;\s*$/gim, "")
     .replace(/^use\s+`[^`]+`;\s*$/gim, "");
   await connection.query(seed);
+  await copyDemoSeedImages(connection, seed, uploads);
 
   const credentials = [
     ["CHU_TRO", validateLogin("TEST_LANDLORD_USERNAME", required("TEST_LANDLORD_USERNAME")), required("TEST_LANDLORD_PASSWORD")],
@@ -162,7 +178,7 @@ async function runIntegration() {
   });
   let server;
   try {
-    await resetAndSeed(databaseName);
+    await resetAndSeed(databaseName, createUploadContext({ root: uploadDir, mode: "test", sessionRoot: uploadDir }));
     if (process.env.TEST_CHECK_SEED_INVARIANTS === "true") {
       console.log(`[INVARIANTS seed] name=${databaseName} host=${env.DB_HOST} port=${env.DB_PORT}`);
       const seedInvariant = spawnSync(process.execPath, ["scripts/check-invariants.js"], { cwd: root, env, stdio: "inherit" });

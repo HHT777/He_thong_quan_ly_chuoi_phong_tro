@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { summaryMarkup, billsMarkup, postDebtMarkup, billDetailMarkup, paymentsMarkup, billListPath, paymentListPath, requestLoader } from "../src/modules/tenant/tenant-billing.model.mjs";
+import { summaryMarkup, billsMarkup, postDebtMarkup, billDetailMarkup, paymentsMarkup, canSubmitEvidence, billListPath, paymentListPath, requestLoader } from "../src/modules/tenant/tenant-billing.model.mjs";
+import { evidenceAmount } from "../src/modules/tenant/tenant-payment-evidence.js";
 const bill = { ma_thanh_toan: "bill-a", thang: 10, nam: 2026, loai_thanh_toan: "DINH_KY", trang_thai: "THANH_TOAN_MOT_PHAN", tong_phai_tra: 1000, tong_da_thanh_toan: 350, so_tien_con_no: 650, hopDong: { phongTro: { so_phong: "A1", gia_thue: 9999999 } }, chiTiets: [] };
 const summary = { businessDate: "2026-10-06", currentPeriod: "2026-10", current: { totalDue: 1000, cashReceived: 300, depositOffset: 50, settledAmount: 350, remainingAmount: 650, pendingCount: 1 }, oldDebt: { remainingAmount: 400 }, totalRemainingDue: 7123, isOverdue: true, postLiquidationDebt: { remainingAmount: 200, bills: [] } };
 
@@ -72,10 +73,54 @@ test("KT-05 loader leaves protected 401 to the shared session and ignores result
   assert.equal(errors, 0); assert.equal(ready, 0);
 });
 
-test("KT-05 tenant view only reads APIs, has no financial arithmetic or payment/upload actions", () => {
+test("KT-05 tenant view uses only the shared evidence upload and maintains server-sourced financial totals", () => {
   const tab = readFileSync(new URL("../src/modules/tenant/tenant-finance.tab.js", import.meta.url), "utf8");
   const model = readFileSync(new URL("../src/modules/tenant/tenant-billing.model.mjs", import.meta.url), "utf8");
   assert.match(tab, /\/v1\/me\/billing-summary/); assert.match(tab, /isk19:session-expired/); assert.match(tab, /event.key === "Escape"/);
   assert.match(tab, /type="month"/); assert.match(tab, /trigger.disabled = true/);
   assert.doesNotMatch(tab + model, /\.post\(|\.patch\(|\.put\(|\.delete\(|mark-paid|payment\/create|type="file"|\.reduce\(|Math\.round/);
+  const evidence = readFileSync(new URL("../src/modules/tenant/tenant-payment-evidence.js", import.meta.url), "utf8");
+  assert.match(evidence, /postForm\(`\/v1\/me\/bills\/\$\{encodeURIComponent\(billId\)\}\/evidence/);
+  assert.doesNotMatch(evidence, /mark-paid|payment\/create/);
+});
+
+test("TEN-PAY-01/02 map all bill states and independently mark overdue partial bills", () => {
+  const cases = [["CHUA_THANH_TOAN", "Chưa thanh toán"], ["THANH_TOAN_MOT_PHAN", "Thanh toán một phần"], ["DA_THANH_TOAN", "Đã thanh toán"]];
+  for (const [trang_thai, label] of cases) {
+    const row = { ...bill, trang_thai, da_gui: true, isOverdue: trang_thai === "THANH_TOAN_MOT_PHAN",
+      hopDong: { phongTro: { so_phong: "P-101", canTro: { ten_can: "An Bình" } } } };
+    assert.match(billsMarkup([row]), new RegExp(label));
+    assert.match(billDetailMarkup(row), new RegExp(label));
+    assert.match(billDetailMarkup(row), /An Bình · P-101/);
+    if (row.isOverdue) {
+      assert.match(billsMarkup([row]), /Thanh toán một phần · Quá hạn/);
+      assert.match(billDetailMarkup(row), /Quá hạn hiện tại<\/dt><dd>Có/);
+    }
+  }
+});
+
+test("TEN-PAY-03/06/13 evidence eligibility matches the shared API, and amount is integer VND", () => {
+  const sent = { ...bill, da_gui: true };
+  assert.equal(canSubmitEvidence(sent), true);
+  for (const row of [{ ...sent, da_gui: false }, { ...sent, so_tien_con_no: 0 }, { ...sent, trang_thai: "DA_THANH_TOAN" }, { ...sent, loai_thanh_toan: "SAU_THANH_LY" }]) {
+    assert.equal(canSubmitEvidence(row), false);
+    assert.doesNotMatch(billDetailMarkup(row), /data-open-proof/);
+  }
+  assert.equal(evidenceAmount("650", "650.00"), 650);
+  for (const value of ["", "-1", "0", "1.2", "2e2", "651", "9007199254740992"]) assert.throws(() => evidenceAmount(value, "650.00"));
+});
+
+test("TEN-PAY-09/10/11/16 retains three history statuses while withholding owner-only fields", () => {
+  const row = { ma_giao_dich: "proof", so_tien: 300000, nguon_thanh_toan: "THU_TIEN", ly_do_huy: "owner-private", ghi_chu: "owner-private" };
+  const html = paymentsMarkup([
+    { ...row, trang_thai_xac_nhan: "CHO_XAC_NHAN", evidenceUrl: "private-test" },
+    { ...row, trang_thai_xac_nhan: "DA_XAC_NHAN" },
+    { ...row, trang_thai_xac_nhan: "DA_HUY", ngay_huy: "2026-10-07" },
+  ]);
+  assert.match(html, /Chờ xác nhận/);
+  assert.match(html, /Đã xác nhận/);
+  assert.match(html, /Đã hủy/);
+  assert.match(html, /Ngày hủy/);
+  assert.equal(html.match(/data-view-proof/g).length, 1);
+  assert.doesNotMatch(html, /owner-private|private-test/);
 });

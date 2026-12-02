@@ -64,21 +64,21 @@ test("CT-013 room status filters use the database status domain", () => {
   assert.doesNotMatch(sources, /\bDANG_XU_LY_TRA\b|\bDANG_TRA\b/);
 });
 
-test("CT-014 incident priority defaults and validation match the documented domain", () => {
+test("FIX-01 tenant incident priority domain remains valid after landlord creation is removed", () => {
   const incidentForm = frontendSource("modules/tenant/tenant-incidents.tab.js");
   const incidentModel = frontendSource("modules/tenant/tenant-incident.model.mjs");
+  const tenantIncident = require("../src/services/tenantIncident.service");
+  const ownerService = fs.readFileSync(path.resolve(__dirname, "../src/services/incident.service.js"), "utf8");
   const incidentRoute = fs.readFileSync(
     path.resolve(__dirname, "../src/routes/mvp.routes.js"),
     "utf8",
   );
 
-  assert.match(incidentRoute, /\["THAP", "TRUNG_BINH", "CAO", "KHAN_CAP"\]/);
-  assert.match(incidentRoute, /value \|\| "TRUNG_BINH"/);
-  assert.match(incidentRoute, /INCIDENT_PRIORITIES\.includes\(priority\)/);
-  assert.match(incidentRoute, /INVALID_INCIDENT_PRIORITY/);
+  assert.deepEqual(tenantIncident.PRIORITIES, ["THAP", "TRUNG_BINH", "CAO", "KHAN_CAP"]);
+  assert.match(ownerService, /INVALID_INCIDENT_PRIORITY/);
   assert.match(incidentModel, /priority:"TRUNG_BINH"/);
   assert.match(incidentModel, /priorities\.includes\(draft\.priority\)/);
   assert.match(incidentForm, /validDraft\(/);
-  assert.match(incidentRoute, /incidentPriority\(req\.body\.priority\)/);
+  assert.match(incidentRoute, /req\.user\.vai_tro !== "KHACH_THUE"/);
   assert.doesNotMatch(`${incidentForm}\n${incidentRoute}`, /BINH_THUONG/);
 });

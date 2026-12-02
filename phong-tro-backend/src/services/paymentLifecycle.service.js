@@ -1,10 +1,11 @@
 const crypto = require("crypto");
+const { Transaction } = require("sequelize");
 const sequelize = require("../config/database");
 const { ThanhToan, GiaoDichThanhToan, KhoanThu, HopDong, PhongTro } = require("../models");
 const billService = require("./khoanPhaiThu.service");
 const { writeAuditLog } = require("./auditLog.service");
 const { buildSnapshot } = require("./receiptSnapshot.service");
-const { assertOwned } = require("./ownership.service");
+const { assertOwned, notFoundError } = require("./ownership.service");
 const ownerUser = (actorId) => ({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId });
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
@@ -29,7 +30,7 @@ async function markPaid(billId, key, actorId) {
 async function markAllPaid({ buildingId, period, key, actorId, failAfter }) {
   if (!key) throw fail(400, "Thiếu Idempotency-Key", "IDEMPOTENCY_KEY_REQUIRED");
   const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period || ""); if (!buildingId || !match) throw fail(422, "Căn và kỳ YYYY-MM là bắt buộc", "INVALID_MARK_ALL_SCOPE");
-  return sequelize.transaction(async (transaction) => {
+  return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
     await assertOwned(ownerUser(actorId), "building", buildingId, { transaction });
     const bills = await ThanhToan.findAll({ where: { nam: Number(match[1]), thang: Number(match[2]), loai_thanh_toan: "DINH_KY", da_gui: true }, include: [{ model: HopDong, as: "hopDong", required: true, include: [{ model: PhongTro, as: "phongTro", required: true, where: { ma_can: buildingId } }] }], transaction, lock: transaction.LOCK.UPDATE, order: [["ma_thanh_toan", "ASC"]] });
     const payments = []; for (const bill of bills) { const row = await recordRemaining(bill, key, actorId, transaction); if (row) payments.push(row); if (failAfter && payments.length >= failAfter) throw fail(500, "Lỗi mô phỏng giữa giao dịch", "INJECTED_FAILURE"); }
@@ -37,9 +38,13 @@ async function markAllPaid({ buildingId, period, key, actorId, failAfter }) {
   });
 }
 async function cancel(paymentId, reason, actorId) {
-  reason = String(reason || "").trim(); if (!reason) throw fail(422, "Lý do hủy là bắt buộc", "PAYMENT_CANCEL_REASON_REQUIRED");
+  reason = typeof reason === "string" ? reason.trim() : "";
+  if (!reason) throw fail(422, "Lý do hủy là bắt buộc", "PAYMENT_CANCEL_REASON_REQUIRED");
+  if (reason.length > 1000) throw fail(422, "Lý do hủy tối đa 1000 ký tự", "INVALID_PAYMENT_CANCEL_REASON");
   return sequelize.transaction(async (transaction) => {
     const payment = await GiaoDichThanhToan.findByPk(paymentId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!payment) throw notFoundError();
+    await ThanhToan.findByPk(payment.ma_thanh_toan, { transaction, lock: transaction.LOCK.UPDATE });
     await assertOwned(ownerUser(actorId), "payment", paymentId, { transaction });
     if (payment.nguon_thanh_toan !== "THU_TIEN") throw fail(409, "Không được hủy khoản khấu trừ cọc", "DEPOSIT_OFFSET_CANNOT_CANCEL");
     if (payment.trang_thai_xac_nhan === "DA_HUY") throw fail(409, "Lần thu đã bị hủy", "PAYMENT_ALREADY_CANCELLED");

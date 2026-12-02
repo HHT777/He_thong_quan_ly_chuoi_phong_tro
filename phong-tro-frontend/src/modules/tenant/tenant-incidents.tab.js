@@ -12,6 +12,7 @@ export default {
     const root=context.main.querySelector("[data-content]");root.innerHTML='<div class="tenant-requests tenant-incidents"><div class="renewal-toolbar"><button class="btn btn--secondary" type="button" data-reload>Cập nhật trạng thái</button></div><p class="renewal-notice" role="status" aria-live="polite" data-message></p><div data-form></div><section><h2>Sự cố đã gửi</h2><div data-history></div></section></div>';
     const slot=root.querySelector("[data-form]"),history=root.querySelector("[data-history]"),message=root.querySelector("[data-message]"),reload=root.querySelector("[data-reload]");
     let data,rows=[],draft=newDraft(),editing=null,file=null,url=null,busy=false,loading=false,disposed=false,createKey=newIncidentRequestKey();
+    let confirmSimilar = false;
     const active=()=>!disposed&&root.isConnected;
     const release=()=>{if(url)URL.revokeObjectURL(url);url=null;};
     const dispose=()=>{disposed=true;release();file=null;window.removeEventListener("hashchange",dispose);window.removeEventListener("isk19:session-expired",dispose);};window.addEventListener("hashchange",dispose);window.addEventListener("isk19:session-expired",dispose);
@@ -19,23 +20,52 @@ export default {
     const paint=()=>{
       slot.innerHTML=formMarkup(data,draft,editing);
       const form=slot.querySelector("[data-incident-form]");if(!form)return;
-      const renewKey=()=>{if(!editing)createKey=newIncidentRequestKey();};
-      form.addEventListener("input",renewKey);
-      form.addEventListener("change",renewKey);
+      const renewKey=()=>{
+        if (editing) return;
+        createKey = newIncidentRequestKey();
+        confirmSimilar = false;
+        if (message.querySelector("[data-confirm-similar]")) message.textContent = "";
+      };
       const input=slot.querySelector("[data-file]"),name=slot.querySelector("[data-file-name]"),preview=slot.querySelector("[data-preview]");
+      const renewOnDraftChange = (event) => { if (event?.target !== input) renewKey(); };
+      form.addEventListener("input", renewOnDraftChange);
+      form.addEventListener("change", renewOnDraftChange);
       if(file){name.textContent=file.name;name.title=file.name;preview.src=url;preview.hidden=false;}
       slot.querySelector("[data-choose]").addEventListener("click",()=>input.click());
-      input.addEventListener("change",()=>{const chosen=input.files?.[0];const error=fileError(chosen,data.imagePolicy);if(error){message.textContent=error;input.value="";return;}release();file=chosen||null;name.textContent=file?.name||"";name.title=file?.name||"";preview.hidden=!file;if(file){url=URL.createObjectURL(file);preview.src=url;}});
-      slot.querySelector("[data-stop-edit]")?.addEventListener("click",()=>{editing=null;draft=newDraft();draft.contractId=data.contracts[0]?.contractId||"";release();file=null;paint();});
+      input.addEventListener("change",()=>{const chosen=input.files?.[0];const error=fileError(chosen,data.imagePolicy);if(error){message.textContent=error;input.value="";return;}if (file !== (chosen || null)) renewKey();release();file=chosen||null;name.textContent=file?.name||"";name.title=file?.name||"";preview.hidden=!file;if(file){url=URL.createObjectURL(file);preview.src=url;}});
+      slot.querySelector("[data-stop-edit]")?.addEventListener("click",()=>{editing=null;renewKey();draft=newDraft();draft.contractId=data.contracts[0]?.contractId||"";release();file=null;paint();});
       form.addEventListener("submit",async event=>{
         event.preventDefault();if(busy||loading)return;remember();if(!validDraft(draft,data.priorities)){message.textContent="Vui lòng kiểm tra loại, mức ưu tiên và mô tả";return;}busy=true;form.querySelector("[data-fields]").disabled=true;reload.disabled=true;message.textContent="Đang gửi...";
         try{const body=payload(draft,Boolean(editing)),endpoint="/v1/incidents"+(editing?"/"+encodeURIComponent(editing):"");let response;
+          if (!editing && confirmSimilar) body.confirmSimilar = true;
           if(file){const f=new FormData();for(const[k,v]of Object.entries(body))f.set(k,String(v));f.set("file",file);response=await context.api.request(endpoint,{method:editing?"PATCH":"POST",body:f,...(editing?{}:{headers:{"Idempotency-Key":createKey}})});}
           else if(editing)response=await context.api.patch(endpoint,body);else response=await context.api.post(endpoint,body,{"Idempotency-Key":createKey});
-          if(!active())return;release();file=null;editing=null;draft=newDraft();createKey=newIncidentRequestKey();slot.innerHTML="";busy=false;await load();
-          if(response?.duplicate){message.innerHTML='Bạn đã báo sự cố này, đang chờ xử lý. <a data-incident-link>Xem sự cố đã báo</a>';message.querySelector("[data-incident-link]").href=`#/tenant/incidents?incidentId=${encodeURIComponent(response.data.id)}`;}
+          if(!active())return;release();file=null;editing=null;draft=newDraft();renewKey();slot.innerHTML="";busy=false;await load();
+          if(response?.duplicate){message.innerHTML='Báo cáo này đã được lưu. <a data-incident-link>Xem sự cố đã báo</a>';message.querySelector("[data-incident-link]").href=`#/tenant/incidents?incidentId=${encodeURIComponent(response.data.id)}`;}
           else {message.textContent="Đã lưu sự cố";showToast("Đã lưu sự cố", "success");}
-        }catch(error){if(active()&&error.status!==401)message.textContent=error.message||"Không gửi được sự cố. Vui lòng thử lại.";}
+        }catch(error){
+          if (!active() || error.status === 401) return;
+          message.textContent = error.message || "Không gửi được sự cố. Vui lòng thử lại.";
+          if (!editing && error.code === "INCIDENT_SIMILAR_OPEN") {
+            if (error.details?.ownIncidentId) {
+              const link = document.createElement("a");
+              link.href = `#/tenant/incidents?incidentId=${encodeURIComponent(error.details.ownIncidentId)}`;
+              link.textContent = "Xem báo cáo đã gửi";
+              message.append(" ", link);
+            }
+            const confirm = document.createElement("button");
+            confirm.type = "button";
+            confirm.className = "btn btn--secondary";
+            confirm.dataset.confirmSimilar = "";
+            confirm.textContent = "Đây là sự cố khác, tiếp tục gửi";
+            confirm.addEventListener("click", () => {
+              if (busy || loading) return;
+              confirmSimilar = true;
+              form.requestSubmit();
+            });
+            message.append(" ", confirm);
+          }
+        }
         finally{busy=false;if(active()){reload.disabled=false;const fields=slot.querySelector("[data-fields]");if(fields)fields.disabled=false;}}
       });
     };

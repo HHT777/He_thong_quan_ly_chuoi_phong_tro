@@ -61,6 +61,6 @@ test("KT-06 refresh failure keeps retry available, re-enables button and never i
 
 test("KT-06 tenant UI keeps one summary source and no debt list, financial arithmetic or write actions", () => {
   assert.doesNotMatch(source, /\/v1\/debt|\.reduce\(|Math\.round|\.post\(|\.patch\(/);
-  assert.match(source, /loadSummary\("\/v1\/me\/billing-summary"\)/);
+  assert.match(source, /loadSummary\("\/v1\/me\/billing-summary", \{ force \}\)/);
   assert.match(source, /billListPath\(period, page\)/);
 });

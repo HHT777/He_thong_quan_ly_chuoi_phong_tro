@@ -49,7 +49,6 @@ const CREATE_SHORTCUTS = [
   { id: "buildings", label: "Thêm căn trọ" },
   { id: "rooms", label: "Thêm phòng" },
   { id: "contracts", label: "Tạo hợp đồng" },
-  { id: "incidents", label: "Tạo sự cố" },
 ];
 
 export function mountShell(root, currentUser) {

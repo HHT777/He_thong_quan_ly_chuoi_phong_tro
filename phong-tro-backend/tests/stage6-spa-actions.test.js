@@ -66,9 +66,11 @@ test("CT-015 payment tab records payments and confirms pending evidence", () => 
 
 test("CT-015 incident tab accepts and completes incidents through canonical states", () => {
   const tab = frontend("modules/operations/incidents.tab.js");
+  const detail = frontend("modules/operations/incident-owner-detail.mjs");
   const model = frontend("modules/operations/incident-form.mjs");
   assert.match(tab, /trang_thai === "CHO_TIEP_NHAN"/);
-  assert.match(tab, /status: "DANG_XU_LY"/);
+  assert.match(tab, /openIncidentOwnerDetail/);
+  assert.match(detail, /status: "DANG_XU_LY"/);
   assert.match(tab, /trang_thai === "DANG_XU_LY"/);
   assert.match(model, /status: "DA_XU_LY"/);
   assert.match(tab, /responsibleTenantId/);

@@ -97,7 +97,7 @@ export const api = {
   put: (path, body) => request(path, { method: "PUT", body: JSON.stringify(body) }),
   patch: (path, body, headers) => request(path, { method: "PATCH", body: JSON.stringify(body), headers }),
   del: (path) => request(path, { method: "DELETE" }),
-  postForm: (path, body) => request(path, { method: "POST", body }),
+  postForm: (path, body, headers) => request(path, { method: "POST", body, headers }),
 };
 
 export { TOKEN_KEY };

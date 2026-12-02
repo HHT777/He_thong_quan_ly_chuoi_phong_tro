@@ -153,6 +153,7 @@ export function openFormModal({ title, fields = [], initial = {}, submitLabel = 
     event.preventDefault();
     const message = form.querySelector("[data-create-message]");
     const submitBtn = form.querySelector("button[type='submit']");
+    if (submitBtn.disabled) return;
     submitBtn.disabled = true;
     message.textContent = fieldErrors ? "" : "Đang lưu...";
     try {
@@ -624,7 +625,11 @@ export async function renderList(context, config) {
           const action = (config.rowActions || []).find((item) => item.id === button.dataset.rowAction);
           const row = paginated[Number(button.dataset.rowIndex)];
           if (!action || !row) return;
-          if (action.openDetail) { await config.openDetail(context, row); return; }
+          if (action.openDetail) {
+            try { await config.openDetail(context, row, action.detailMode); }
+            catch (error) { showToast(error.message || "Không tải được chi tiết", "error"); }
+            return;
+          }
           const execute = async (raw = {}) => {
             button.disabled = true;
             try {
@@ -633,8 +638,9 @@ export async function renderList(context, config) {
               showToast(action.successMessage || "Thao tác thành công!", "success");
               await renderList(context, config);
             } catch (error) {
-              showToast(error.message, "error");
               button.disabled = false;
+              if (action.fields?.length) throw error;
+              showToast(error.message, "error");
             }
           };
           if (action.fields?.length) {

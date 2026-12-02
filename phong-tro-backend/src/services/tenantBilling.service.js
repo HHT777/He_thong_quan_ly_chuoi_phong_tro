@@ -24,7 +24,11 @@ const currentKey = (context) => context.local.year * 12 + context.local.month;
 const isOverdue = (bill, context) => Number(bill.so_tien_con_no) > 0 && bill.loai_thanh_toan === "DINH_KY" && actionDue(bill, context.local, context.config).overdue;
 
 function paymentView(row) {
-  return pick(plain(row), ["ma_giao_dich", "ma_thanh_toan", "so_tien", "thoi_diem_ghi_nhan", "trang_thai_xac_nhan", "thoi_diem_xac_nhan", "nguon_thanh_toan", "ngay_huy"]);
+  const payment = plain(row);
+  return {
+    ...pick(payment, ["ma_giao_dich", "ma_thanh_toan", "so_tien", "thoi_diem_ghi_nhan", "trang_thai_xac_nhan", "thoi_diem_xac_nhan", "nguon_thanh_toan", "ngay_huy"]),
+    evidenceUrl: payment.minh_chung_url ? `/v1/payments/${encodeURIComponent(payment.ma_giao_dich)}/evidence` : null,
+  };
 }
 function billView(row, context) {
   const bill = plain(row);

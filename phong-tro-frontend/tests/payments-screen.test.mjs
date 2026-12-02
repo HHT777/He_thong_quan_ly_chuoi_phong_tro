@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
 import { canCancel, canConfirm, defaultStatus, ellipsis, paymentBadge, paymentDate, paymentMoney, paymentQuery } from "../src/modules/finance/payments.model.mjs";
 
 const source = readFileSync(fileURLToPath(new URL("../src/modules/finance/payments.tab.js", import.meta.url)), "utf8");
@@ -34,7 +35,7 @@ test("screen uses server pagination, aborts stale reads and keeps failed selecti
   assert.match(source, /AbortController/);
   assert.match(source, /sequence !== state\.sequence/);
   assert.match(source, /response\.pagination\?\.total/);
-  assert.match(source, /state\.selected\.delete\(row\.ma_giao_dich\); success/);
+  assert.match(source, /state\.selected\.delete\(row\.ma_giao_dich\);\s+success/);
   assert.match(source, /class="payment-skeleton"/);
   assert.match(source, /Không có giao dịch thanh toán trong phạm vi này/);
   assert.match(source, /empty-state--error/);
@@ -46,6 +47,59 @@ test("screen uses server pagination, aborts stale reads and keeps failed selecti
   const bar = source.match(/const selectionBar = \(\) => \{.*?\};\n    const render/s)?.[0];
   assert.ok(bar);
   assert.doesNotMatch(bar, /paymentMoney|\.reduce\(/);
+});
+
+test("FIX-05 opens authorized proof, reports a missing file, and renders cancellation separately", async (t) => {
+  const url = new URL("../src/modules/finance/payments.tab.js", import.meta.url);
+  const moduleSource = source.replace(/import "[^"\n]+\.css";/g, "")
+    .replace(/from "([^"]+)"/g, (_match, path) => `from ${JSON.stringify(new URL(path, url).href)}`);
+  const { default: tab } = await import(`data:text/javascript;base64,${Buffer.from(moduleSource).toString("base64")}`);
+  const dom = new JSDOM("<main></main>", { url: "http://localhost/#/finance/payments" });
+  const globals = { window: globalThis.window, document: globalThis.document, history: globalThis.history };
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document, history: dom.window.history });
+  t.after(() => { Object.assign(globalThis, globals); dom.window.close(); });
+  const create = t.mock.method(URL, "createObjectURL", () => "blob:mock");
+  const revoke = t.mock.method(URL, "revokeObjectURL", () => {});
+  const id = "ee23c735-b9d4-52e4-9699-a8d0c49a8567";
+  const row = { ma_giao_dich: id, trang_thai_xac_nhan: "DA_HUY", nguon_thanh_toan: "THU_TIEN", so_tien: 400000,
+    minh_chung_url: "must-not-use-as-path", ly_do_huy: "<sai giao dịch>", ngay_huy: "2026-12-01T01:00:00Z",
+    nguoi_huy_id: "owner-id", khoanThu: { ghi_chu: "Ghi chú khi thu" } };
+  let reads = 0;
+  const main = document.querySelector("main");
+  await tab.render({ main, api: {
+    get: async () => ({ data: [] }),
+    request: async () => ({ data: [row, { ...row, ma_giao_dich: "second" }] }),
+    getBlob: async (path) => {
+      assert.equal(path, `/v1/payments/${id}/evidence`);
+      if (++reads === 1) throw new Error("Không tìm thấy tệp minh chứng");
+      return { blob: new Blob([], { type: "image/png" }) };
+    },
+  } });
+  const [first, second] = main.querySelectorAll("details.payment-menu");
+  first.open = true;
+  first.dispatchEvent(new dom.window.Event("toggle"));
+  second.open = true;
+  second.dispatchEvent(new dom.window.Event("toggle"));
+  assert.equal(first.open, false);
+  document.body.click();
+  assert.equal(second.open, false);
+  main.querySelector("[data-open]").click();
+  const drawer = document.querySelector(".payment-drawer");
+  assert.match(drawer.textContent, /Ghi chú khi thu/);
+  assert.match(drawer.textContent, /<sai giao dịch>/);
+  assert.match(drawer.textContent, /owner-id/);
+  assert.equal(drawer.querySelector("[data-cancel]"), null);
+  const button = drawer.querySelector("[data-evidence]");
+  button.click();
+  assert.equal(button.disabled, true);
+  await new Promise(setImmediate);
+  assert.match(drawer.querySelector("[data-evidence-status]").textContent, /Không tìm thấy tệp minh chứng/);
+  button.click();
+  await new Promise(setImmediate);
+  assert.equal(drawer.querySelector("[data-evidence-image]").hidden, false);
+  assert.equal(create.mock.callCount(), 1);
+  drawer.querySelector("[data-close]").click();
+  assert.equal(revoke.mock.callCount(), 1);
 });
 
 test("cancel requires a trimmed reason and recorded payments use stable idempotency keys", () => {

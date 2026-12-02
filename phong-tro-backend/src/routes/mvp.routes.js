@@ -2,6 +2,7 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const authService = require("../services/auth.service");
 const Joi = require("joi");
+const multer = require("multer");
 const { Op } = require("sequelize");
 const sequelize = require("../config/database");
 const auth = require("../middleware/auth");
@@ -24,6 +25,8 @@ const billingAdjustmentDefinitionService = require("../services/billingAdjustmen
 const billingCronService = require("../services/billingCron.service");
 const debtLifecycleService = require("../services/debtLifecycle.service");
 const paymentLifecycleService = require("../services/paymentLifecycle.service");
+const paymentEvidence = require("../services/paymentEvidence.service");
+const { MAX_BYTES: MAX_PAYMENT_EVIDENCE_BYTES } = require("../utils/paymentEvidenceImage");
 const tenantAccountService = require("../services/tenantAccount.service");
 const tenantDepositService = require("../services/tenantDeposit.service");
 const tenantBillingService = require("../services/tenantBilling.service");
@@ -39,7 +42,7 @@ const {
   TaiKhoan, KhachThue, HopDong, PhongTro, ChiSoDien, ThanhToan,
   GiaoDichThanhToan, ChiTietThanhToan, TienCoc, BienBanTraPhong,
   KhoanKhauTru, YeuCau, YeuCauGiaHan, YeuCauTraPhong,
-  DeXuatBanCungPhong, SuCo, ThanhVienPhong, ThongBao, KhoanThu, KhoanChi, TaiSan, SuCoTaiSan, DatGiuPhong, ViPhamHopDong, DanhMucSuCo,
+  DeXuatBanCungPhong, SuCo, ThanhVienPhong, ThongBao, KhoanThu, KhoanChi, TaiSan, SuCoTaiSan, ViPhamHopDong, DanhMucSuCo,
 } = require("../models");
 
 const router = express.Router();
@@ -48,6 +51,32 @@ const landlord = authorize("CHU_TRO");
 const tenant = authorize("KHACH_THUE");
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 const data = (res, value, status = 200) => res.status(status).json({ success: true, data: value });
+const evidenceUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 1, fields: 1, fileSize: MAX_PAYMENT_EVIDENCE_BYTES, fieldSize: 32 },
+}).single("file");
+function uploadPaymentEvidence(req, res, next) {
+  if (!req.is("multipart/form-data")) {
+    return next(fail(415, "Yêu cầu phải gửi ảnh theo multipart/form-data", "INVALID_PAYMENT_EVIDENCE_UPLOAD"));
+  }
+  return evidenceUpload(req, res, (error) => {
+    if (error?.code === "LIMIT_FILE_SIZE") return next(fail(413, "Ảnh vượt dung lượng cho phép", "FILE_TOO_LARGE"));
+    return next(error ? fail(400, "Chỉ nhận một ảnh và trường số tiền", "INVALID_PAYMENT_EVIDENCE_UPLOAD") : undefined);
+  });
+}
+router.post("/me/bills/:id/evidence", tenant, uploadPaymentEvidence, async (req, res, next) => {
+  try {
+    const { payment, replayed } = await paymentEvidence.submit(req.user, req.params.id, req.body, req.file, req.get("Idempotency-Key"));
+    return data(res, payment, replayed ? 200 : 201);
+  } catch (error) { next(error); }
+});
+router.get("/payments/:id/evidence", authorize("thanhToan.read"), async (req, res, next) => {
+  try {
+    const { body, contentType } = await paymentEvidence.readImage(req.user, req.params.id);
+    res.set({ "Content-Type": contentType, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+    return res.send(body);
+  } catch (error) { next(error); }
+});
 router.get("/me/billing-summary", tenant, async (req, res, next) => {
   try {
     if (Object.keys(req.query).length || Object.keys(req.body || {}).length) throw fail(400, "Chức năng này không nhận bộ lọc hoặc nội dung gửi lên", "INVALID_BILLING_SUMMARY_QUERY");
@@ -70,15 +99,6 @@ router.get("/dashboard/insights", landlord, async (req, res, next) => {
   try { return data(res, await dashboardInsightsService.getDashboardInsights(req.user, req.query)); }
   catch (error) { return next(error); }
 });
-const INCIDENT_PRIORITIES = Object.freeze(["THAP", "TRUNG_BINH", "CAO", "KHAN_CAP"]);
-const incidentPriority = (value) => {
-  const priority = value || "TRUNG_BINH";
-  if (!INCIDENT_PRIORITIES.includes(priority)) {
-    throw fail(422, "Mức độ ưu tiên sự cố không hợp lệ", "INVALID_INCIDENT_PRIORITY");
-  }
-  return priority;
-};
-
 router.patch("/account/password", async (req, res, next) => {
   try {
     if (req.user.vai_tro === "KHACH_THUE") return data(res, await authService.changeTenantPassword(req.user.ma_tai_khoan, req.body.currentPassword, req.body.newPassword));
@@ -103,25 +123,22 @@ router.post("/accounts/reset-password", landlord, async (req, res, next) => {
 });
 
 router.get("/reservations", landlord, async (req, res, next) => {
-  try {
-    const today = businessDate();
-    const rows = await DatGiuPhong.findAll({ include: [{ model: PhongTro, as: "phongTro" }], order: [["han_giu", "ASC"]] });
-    return data(res, rows.map((row) => ({ ...row.toJSON(), quaHan: row.trang_thai === "DANG_GIU" && String(row.han_giu) < today })));
-  } catch (e) { next(e); }
+  try { return data(res, await reservationService.list(req.user)); }
+  catch (e) { next(e); }
 });
 router.post("/reservations", landlord, async (req, res, next) => {
   try { return data(res, await reservationService.create(req.body, req.user.ma_tai_khoan), 201); } catch (e) { next(e); }
 });
 router.get("/reservations/:id/extension-history", landlord, async (req, res, next) => {
   try {
-    const { error, value } = Joi.string().guid({ version: "uuidv4" }).required().validate(req.params.id);
+    const { error, value } = Joi.string().guid({ separator: "-" }).required().validate(req.params.id);
     if (error) throw fail(400, "Mã giữ phòng không hợp lệ", "INVALID_RESERVATION_ID");
     return data(res, await reservationService.extensionHistory(value, req.user));
   } catch (error) { next(error); }
 });
 router.get("/reservations/:id/cancellation-quote", landlord, async (req, res, next) => {
   try {
-    const id = Joi.string().guid({ version: "uuidv4" }).required().validate(req.params.id);
+    const id = Joi.string().guid({ separator: "-" }).required().validate(req.params.id);
     const amount = Joi.number().min(0).required().validate(req.query.refundAmount);
     if (id.error || amount.error || Object.keys(req.query).some((key) => key !== "refundAmount")) throw fail(400, "Tham số báo giá không hợp lệ", "INVALID_RESERVATION_QUOTE_QUERY");
     return data(res, await reservationService.cancellationQuote(id.value, amount.value, req.user));
@@ -221,35 +238,52 @@ router.get("/debt", async (req, res, next) => {
 router.post("/bills/:id/mark-paid", landlord, async (req, res, next) => { try { return data(res, await paymentLifecycleService.markPaid(req.params.id, req.get("Idempotency-Key"), req.user.ma_tai_khoan), 201); } catch (e) { next(e); } });
 router.post("/bills/mark-all-paid", landlord, async (req, res, next) => { try { return data(res, await paymentLifecycleService.markAllPaid({ buildingId: req.body.buildingId, period: req.body.period, key: req.get("Idempotency-Key"), actorId: req.user.ma_tai_khoan }), 201); } catch (e) { next(e); } });
 router.post("/payments/:id/cancel", landlord, async (req, res, next) => { try { return data(res, await paymentLifecycleService.cancel(req.params.id, req.body.reason, req.user.ma_tai_khoan)); } catch (e) { next(e); } });
-router.post("/jobs/debt-lifecycle", landlord, async (req, res, next) => { try { return data(res, await debtLifecycleService.run({ now: req.body.now ? new Date(req.body.now) : new Date(), actorId: req.user.ma_tai_khoan })); } catch (e) { next(e); } });
-router.post("/jobs/close-overdue-debt", landlord, async (req, res, next) => { try { return data(res, await debtLifecycleService.run({ now: req.body.now ? new Date(req.body.now) : new Date(), actorId: req.user.ma_tai_khoan })); } catch (e) { next(e); } });
-router.post("/jobs/remind-due-bills", landlord, async (req, res, next) => { try { return data(res, await debtLifecycleService.run({ now: req.body.now ? new Date(req.body.now) : new Date(), actorId: req.user.ma_tai_khoan })); } catch (e) { next(e); } });
+async function runOwnerDebtJob(req, res, next) {
+  try {
+    const now = process.env.NODE_ENV === "test" && req.body.now ? new Date(req.body.now) : new Date();
+    return data(res, await debtLifecycleService.run({ now, requester: req.user, actorId: req.user.ma_tai_khoan }));
+  } catch (error) { next(error); }
+}
+router.post("/jobs/debt-lifecycle", landlord, runOwnerDebtJob);
+router.post("/jobs/close-overdue-debt", landlord, runOwnerDebtJob);
+router.post("/jobs/remind-due-bills", landlord, runOwnerDebtJob);
 router.post("/jobs/billing", landlord, async (req, res, next) => { try { return data(res, await billingCronService.run({ now: process.env.NODE_ENV === "test" && req.body.now ? new Date(req.body.now) : new Date(), actorId: req.user.ma_tai_khoan, force: process.env.NODE_ENV === "test" && req.body.force === true })); } catch (e) { next(e); } });
 
 // Tài sản được quản lý theo thứ bậc Căn trọ → Phòng → Tài sản.
 router.get("/assets", landlord, async (req, res, next) => {
-  try { return data(res, await TaiSan.findAll({ include: [{ model: PhongTro, as: "phongTro" }], order: [["ten_tai_san", "ASC"]] })); } catch (e) { next(e); }
+  try {
+    const buildingIds = await getOwnedBuildingIds(req.user);
+    return data(res, await TaiSan.findAll({
+      include: [{ model: PhongTro, as: "phongTro", required: true, where: { ma_can: { [Op.in]: buildingIds } } }],
+      order: [["ten_tai_san", "ASC"]],
+    }));
+  } catch (e) { next(e); }
 });
 router.post("/assets", landlord, async (req, res, next) => {
   try {
     const name = String(req.body.name || req.body.ten_tai_san || "").trim();
     const roomId = req.body.roomId || req.body.ma_phong;
     if (!name || !roomId) throw fail(422, "Tên tài sản và phòng là bắt buộc");
-    if (!await PhongTro.findByPk(roomId)) throw fail(404, "Phòng không tồn tại");
+    await assertOwned(req.user, "room", roomId);
     return data(res, await TaiSan.create({ ten_tai_san: name, so_luong: Number(req.body.quantity || req.body.so_luong || 1), tinh_trang: req.body.condition || req.body.tinh_trang || null, ghi_chu: req.body.note || req.body.ghi_chu || null, ma_phong: roomId }), 201);
   } catch (e) { next(e); }
 });
 router.put("/assets/:id", landlord, async (req, res, next) => {
   try {
-    const row = await TaiSan.findByPk(req.params.id); if (!row) throw fail(404, "Tài sản không tồn tại");
-    const roomId = req.body.roomId || req.body.ma_phong;
-    if (roomId && !await PhongTro.findByPk(roomId)) throw fail(404, "Phòng không tồn tại");
-    await row.update({ ...(req.body.name || req.body.ten_tai_san ? { ten_tai_san: req.body.name || req.body.ten_tai_san } : {}), ...(req.body.quantity !== undefined || req.body.so_luong !== undefined ? { so_luong: Number(req.body.quantity ?? req.body.so_luong) } : {}), ...(req.body.condition !== undefined || req.body.tinh_trang !== undefined ? { tinh_trang: req.body.condition ?? req.body.tinh_trang } : {}), ...(req.body.note !== undefined || req.body.ghi_chu !== undefined ? { ghi_chu: req.body.note ?? req.body.ghi_chu } : {}), ...(roomId ? { ma_phong: roomId } : {}) });
+    const row = await sequelize.transaction(async (transaction) => {
+      const asset = await TaiSan.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+      await assertOwned(req.user, "asset", req.params.id, { transaction });
+      if (!asset) throw notFoundError();
+      const roomId = req.body.roomId || req.body.ma_phong;
+      if (roomId) await assertOwned(req.user, "room", roomId, { transaction });
+      await asset.update({ ...(req.body.name || req.body.ten_tai_san ? { ten_tai_san: req.body.name || req.body.ten_tai_san } : {}), ...(req.body.quantity !== undefined || req.body.so_luong !== undefined ? { so_luong: Number(req.body.quantity ?? req.body.so_luong) } : {}), ...(req.body.condition !== undefined || req.body.tinh_trang !== undefined ? { tinh_trang: req.body.condition ?? req.body.tinh_trang } : {}), ...(req.body.note !== undefined || req.body.ghi_chu !== undefined ? { ghi_chu: req.body.note ?? req.body.ghi_chu } : {}), ...(roomId ? { ma_phong: roomId } : {}) }, { transaction });
+      return asset;
+    });
     return data(res, row);
   } catch (e) { next(e); }
 });
 router.delete("/assets/:id", landlord, async (req, res, next) => {
-  try { const result = await sequelize.transaction(async (transaction) => { const row = await TaiSan.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE }); if (!row) throw fail(404, "Tài sản không tồn tại"); const [incidents, settlements] = await Promise.all([SuCoTaiSan.count({ where: { ma_tai_san: row.ma_tai_san }, transaction }), KhoanKhauTru.count({ where: { ma_tai_san: row.ma_tai_san }, transaction })]); if (incidents || settlements) throw fail(409, "Không thể xóa tài sản đã liên kết sự cố hoặc biên bản trả phòng"); await row.destroy({ transaction }); await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "ASSET_DELETED", entityType: "TaiSan", entityId: row.ma_tai_san, before: row }); return { deleted: true }; }); return data(res, result); } catch (e) { next(e); }
+  try { const result = await sequelize.transaction(async (transaction) => { const row = await TaiSan.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE }); await assertOwned(req.user, "asset", req.params.id, { transaction }); if (!row) throw notFoundError(); const [incidents, settlements] = await Promise.all([SuCoTaiSan.count({ where: { ma_tai_san: row.ma_tai_san }, transaction }), KhoanKhauTru.count({ where: { ma_tai_san: row.ma_tai_san }, transaction })]); if (incidents || settlements) throw fail(409, "Không thể xóa tài sản đã liên kết sự cố hoặc biên bản trả phòng"); await row.destroy({ transaction }); await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "ASSET_DELETED", entityType: "TaiSan", entityId: row.ma_tai_san, before: row }); return { deleted: true }; }); return data(res, result); } catch (e) { next(e); }
 });
 
 router.get("/me/renewal-context", tenant, async (req, res, next) => {
@@ -447,8 +481,9 @@ router.get("/incidents/:id", async (req, res, next) => {
 });
 router.post("/incidents", incidentUpload, async (req, res, next) => {
   try {
-    if (req.user.vai_tro === "KHACH_THUE") { const result = await tenantIncident.mutate(req.user, req.body, req.file, { idempotencyKey: req.get("Idempotency-Key") }); return res.status(result.duplicate ? 200 : 201).json({ success: true, data: result.incident, duplicate: result.duplicate }); }
-    return data(res, await incidentService.create({ ...req.body, priority: incidentPriority(req.body.priority) }, req.user), 201);
+    if (req.user.vai_tro !== "KHACH_THUE") throw fail(403, "Chỉ Khách thuê được gửi sự cố", "FORBIDDEN");
+    const result = await tenantIncident.mutate(req.user, req.body, req.file, { idempotencyKey: req.get("Idempotency-Key") });
+    return res.status(result.duplicate ? 200 : 201).json({ success: true, data: result.incident, duplicate: result.duplicate });
   } catch (e) { next(e); }
 });
 router.delete("/incidents/:id/previous", landlord, async (req, res, next) => {
@@ -457,20 +492,30 @@ router.delete("/incidents/:id/previous", landlord, async (req, res, next) => {
 router.get("/incidents", async (req, res, next) => {
   try {
     if (req.user.vai_tro === "KHACH_THUE") return data(res, await tenantIncident.list(req.user));
-    const where = { da_xoa: false };
-    if (req.user.vai_tro === "KHACH_THUE") where.ma_nguoi_gui = req.user.ma_tai_khoan;
-    else {
-      const buildingIds = await getOwnedBuildingIds(req.user);
-      const rooms = await PhongTro.findAll({ where: { ma_can: { [Op.in]: buildingIds } }, attributes: ["ma_phong"], raw: true });
-      where.ma_phong = { [Op.in]: rooms.map((room) => room.ma_phong) };
-    }
-    return data(res, await SuCo.findAll({ where, order: [["ngay_gui", "DESC"]] }));
+    if (req.user.vai_tro !== "CHU_TRO") throw fail(403, "Không có quyền", "FORBIDDEN");
+    const buildingIds = await getOwnedBuildingIds(req.user);
+    const rooms = await PhongTro.findAll({ where: { ma_can: { [Op.in]: buildingIds } }, attributes: ["ma_phong"], raw: true });
+    const where = {
+      da_xoa: false,
+      ma_phong: { [Op.in]: rooms.map((room) => room.ma_phong) },
+      trang_thai: req.query.status === "DA_HUY" ? "DA_HUY" : { [Op.ne]: "DA_HUY" },
+    };
+    const rows = await SuCo.findAll({ where, order: [
+      [sequelize.literal("CASE `SuCo`.`trangThai` WHEN 'CHO_TIEP_NHAN' THEN 0 WHEN 'DANG_XU_LY' THEN 1 WHEN 'DA_XU_LY' THEN 2 WHEN 'DA_HUY' THEN 3 ELSE 4 END"), "ASC"],
+      [sequelize.literal("CASE `SuCo`.`mucDoUuTien` WHEN 'KHAN_CAP' THEN 0 WHEN 'CAO' THEN 1 WHEN 'TRUNG_BINH' THEN 2 WHEN 'THAP' THEN 3 ELSE 4 END"), "ASC"],
+      ["ngay_gui", "ASC"], ["ma_su_co", "ASC"],
+    ] });
+    return data(res, rows.map((row) => {
+      const { hinh_anh_url: _privateImagePath, ...safe } = row.get({ plain: true });
+      return { ...safe, imageUrl: row.hinh_anh_url ? `/v1/incidents/${encodeURIComponent(row.ma_su_co)}/image` : null };
+    }));
   } catch (e) { next(e); }
 });
 router.patch("/incidents/:id", incidentUpload, async (req, res, next) => {
   try {
     if (req.user.vai_tro === "KHACH_THUE") return data(res, (await tenantIncident.mutate(req.user, req.body, req.file, { id: req.params.id })).incident);
     if (req.user.vai_tro !== "CHU_TRO") throw fail(403, "Không có quyền", "FORBIDDEN");
+    if (req.file) throw fail(400, "Không được thay ảnh minh chứng của Khách thuê", "INCIDENT_FIELDS_FORBIDDEN");
     return data(res, await incidentService.update(
       req.params.id,
       req.body,

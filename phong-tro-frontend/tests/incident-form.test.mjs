@@ -70,8 +70,12 @@ test("incident payloads preserve API fields and omit tenant responsibility for l
   assert.equal(JSON.stringify(ownerPayload).includes(ids.tenant), false);
   assert.deepEqual(buildCompletionPayload({ responsible: "KHACH_THUE", cost: "0", note: "Đã xử lý", responsibleTenantId: ids.tenant, responsibilityBasis: "Biên bản" }), {
     status: "DA_XU_LY", responsible: "KHACH_THUE", cost: 0, note: "Đã xử lý", replacement: undefined,
+  });
+  assert.deepEqual(buildCompletionPayload({ responsible: "KHACH_THUE", cost: "65000", note: "Đã xử lý", responsibleTenantId: ids.tenant, responsibilityBasis: "Biên bản" }), {
+    status: "DA_XU_LY", responsible: "KHACH_THUE", cost: 65000, note: "Đã xử lý", replacement: undefined,
     responsibleTenantId: ids.tenant, responsibilityBasis: "Biên bản",
   });
+  for (const cost of ["", "-1", "0.001", "0x11"]) assert.throws(() => buildCompletionPayload({ cost }));
   assert.equal(showTenantResponsibility("KHACH_THUE"), true);
   assert.equal(showTenantResponsibility("CHU_TRO"), false);
 });

@@ -39,7 +39,7 @@ function boundary(t, { reporter = "SELF", status = "CHO_TIEP_NHAN", imagePath = 
   patch(models.SuCo,"create",async values=>{writes.value++;return {...values,ma_su_co:"NEW"};});
   patch(models.PhongTro,"findByPk",async()=>({ma_phong:"OWN_ROOM",ma_can:"BUILDING"}));
   patch(models.CanTro,"findByPk",async()=>({ma_chu_tro:"OWNER"}));patch(models.ChuTro,"findByPk",async()=>({ma_tai_khoan:"OWNER"}));
-  patch(models.DanhMucSuCo,"findOne",async()=>({ma:"TEST"}));patch(models.AuditLog,"create",async()=>{writes.value++;});patch(models.ThongBao,"create",async()=>{writes.value++;});
+  patch(models.DanhMucSuCo,"findOne",async()=>({ma:"TEST"}));patch(models.AuditLog,"create",async()=>{writes.value++;});patch(models.AuditLog,"findOne",async()=>null);patch(models.ThongBao,"create",async()=>{writes.value++;});
   return {row,writes};
 }
 test("KT12 JWT contract scope rejects a foreign contract before any mutation", async t => {
@@ -61,6 +61,9 @@ test("KT12 built-in category is created when an older database has no category r
 test("KT12 incident request key returns one incident and rejects reuse for different content", async t => {
   const { writes } = boundary(t);
   let created = null;
+  let audit = null;
+  models.AuditLog.create = async (values) => { writes.value++; audit = values; };
+  models.AuditLog.findOne = async () => audit;
   models.SuCo.findByPk = async id => created?.ma_su_co === id ? created : null;
   models.SuCo.create = async values => { writes.value++; created = { ...values, ma_su_co: values.ma_su_co || "NEW" }; return created; };
   const body = { ...valid(), contractId: "OWN" };
@@ -69,6 +72,7 @@ test("KT12 incident request key returns one incident and rejects reuse for diffe
   assert.equal(first.incident.id, service.incidentIdForKey(user.ma_tai_khoan, key));
   assert.equal(first.duplicate, false);
   const afterFirst = writes.value;
+  Object.assign(created, { loai_su_co: "NEW_TYPE", muc_do_uu_tien: "KHAN_CAP", mo_ta: "UPDATED BY TENANT" });
   const retry = await service.mutate(user, body, null, { idempotencyKey: key });
   assert.equal(retry.incident.id, first.incident.id);
   assert.equal(retry.duplicate, true);
@@ -78,16 +82,30 @@ test("KT12 incident request key returns one incident and rejects reuse for diffe
   await assert.rejects(service.mutate(user, body, null, { idempotencyKey: "bad" }), { status: 400, code: "INVALID_IDEMPOTENCY_KEY" });
   assert.notEqual(service.incidentIdForKey("OTHER", key), first.incident.id);
 });
-test("KT12 open incident of the same tenant room and type wins before any new write", async t => {
+test("FIX-02 normalized description matches across classifications without leaking other reporters", async t => {
+  const { Op } = require("sequelize");
   const { row, writes } = boundary(t);
-  row.ma_su_co="OPEN";row.loai_su_co="TEST";row.muc_do_uu_tien="TRUNG_BINH";
+  row.ma_su_co = "OPEN";
+  row.loai_su_co = "DIEN";
+  row.muc_do_uu_tien = "THAP";
+  row.mo_ta = "  BỂ    Ống\nNước  ";
   models.SuCo.findByPk = async () => null;
-  models.SuCo.findOne = async ({ where, lock }) => {
-    assert.equal(lock,"UPDATE");
-    return where.ma_nguoi_gui===user.ma_tai_khoan && where.ma_phong==="OWN_ROOM" && where.loai_su_co==="TEST" ? row : null;
+  models.SuCo.findAll = async ({ where, transaction }) => {
+    assert.ok(transaction);
+    assert.deepEqual(where, { ma_phong: "OWN_ROOM", da_xoa: false, trang_thai: { [Op.in]: ["CHO_TIEP_NHAN", "DANG_XU_LY"] } });
+    return [row];
   };
-  const result=await service.mutate(user,{...valid(),contractId:"OWN",description:"ANOTHER DEVICE"},null,{idempotencyKey:"another-request-123"});
-  assert.equal(result.duplicate,true);assert.equal(result.incident.id,"OPEN");assert.equal(writes.value,0);
+  const body = { ...valid(), contractId: "OWN", description: "bể ống nước" };
+  await assert.rejects(service.mutate(user, body), { status: 409, code: "INCIDENT_SIMILAR_OPEN", details: { ownIncidentId: "OPEN" } });
+  row.ma_nguoi_gui = "OTHER";
+  await assert.rejects(service.mutate(user, body), (error) => error.code === "INCIDENT_SIMILAR_OPEN" && !error.details && !error.message.includes("OPEN"));
+  assert.equal(writes.value, 0);
+  let audit;
+  models.AuditLog.create = async (values) => { audit = values; };
+  assert.equal((await service.mutate(user, { ...body, confirmSimilar: true })).duplicate, false);
+  assert.equal(audit.after_json.suspectedDuplicate, true);
+  await service.mutate(user, { ...body, description: "Ống thoát khác" });
+  assert.equal(audit.after_json.suspectedDuplicate, undefined);
 });
 test("KT12 tenant can append a note only while own incident is in progress", async t => {
   const { row, writes }=boundary(t,{status:"DANG_XU_LY"});
