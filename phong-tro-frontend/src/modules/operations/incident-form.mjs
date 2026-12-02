@@ -102,10 +102,13 @@ export function buildCreateIncidentPayload(raw) {
 }
 
 export function buildCompletionPayload(raw) {
+  const input = String(raw.cost ?? "").trim();
+  if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(input)) throw new Error("Nhập chi phí không âm, tối đa hai chữ số thập phân.");
+  const cost = Number(input);
   return {
-    status: "DA_XU_LY", responsible: raw.responsible, cost: Number(raw.cost), note: String(raw.note || "").trim(),
+    status: "DA_XU_LY", responsible: raw.responsible, cost: input.includes(".") ? input : cost, note: String(raw.note || "").trim(),
     replacement: String(raw.replacement || "").trim() || undefined,
-    ...(raw.responsible === "KHACH_THUE" ? { responsibleTenantId: raw.responsibleTenantId, responsibilityBasis: String(raw.responsibilityBasis || "").trim() } : {}),
+    ...(cost > 0 && raw.responsible === "KHACH_THUE" ? { responsibleTenantId: raw.responsibleTenantId, responsibilityBasis: String(raw.responsibilityBasis || "").trim() } : {}),
   };
 }
 

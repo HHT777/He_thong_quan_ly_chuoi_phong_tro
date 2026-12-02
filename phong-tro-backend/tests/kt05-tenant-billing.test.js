@@ -72,11 +72,16 @@ test("KT-05 legacy bill list enforces JWT identity even when caller spoofs the t
   fixture(t);
   t.mock.method(models.ThanhToan, "findAndCountAll", async (options) => {
     assert.equal(options.include[0].where.ma_khach_thue, "tenant-a");
+    const room = options.include[0].include[0];
+    assert.equal(room.as, "phongTro");
+    assert.deepEqual(room.include[0].attributes, ["ma_can", "ten_can"]);
     assert.deepEqual(options.where[Op.or], [{ loai_thanh_toan: "DINH_KY", da_gui: true }, { loai_thanh_toan: "SAU_THANH_LY" }]);
-    return { count: 1, rows: [bill()] };
+    return { count: 1, rows: [bill({ hopDong: { phongTro: { so_phong: "P-101", ma_can: "building-a",
+      canTro: { ma_can: "building-a", ten_can: "Căn A", dia_chi: "owner-private" } } } })] };
   });
   const result = await bills.getKhoanPhaiThuList({ ma_khach_thue: "tenant-b", issuance: "DRAFT" }, { limit: 20, offset: 0 }, user);
   assert.equal(result.count, 1); assert.equal(result.data[0].hopDong.khachThue, undefined);
+  assert.deepEqual(result.data[0].hopDong.phongTro.canTro, { ma_can: "building-a", ten_can: "Căn A" });
 });
 
 test("KT-05 payment list filters draft parents and JWT identity before pagination", async (t) => {

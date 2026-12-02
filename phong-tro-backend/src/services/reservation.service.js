@@ -2,8 +2,7 @@ const { Op } = require("sequelize");
 const sequelize = require("../config/database");
 const { DatGiuPhong, LichSuGiaHanGiuPhong, PhongTro, KhoanThu } = require("../models");
 const { writeAuditLog } = require("./auditLog.service");
-const { assertLandlordOwnsRoom } = require("./propertyAccess.service");
-const { getLandlordAccountForRoom } = require("./ownership.service");
+const { assertOwned, getLandlordAccountForRoom, getOwnedBuildingIds, notFoundError } = require("./ownership.service");
 const { businessDate } = require("../utils/businessDate.util");
 
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
@@ -22,11 +21,20 @@ function calculateCancellation(reservation, requestedRefund) {
   return { refundAmount: vnd(refund), nonRefundAmount: vnd(held - refund), basis: "Theo số tiền hoàn Chủ trọ đề xuất; phần còn lại của tiền giữ chỗ không hoàn" };
 }
 async function activeReservationForOwner(id, user) {
+  await assertOwned(user, "reservation", id);
   const reservation = await DatGiuPhong.findByPk(id);
-  if (!reservation) throw fail(404, "RESERVATION_NOT_FOUND", "Không tìm thấy hồ sơ giữ phòng");
-  await assertLandlordOwnsRoom(user, reservation.ma_phong);
+  if (!reservation) throw notFoundError();
   if (reservation.trang_thai !== "DANG_GIU") throw fail(409, "RESERVATION_NOT_ACTIVE", "Giữ phòng không còn hiệu lực");
   return reservation;
+}
+async function list(user, now = new Date()) {
+  const buildingIds = await getOwnedBuildingIds(user);
+  const rows = await DatGiuPhong.findAll({
+    include: [{ model: PhongTro, as: "phongTro", required: true, where: { ma_can: { [Op.in]: buildingIds } } }],
+    order: [["han_giu", "ASC"]],
+  });
+  const today = dateOnly(now);
+  return rows.map(row => ({ ...row.toJSON(), quaHan: row.trang_thai === "DANG_GIU" && String(row.han_giu) < today }));
 }
 async function extensionHistory(id, user) {
   await activeReservationForOwner(id, user);
@@ -55,7 +63,8 @@ async function create(payload, actorId) {
   if (!roomId) throw fail(422, "ROOM_REQUIRED", "Phòng là bắt buộc");
   return sequelize.transaction(async (transaction) => {
     const room = await PhongTro.findByPk(roomId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!room) throw fail(404, "ROOM_NOT_FOUND", "Phòng không tồn tại");
+    await assertOwned({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId }, "room", roomId, { transaction });
+    if (!room) throw notFoundError();
     if (room.trang_thai !== "TRONG") throw fail(409, "ROOM_NOT_AVAILABLE", "Chỉ được giữ phòng trống");
     const reservation = await DatGiuPhong.create({ ho_ten_nguoi_giu: value.name, so_dien_thoai: value.phone, so_tien_giu: value.amount, ngay_nhan: value.receivedOn, han_giu: value.expiresOn, dieu_kien: value.terms, ghi_chu: payload.note || payload.ghiChu || null, ma_phong: roomId, nguoi_thuc_hien_id: actorId }, { transaction });
     await room.update({ trang_thai: "DA_GIU" }, { transaction });
@@ -69,6 +78,7 @@ async function extend(id, payload, actorId) {
   if (!expiresOn) throw fail(422, "RESERVATION_EXPIRY_REQUIRED", "Hạn giữ mới là bắt buộc");
   return sequelize.transaction(async (transaction) => {
     const reservation = await DatGiuPhong.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    await assertOwned({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId }, "reservation", id, { transaction });
     if (!reservation || reservation.trang_thai !== "DANG_GIU") throw fail(409, "RESERVATION_NOT_ACTIVE", "Giữ phòng không còn hiệu lực");
     if (String(expiresOn) <= String(reservation.han_giu)) throw fail(422, "INVALID_RESERVATION_EXPIRY", "Hạn mới phải sau hạn hiện tại");
     const previousExpiry = reservation.han_giu;
@@ -85,8 +95,8 @@ async function cancel(id, payload, actorId, user) {
   if (!reason) throw fail(422, "INVALID_RESERVATION_CANCELLATION", "Cần số tiền hoàn hợp lệ và lý do hủy");
   return sequelize.transaction(async (transaction) => {
     const reservation = await DatGiuPhong.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    await assertOwned(user, "reservation", id, { transaction });
     if (!reservation || reservation.trang_thai !== "DANG_GIU") throw fail(409, "RESERVATION_NOT_ACTIVE", "Giữ phòng không còn hiệu lực");
-    await assertLandlordOwnsRoom(user, reservation.ma_phong);
     const amounts = calculateCancellation(reservation, requestedRefund);
     if (payload.expectedRefundAmount !== undefined && cents(payload.expectedRefundAmount) !== cents(amounts.refundAmount)) throw fail(409, "RESERVATION_REFUND_QUOTE_CHANGED", "Báo giá hoàn đã thay đổi; vui lòng xem lại trước khi hủy");
     const room = await PhongTro.findByPk(reservation.ma_phong, { transaction, lock: transaction.LOCK.UPDATE });
@@ -115,4 +125,4 @@ async function notifyExpired({ now = new Date() } = {}) {
   });
 }
 
-module.exports = { create, extend, cancel, notifyExpired, validate, calculateCancellation, extensionHistory, cancellationQuote };
+module.exports = { list, create, extend, cancel, notifyExpired, validate, calculateCancellation, extensionHistory, cancellationQuote };

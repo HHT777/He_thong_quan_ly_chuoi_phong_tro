@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { PhongTro } = require("../src/models");
+const { PhongTro, KhoanChi } = require("../src/models");
 const integration = require("./helpers/integration-env");
 const baseUrl = integration.baseUrl;
 async function request(path, options = {}) { const response = await fetch(`${baseUrl}${path}`, options); return { response, body: await response.json().catch(() => ({})) }; }
@@ -13,14 +13,21 @@ test("UC-08/17/18/19/25 operations flow and ownership", async () => {
   const context = await request(`/api/v1/me/meter-reading-context?period=${new Date().toISOString().slice(0, 7)}`, { headers: { Authorization: `Bearer ${tenant}` } });
   assert.equal(context.response.status, 200);
   await PhongTro.update({ so_nguoi_toi_da: 99 }, { where: { ma_phong: context.body.data.room.id.replace("room_", "") } });
-  const incident = await request("/api/v1/incidents", { method: "POST", headers: headers(tenant), body: JSON.stringify({ roomId: context.body.data.room.id.replace("room_", ""), title: "Nuoc ro", description: "Can sua voi" }) });
+  const incidentContext = await request("/api/v1/me/incident-context", { headers: headers(tenant) });
+  assert.equal(incidentContext.response.status, 200);
+  const contractId = incidentContext.body.data.contracts[0]?.contractId;
+  assert.ok(contractId);
+  const incident = await request("/api/v1/incidents", { method: "POST", headers: headers(tenant), body: JSON.stringify({ contractId, type: "NUOC", priority: "TRUNG_BINH", description: "Can sua voi" }) });
   assert.equal(incident.response.status, 201);
-  const accepted = await request(`/api/v1/incidents/${incident.body.data.ma_su_co}`, { method: "PATCH", headers: headers(landlord), body: JSON.stringify({ status: "DANG_XU_LY" }) });
+  const incidentId = incident.body.data.id;
+  const accepted = await request(`/api/v1/incidents/${incidentId}`, { method: "PATCH", headers: headers(landlord), body: JSON.stringify({ status: "DANG_XU_LY" }) });
   assert.equal(accepted.response.status, 200);
-  const completed = await request(`/api/v1/incidents/${incident.body.data.ma_su_co}`, { method: "PATCH", headers: headers(landlord), body: JSON.stringify({ status: "DA_XU_LY", responsible: "CHU_TRO", cost: 100000, note: "Da sua voi nuoc" }) });
+  const completed = await request(`/api/v1/incidents/${incidentId}`, { method: "PATCH", headers: headers(landlord), body: JSON.stringify({ status: "DA_XU_LY", responsible: "CHU_TRO", cost: 100000, note: "Da sua voi nuoc" }) });
   assert.equal(completed.response.status, 200);
-  const reopen = await request(`/api/v1/incidents/${incident.body.data.ma_su_co}`, { method: "PATCH", headers: headers(landlord), body: JSON.stringify({ status: "DANG_XU_LY" }) });
+  const reopen = await request(`/api/v1/incidents/${incidentId}`, { method: "PATCH", headers: headers(landlord), body: JSON.stringify({ status: "DANG_XU_LY" }) });
   assert.equal(reopen.response.status, 409);
+  const expenses = await KhoanChi.findAll({ where: { ma_su_co: incidentId } });
+  assert.deepEqual(expenses.map((row) => Number(row.so_tien)), [100000]);
   const coTenant = await request("/api/v1/co-tenants", { method: "POST", headers: headers(tenant), body: JSON.stringify({
     name: "Nguoi O Test", phone: "0909000000", identityNumber: "079203009999",
     birthDate: "2003-06-15", gender: "NAM", permanentAddress: "TP Ho Chi Minh",

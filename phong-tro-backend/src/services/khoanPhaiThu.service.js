@@ -1,6 +1,6 @@
 const { Op } = require("sequelize");
 const sequelize = require("../config/database");
-const { ThanhToan, ChiTietThanhToan, GiaoDichThanhToan, HopDong, PhongTro, KhachThue, ChiSoDien, ThayDongHoDien } = require("../models");
+const { ThanhToan, ChiTietThanhToan, GiaoDichThanhToan, HopDong, PhongTro, CanTro, KhachThue, ChiSoDien, ThayDongHoDien } = require("../models");
 const { writeAuditLog } = require("./auditLog.service");
 const { BILL_LINE_TYPES } = require("../domain/billing.constants");
 const { sumSignedLineAmounts } = require("../utils/billLine.util");
@@ -20,6 +20,10 @@ const billInclude = [
   { model: ChiTietThanhToan, as: "chiTiets" },
   { model: GiaoDichThanhToan, as: "giaoDichs" },
 ];
+const tenantBillInclude = billInclude.map((item) => item.as === "hopDong"
+  ? { ...item, include: [{ model: PhongTro, as: "phongTro", attributes: ["ma_phong", "so_phong", "ma_can"],
+    include: [{ model: CanTro, as: "canTro", attributes: ["ma_can", "ten_can"] }] }] }
+  : item);
 
 async function searchContractIds(search) {
   const term = `%${search.trim()}%`;
@@ -119,7 +123,8 @@ class KhoanPhaiThuService {
     if (requester?.vai_tro === "KHACH_THUE") filters = { ...filters, ...tenantBilling.tenantScope(requester) };
     const { where, contractWhere, buildingId } = this.buildWhere(filters);
     const ownedBuildings = requester?.vai_tro === "CHU_TRO" ? await getOwnedBuildingIds(requester) : null;
-    const include = billInclude.map((item) => item.as === "hopDong" ? {
+    const baseInclude = requester?.vai_tro === "KHACH_THUE" ? tenantBillInclude : billInclude;
+    const include = baseInclude.map((item) => item.as === "hopDong" ? {
       ...item,
       required: Object.keys(contractWhere).length > 0 || Boolean(buildingId) || Boolean(ownedBuildings),
       where: contractWhere,
@@ -161,7 +166,8 @@ class KhoanPhaiThuService {
 
   async getKhoanPhaiThuById(id, requester) {
     if (requester) await assertOwned(requester, "bill", id);
-    const row = await ThanhToan.findByPk(id, { include: billInclude });
+    const include = requester?.vai_tro === "KHACH_THUE" ? tenantBillInclude : billInclude;
+    const row = await ThanhToan.findByPk(id, { include });
     if (!row) throw { status: 404, message: "Không tìm thấy khoản phải thu" };
     if (requester?.vai_tro === "KHACH_THUE") {
       if (!tenantBilling.isVisible(row)) throw notFoundError();
@@ -176,7 +182,8 @@ class KhoanPhaiThuService {
       const rows = await ThanhToan.findAll({ where: { so_tien_con_no: { [Op.gt]: 0 }, ...tenantBilling.visibilityWhere() }, include: [{ model: HopDong, as: "hopDong", required: true, where: tenantBilling.tenantScope(requester), include: [{ model: PhongTro, as: "phongTro" }] }], order: [["nam", "ASC"], ["thang", "ASC"]] });
       return tenantBilling.debtViews(rows, requester);
     }
-    return ThanhToan.findAll({ where: { so_tien_con_no: { [Op.gt]: 0 }, da_gui: true }, include: [{ model: HopDong, as: "hopDong", required: true, where: { ma_khach_thue: tenantId }, include: [{ model: PhongTro, as: "phongTro" }] }], order: [["nam", "ASC"], ["thang", "ASC"]] });
+    const owned = requester?.vai_tro === "CHU_TRO" ? await getOwnedBuildingIds(requester) : null;
+    return ThanhToan.findAll({ where: { so_tien_con_no: { [Op.gt]: 0 }, da_gui: true }, include: [{ model: HopDong, as: "hopDong", required: true, where: { ma_khach_thue: tenantId }, include: [{ model: PhongTro, as: "phongTro", ...(owned ? { required: true, where: { ma_can: { [Op.in]: owned } } } : {}) }] }], order: [["nam", "ASC"], ["thang", "ASC"]] });
   }
 
   async updateBillStatus(id, transaction) {
@@ -205,6 +212,10 @@ class KhoanPhaiThuService {
         ...(requester?.vai_tro === "KHACH_THUE" ? { where: { ma_khach_thue: requester.ma_khach_thue } } : {}),
         include: item.include.map((nested) => nested.as === "phongTro" && ownedBuildings
           ? { ...nested, required: true, where: { ma_can: { [Op.in]: ownedBuildings } } } : nested) } : item) });
+    if (requester?.vai_tro === "KHACH_THUE") {
+      const context = await tenantBilling.readContext(now);
+      return rows.map((row) => ({ ...tenantBilling.billView(row, context), isOverdue: true }));
+    }
     return rows.map((row) => ({ ...row.toJSON(), isOverdue: true }));
   }
 }

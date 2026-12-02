@@ -34,9 +34,11 @@
 .payment-menu { position: relative; }
 .payment-menu summary { width: 36px; padding: 5px; border: 1px solid var(--ui2-border); border-radius: 8px; cursor: pointer; list-style: none; text-align: center; }
 .payment-menu[open] { z-index: 3; }
-.payment-menu button { display: block; width: 170px; padding: 8px 10px; border: 1px solid var(--ui2-border); background: #fff; text-align: left; cursor: pointer; }
-.payment-menu button:first-of-type { position: absolute; right: 0; top: 32px; }
-.payment-menu button:last-of-type:not(:first-of-type) { position: absolute; right: 0; top: 67px; }
+.payment-evidence-image { max-width: 100%; max-height: 65vh; object-fit: contain; }
+.payment-drawer [data-close-evidence]:not([hidden]) { display: block; margin-block: 10px; }
+.payment-drawer :is([data-evidence], [data-close-evidence])[hidden] { display: none; }
+.payment-menu button { display: block; width: min(170px, 100%); padding: 8px 10px; border: 1px solid var(--ui2-border); background: #fff; text-align: left; cursor: pointer; }
+.payment-menu button:first-of-type { margin-top: 4px; }
 .payment-empty { padding: 32px; text-align: center; color: var(--ui2-subtext); }
 .payment-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--ui2-border); }
 .payment-selection { position: sticky; bottom: 12px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 18px; border: 1px solid var(--ui2-border); border-radius: 12px; background: #fff; box-shadow: 0 10px 30px #17387626; }

@@ -36,6 +36,15 @@ test("FR-194 legacy chain expense remains in single-owner cashflow and is separa
   const buildingB = await CanTro.create({ ma_chu_tro: ownerB.ma_chu_tro, ten_can: "G3 B", dia_chi: "Fixture B", trang_thai: "HOAT_DONG" });
   await KhoanChi.create({ ma_can: buildingB.ma_can, loai_khoan_chi: "KHAC", so_tien: 91000, ngay_phat_sinh: "2026-10-19", pham_vi: "CAN_TRO", trang_thai: "HIEU_LUC" });
   const tokenB = jwt.sign({ ma_tai_khoan: accountB.ma_tai_khoan, ten_dang_nhap: accountB.ten_dang_nhap, vai_tro: "CHU_TRO" }, process.env.JWT_SECRET, { expiresIn: "1h" });
+  const foreignExpense = { loai_khoan_chi: "BAO_TRI", so_tien: 100000, ngay_phat_sinh: "2026-11-01", pham_vi: "CAN_TRO", ma_can: buildingB.ma_can };
+  const denied = await request("/api/management/thu-chi", { method: "POST", headers: headers(tokenA), body: JSON.stringify(foreignExpense) });
+  assert.equal(denied.response.status, 404);
+  const deniedChain = await request("/api/management/thu-chi", { method: "POST", headers: headers(tokenA), body: JSON.stringify({ ...foreignExpense, pham_vi: "TOAN_CHUOI", ma_can: null }) });
+  assert.equal(deniedChain.response.status, 409);
+  const ownerExpenses = await request("/api/management/thu-chi", { headers: headers(tokenA) });
+  assert.equal(ownerExpenses.response.status, 200);
+  assert.equal(ownerExpenses.body.chainScopeAvailable, false);
+  assert.ok(ownerExpenses.body.data.every((row) => ownedA.includes(row.ma_can)));
   const a = await request(url, { headers: headers(tokenA) });
   const b = await request(url, { headers: headers(tokenB) });
   assert.equal(a.response.status, 200, JSON.stringify(a.body));

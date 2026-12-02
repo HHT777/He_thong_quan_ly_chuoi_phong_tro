@@ -1,20 +1,76 @@
+const { createHash } = require("node:crypto");
 const { CanTro, PhongTro, KhachThue, HopDong, ThanhVienPhong, KhoanChi, ChuTro, TaiKhoan } = require("../models");
+const AuditLog = require("../models/AuditLog");
 const sequelize = require("../config/database");
 const schemas = require("../validations/management.validation");
 const { writeAuditLog } = require("../services/auditLog.service");
-const { getOwnedBuildingIds } = require("../services/ownership.service");
+const { getOwnedBuildingIds, assertOwned } = require("../services/ownership.service");
 const { Op } = require("sequelize");
+const { isDuplicate } = require("../services/notification.service");
 
 function notFound(message) {
   return { status: 404, message };
 }
 function validated(schema, payload) { const { error, value } = schema.validate(payload, { abortEarly: false, stripUnknown: false }); if (error) { error.isJoi = true; throw error; } return value; }
-async function validateExpenseScope(value, transaction) { if (value.pham_vi === "CAN_TRO") { if (!value.ma_can || !(await CanTro.findByPk(value.ma_can, { transaction }))) throw Object.assign(new Error("Căn trọ không tồn tại"), { status: 422 }); } else if (value.pham_vi === "TOAN_CHUOI") value.ma_can = null; return value; }
+const expenseError = (status, code, message) => Object.assign(new Error(message), { status, code });
+
+async function requireSingleOwnerChain(user, transaction) {
+  if (await ChuTro.count({ transaction }) !== 1) {
+    throw expenseError(409, "EXPENSE_CHAIN_SCOPE_UNAVAILABLE", "Chưa thể xác định quyền với khoản chi Toàn chuỗi khi có nhiều Chủ trọ.");
+  }
+  await getOwnedBuildingIds(user, transaction);
+}
+
+async function validateExpenseScope(value, user, transaction) {
+  if (value.pham_vi === "TOAN_CHUOI") {
+    await requireSingleOwnerChain(user, transaction);
+    return { ...value, ma_can: null };
+  }
+  if (!value.ma_can) throw expenseError(422, "EXPENSE_BUILDING_REQUIRED", "Vui lòng chọn căn trọ.");
+  const building = await CanTro.findByPk(value.ma_can, { attributes: ["ma_can"], transaction });
+  if (!building) throw expenseError(422, "EXPENSE_BUILDING_INVALID", "Căn trọ không hợp lệ.");
+  await assertOwned(user, "building", building.ma_can, { transaction });
+  return { ...value, ma_can: building.ma_can };
+}
+
+async function assertExpenseAccess(user, row, transaction) {
+  if (row.ma_can || row.ma_su_co) await assertOwned(user, "expense", row.ma_khoan_chi, { transaction });
+  else await requireSingleOwnerChain(user, transaction);
+}
+
+function expenseRequestId(actorId, key) {
+  const hex = createHash("sha256").update(JSON.stringify(["manual-expense", actorId, key])).digest("hex");
+  const variant = ((parseInt(hex[16], 16) & 3) | 8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+async function replayExpense(id, user, digest) {
+  const [row, audit] = await Promise.all([
+    KhoanChi.findByPk(id),
+    AuditLog.findOne({ where: { entity_type: "KhoanChi", entity_id: id, actor_id: user.ma_tai_khoan, action: "EXPENSE_CREATED" } }),
+  ]);
+  if (!row || !audit || audit.after_json?.requestDigest !== digest) {
+    throw expenseError(409, "IDEMPOTENCY_CONFLICT", "Khóa lưu khoản chi đã được dùng cho dữ liệu khác.");
+  }
+  await assertExpenseAccess(user, row);
+  return row;
+}
+
+async function lockManualExpense(req, transaction) {
+  const row = await KhoanChi.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE });
+  if (!row) throw notFound("Khoản chi không tồn tại");
+  await assertExpenseAccess(req.user, row, transaction);
+  if (row.ma_su_co) throw Object.assign(new Error("Khoản chi phát sinh từ sự cố đã chốt"), { status: 409, code: "INCIDENT_EXPENSE_LOCKED" });
+  if (row.trang_thai === "DA_HUY") throw Object.assign(new Error("Khoản chi đã hủy"), { status: 409 });
+  return row;
+}
 
 class ManagementController {
   async listCanTro(req, res, next) {
     try {
+      const owned = req.query?.scope === "owned" ? await getOwnedBuildingIds(req.user) : null;
       const data = await CanTro.findAll({
+        ...(owned ? { where: { ma_can: { [Op.in]: owned } } } : {}),
         include: [{ model: PhongTro, as: "phongs" }],
         order: [["ma_can", "ASC"]],
       });
@@ -164,10 +220,14 @@ class ManagementController {
 
   async listChiPhi(req, res, next) {
     try {
-      const data = await KhoanChi.findAll({ order: [["ngay_phat_sinh", "DESC"]] });
+      const [owned, ownerCount] = await Promise.all([getOwnedBuildingIds(req.user), ChuTro.count()]);
+      const buildingWhere = { ma_can: { [Op.in]: owned } };
+      const where = ownerCount === 1 ? { [Op.or]: [buildingWhere, { ma_can: null, pham_vi: "TOAN_CHUOI" }] } : buildingWhere;
+      const data = await KhoanChi.findAll({ where, order: [["ngay_phat_sinh", "DESC"]] });
       res.json({
         success: true,
         data,
+        chainScopeAvailable: ownerCount === 1,
         message: "Lấy danh sách chi phí thành công",
       });
     } catch (error) {
@@ -178,9 +238,33 @@ class ManagementController {
   async createChiPhi(req, res, next) {
     try {
       const value = validated(schemas.createExpense, req.body);
-      const created = await sequelize.transaction(async (transaction) => { await validateExpenseScope(value, transaction); const row = await KhoanChi.create({ ...value, trang_thai: "HIEU_LUC" }, { transaction }); await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "EXPENSE_CREATED", entityType: "KhoanChi", entityId: row.ma_khoan_chi, after: row }); return row; });
+      const key = req.get("Idempotency-Key");
+      if (key != null && !/^[A-Za-z0-9_-]{8,128}$/.test(key)) {
+        throw expenseError(400, "INVALID_IDEMPOTENCY_KEY", "Khóa lưu khoản chi không hợp lệ.");
+      }
+      const id = key ? expenseRequestId(req.user.ma_tai_khoan, key) : null;
+      const digest = id && createHash("sha256").update(JSON.stringify([
+        value.loai_khoan_chi, value.so_tien, value.ngay_phat_sinh, value.pham_vi,
+        value.pham_vi === "CAN_TRO" ? (value.ma_can ?? null) : null, value.ghi_chu ?? null,
+      ])).digest("hex");
+      let created, replayed = false;
+      try {
+        created = await sequelize.transaction(async (transaction) => {
+          const scoped = await validateExpenseScope(value, req.user, transaction);
+          const row = await KhoanChi.create({ ...scoped, ...(id ? { ma_khoan_chi: id } : {}), trang_thai: "HIEU_LUC" }, { transaction });
+          await writeAuditLog({
+            transaction, actorId: req.user.ma_tai_khoan, action: "EXPENSE_CREATED", entityType: "KhoanChi",
+            entityId: row.ma_khoan_chi, after: { ...row.get({ plain: true }), ...(digest ? { requestDigest: digest } : {}) },
+          });
+          return row;
+        });
+      } catch (error) {
+        if (!id || !isDuplicate(error)) throw error;
+        created = await replayExpense(id, req.user, digest);
+        replayed = true;
+      }
       res
-        .status(201)
+        .status(replayed ? 200 : 201)
         .json({
           success: true,
           data: created,
@@ -193,7 +277,15 @@ class ManagementController {
 
   async updateChiPhi(req, res, next) {
     try {
-      const patch = validated(schemas.updateExpense, req.body); const item = await sequelize.transaction(async (transaction) => { const row = await KhoanChi.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE }); if (!row) throw notFound("Khoản chi không tồn tại"); if (row.trang_thai === "DA_HUY") throw Object.assign(new Error("Khoản chi đã hủy"), { status: 409 }); const before = row.get({ plain: true }); const merged = { ...before, ...patch }; await validateExpenseScope(merged, transaction); await row.update(patch.pham_vi === "TOAN_CHUOI" ? { ...patch, ma_can: null } : patch, { transaction }); await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "EXPENSE_UPDATED", entityType: "KhoanChi", entityId: row.ma_khoan_chi, before, after: row }); return row; });
+      const patch = validated(schemas.updateExpense, req.body);
+      const item = await sequelize.transaction(async (transaction) => {
+        const row = await lockManualExpense(req, transaction);
+        const before = row.get({ plain: true });
+        const merged = await validateExpenseScope({ ...before, ...patch }, req.user, transaction);
+        await row.update({ ...patch, ma_can: merged.ma_can }, { transaction });
+        await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "EXPENSE_UPDATED", entityType: "KhoanChi", entityId: row.ma_khoan_chi, before, after: row });
+        return row;
+      });
       res.json({
         success: true,
         data: item,
@@ -206,7 +298,14 @@ class ManagementController {
 
   async deleteChiPhi(req, res, next) {
     try {
-      const reason = String(req.body.reason || "").trim(); if (!reason) throw Object.assign(new Error("Lý do hủy là bắt buộc"), { status: 422 }); await sequelize.transaction(async (transaction) => { const item = await KhoanChi.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE }); if (!item) throw notFound("Khoản chi không tồn tại"); if (item.trang_thai === "DA_HUY") throw Object.assign(new Error("Khoản chi đã hủy"), { status: 409 }); const before = item.get({ plain: true }); await item.update({ trang_thai: "DA_HUY", ly_do_huy: reason, ngay_huy: new Date(), nguoi_huy_id: req.user.ma_tai_khoan }, { transaction }); await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "EXPENSE_CANCELLED", entityType: "KhoanChi", entityId: item.ma_khoan_chi, before, after: item, reason }); });
+      const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+      if (!reason || reason.length > 1000) throw expenseError(422, "EXPENSE_CANCEL_REASON_REQUIRED", "Vui lòng nhập lý do hủy từ 1 đến 1000 ký tự.");
+      await sequelize.transaction(async (transaction) => {
+        const item = await lockManualExpense(req, transaction);
+        const before = item.get({ plain: true });
+        await item.update({ trang_thai: "DA_HUY", ly_do_huy: reason, ngay_huy: new Date(), nguoi_huy_id: req.user.ma_tai_khoan }, { transaction });
+        await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "EXPENSE_CANCELLED", entityType: "KhoanChi", entityId: item.ma_khoan_chi, before, after: item, reason });
+      });
       res.json({
         success: true,
         data: null,

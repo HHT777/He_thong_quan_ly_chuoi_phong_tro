@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
 import { newDraft, newIncidentRequestKey, payload, validDraft, fileError, formMarkup, historyMarkup } from "../src/modules/tenant/tenant-incident.model.mjs";
 const data = {contracts:[{contractId:"TEST",roomName:"TEST ROOM",buildingName:"TEST BUILDING"}],categories:[{ma:"TEST",ten:"TEST CATEGORY"}],priorities:["THAP","TRUNG_BINH","CAO","KHAN_CAP"],imagePolicy:{mimeTypes:["image/jpeg","image/png"],maxBytes:1024,maxFiles:1}};
 const draft=()=>({...newDraft(),contractId:"TEST",type:"TEST",description:"TEST DESCRIPTION"});
@@ -15,11 +16,12 @@ test("KT12 form uses runtime room categories priorities image policy and no fina
   assert.deepEqual(Object.keys(payload(draft(),false)).sort(),["contractId","description","priority","type"]);
   assert.equal(Object.hasOwn(payload(draft(),true),"contractId"),false);
 });
-test("KT12 form keeps incident types selectable when the category table is empty",()=>{
-  const html=formMarkup({...data,categories:[]},draft());
+test("FIX-02 legacy context without categories uses defaults and an explicit empty catalog stays empty",()=>{
+  const html=formMarkup({...data,categories:undefined},draft());
   assert.match(html,/value="THIET_BI"/);
   assert.match(html,/value="DIEN"/);
   assert.match(html,/value="KHAC"/);
+  assert.doesNotMatch(formMarkup({...data,categories:[]},draft()),/value="DIEN"/);
 });
 test("KT12 history displays server states allowed actions padded dates and escaped public response",()=>{
   const html=historyMarkup([row(),{...row(),id:"DONE",status:"DA_XU_LY",canEdit:false,canCancel:false,response:'<img src=x onerror="bad">',chi_phi_sua_chua:999,ghi_chu:"INTERNAL"},{...row(),status:"DA_HUY",canEdit:false,canCancel:false}]);
@@ -46,7 +48,7 @@ test("KT12 request key remains available on HTTP without randomUUID",t=>{
   assert.match(newIncidentRequestKey(),/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
 });
 const tabUrl=new URL("../src/modules/tenant/tenant-incidents.tab.js",import.meta.url),source=readFileSync(tabUrl,"utf8");
-const executable=source.replace(/import "[^"\n]+\.css";/g,"").replace(/import \{ shellPage, confirmAction \} from "[^"\n]+";/,'const shellPage=()=>""; const confirmAction=async()=>true;').replace(/import \{ showToast \} from "[^"\n]+";/,'const showToast=()=>{};').replace(/from "([^"]+)"/g,(_m,p)=>`from ${JSON.stringify(new URL(p,tabUrl).href)}`);
+const executable=source.replace(/import "[^"\n]+\.css";/g,"").replace(/import \{ shellPage, confirmAction \} from "[^"\n]+";/,'const shellPage=()=>"<div data-content></div>"; const confirmAction=async()=>true;').replace(/import \{ showToast \} from "[^"\n]+";/,'const showToast=()=>{};').replace(/from "([^"]+)"/g,(_m,p)=>`from ${JSON.stringify(new URL(p,tabUrl).href)}`);
 const tab=(await import(`data:text/javascript;base64,${Buffer.from(executable).toString("base64")}`)).default;
 class Element{
   constructor(){this._html="";this.isConnected=true;this.children=new Map();this.listeners={};this.disabled=false;this.dataset={};this.value="";}
@@ -57,6 +59,38 @@ class Element{
 }
 function harness(t,api){const original=globalThis.window;globalThis.window=new EventTarget();t.after(()=>{globalThis.window=original;});const main=new Element();Object.defineProperty(main,"innerHTML",{get(){return this._html;},set(v){this._html=v;}});const root=main.querySelector("[data-content]"),get=api.get|| (async p=>({data:p.includes("context")?data:[row()]}));return {main,root,slot:()=>root.querySelector("[data-form]"),history:()=>root.querySelector("[data-history]"),message:()=>root.querySelector("[data-message]"),render:()=>tab.render({main,api:{...api,get}})};}
 const fill=h=>{const f=h.slot().querySelector("[data-incident-form]");f.fields.type.value="TEST";f.fields.description.value="TEST DESCRIPTION";return f;};
+test("FIX-02 warning confirmation and timeout retry share the key", async (t) => {
+  const dom = new JSDOM("<main></main>", { url: "http://localhost/#/tenant/incidents" });
+  const previous = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document });
+  t.after(() => { Object.assign(globalThis, previous); dom.window.close(); });
+  const main = dom.window.document.querySelector("main");
+  const posts = [];
+  await tab.render({ main, api: {
+    get: async (path) => ({ data: path.includes("context") ? data : [] }),
+    post: async (_path, body, headers) => {
+      posts.push({ body, key: headers["Idempotency-Key"] });
+      if (posts.length === 1) throw Object.assign(new Error("Cảnh báo thử"), { status: 409, code: "INCIDENT_SIMILAR_OPEN" });
+      if (posts.length === 2) throw new Error("TIMEOUT");
+      return { data: { id: "NEW" } };
+    },
+  } });
+  const form = main.querySelector("[data-incident-form]");
+  assert.deepEqual([...form.querySelectorAll(".incident-classification-help dt")].map((item) => item.textContent), ["Khẩn cấp", "Cao", "Trung bình", "Thấp"]);
+  form.elements.namedItem("type").value = "TEST";
+  form.elements.namedItem("description").value = "TEST DESCRIPTION";
+  form.requestSubmit();
+  await new Promise(setImmediate);
+  const message = main.querySelector("[data-message]");
+  assert.match(message.textContent, /Cảnh báo thử/);
+  assert.equal(message.querySelector("a"), null);
+  message.querySelector("[data-confirm-similar]").click();
+  await new Promise(setImmediate);
+  form.requestSubmit();
+  await new Promise(setImmediate);
+  assert.deepEqual(posts.map(({ body }) => body.confirmSimilar), [undefined, true, true]);
+  assert.equal(new Set(posts.map(({ key }) => key)).size, 1);
+});
 test("KT12 multiple-contract selection sends the selected contract rather than the default",async t=>{
   let sent;const multiple={...data,contracts:[...data.contracts,{contractId:"OTHER",roomName:"OTHER",buildingName:"TEST"}]};
   const h=harness(t,{get:async p=>({data:p.includes("context")?multiple:[]}),post:async(_p,body)=>{sent=body;}});await h.render();const form=fill(h);form.fields.contractId.value="OTHER";await form.listeners.submit({preventDefault(){}});assert.equal(sent.contractId,"OTHER");
@@ -78,7 +112,7 @@ test("KT12 retry uses the same request key until the incident draft changes",asy
 test("KT12 duplicate submission links to the existing incident",async t=>{
   const h=harness(t,{post:async()=>({duplicate:true,data:{id:"EXISTING"}})});await h.render();
   await fill(h).listeners.submit({preventDefault(){}});
-  assert.match(h.message().innerHTML,/Bạn đã báo sự cố này/);
+  assert.match(h.message().innerHTML,/Báo cáo này đã được lưu/);
   assert.equal(h.message().querySelector("[data-incident-link]").href,"#/tenant/incidents?incidentId=EXISTING");
 });
 test("KT12 in-progress incident offers an additional note on the existing PATCH route",async t=>{
