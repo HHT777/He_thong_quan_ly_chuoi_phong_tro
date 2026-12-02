@@ -4,6 +4,10 @@
 
 ## Chạy lần đầu sau khi clone
 
+Muốn chạy bản demo bằng Docker Compose, xem [hướng dẫn Docker](DOCKER_README.md).
+Docker tự nạp dữ liệu demo vào MySQL local riêng; OCR được bật khi cần.
+Phần bên dưới dùng cho cài đặt trực tiếp trên máy.
+
 ### 1. Chuẩn bị
 
 - Cài Git, Node.js 20+, MySQL 8.0.16+ và Python 3. Lần chạy đầu cần Internet để `npm ci` và backend cài thư viện OCR.
