@@ -1,0 +1,15 @@
+**
+!data2.md
+!phong-tro-backend/
+!phong-tro-backend/package.json
+!phong-tro-backend/package-lock.json
+!phong-tro-backend/src/
+!phong-tro-backend/src/**
+!phong-tro-backend/scripts/
+!phong-tro-backend/scripts/demo-seed-image.jpg
+!phong-tro-backend/docker-entrypoint.cjs
+**/node_modules
+**/.env*
+**/*.log
+**/tmp
+**/.git
