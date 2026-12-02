@@ -33,7 +33,7 @@ npm run dev
 
 Mở `http://localhost:4173`. Vite proxy `/api` và `/health` sang backend `localhost:3001`. Frontend **không có** script `npm start`; lệnh đó chỉ có ở backend. Backend cần `.env` riêng và database có schema phù hợp; không đưa `.env` vào Git.
 
-`data2.md` khai báo tài khoản **dữ liệu mẫu** `0912000001` / `Demo@123` thuộc vai trò `KHACH_THUE`. Đây không phải bảo đảm mật khẩu của database phát triển đang chạy, vì tài khoản có thể đã được đổi/reset. Fixture integration dùng tài khoản test riêng từ `phong-tro-backend/test.env.template` và chỉ tồn tại khi test chạy.
+`data2.md` khai báo tài khoản **dữ liệu mẫu** `0912000001` thuộc vai trò `KHACH_THUE`. Nhận mật khẩu demo từ người phụ trách dự án. Database phát triển có thể dùng mật khẩu khác nếu tài khoản đã được đổi/reset. Fixture integration dùng tài khoản test riêng từ `phong-tro-backend/test.env.template` và chỉ tồn tại khi test chạy.
 
 ## 3. Vị trí mã và cách nối API
 

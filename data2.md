@@ -9,7 +9,8 @@
 -- 26 người đang ở: 3 phòng × 3 người, 4 phòng × 2 người, 9 phòng × 1 người.
 -- Người ở cùng lưu ThanhVienPhong, không phát sinh thêm tài khoản/KhachThue.
 -- 2 hợp đồng mới: khách 15 nhận phòng 01/10, khách 16 nhận phòng 10/10; khách 16 chưa nộp cọc.
--- Mật khẩu demo mọi tài khoản: Demo@123; bcrypt $2b$ cost 12. Chủ: chutro; khách: 0912000001..0912000020.
+-- Mật khẩu demo do người phụ trách dự án cung cấp riêng. Hash dùng bcrypt $2b$ cost 12.
+-- Chủ: chutro; khách: 0912000001..0912000020.
 -- Hash cần bộ xác thực bcrypt tương thích ở ứng dụng; tài khoản CSDL MySQL không được tạo bởi script này.
 -- maPhongDangThue là cột kỹ thuật generated, không phải Entity/cột nghiệp vụ mới.
 -- FK dùng hành vi mặc định NO ACTION/RESTRICT, không khai báo referential action trên cột có check.
