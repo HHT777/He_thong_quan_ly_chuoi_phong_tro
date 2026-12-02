@@ -204,6 +204,61 @@
   border-bottom: 0;
 }
 
+.meter-row-actions,
+.meter-dialog-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.meter-row-actions .btn {
+  white-space: nowrap;
+}
+
+.meter-edit-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  border: 1px solid var(--ui2-border, #d9e2f2);
+  border-radius: 16px;
+  padding: 24px;
+  color: var(--ui2-text, #142f70);
+}
+
+.meter-edit-dialog::backdrop {
+  background: rgb(11 31 73 / 45%);
+}
+
+.meter-edit-dialog form,
+.meter-edit-dialog label {
+  display: grid;
+  gap: 10px;
+}
+
+.meter-edit-dialog form { gap: 18px; }
+.meter-edit-dialog [hidden] { display: none; }
+.meter-edit-dialog h2,
+.meter-edit-dialog p { margin: 0; }
+.meter-edit-dialog input { width: 100%; }
+.meter-dialog-actions { justify-content: flex-end; }
+
+.meter-estimate-switch {
+  display: flex !important;
+  align-items: center;
+}
+.meter-estimate-switch input { width: auto; }
+.meter-replaced {
+  display: block;
+  margin-top: 4px;
+  color: #8c6200;
+  font-size: 12px;
+  font-weight: 700;
+}
+.meter-breakdown {
+  display: block;
+  margin-top: 4px;
+  color: var(--ui2-muted, #63799f);
+}
+
 .meter-status {
   display: inline-flex;
   align-items: center;

@@ -14,7 +14,7 @@ test("UC-13/14/16/15 request approval and move-out settlement", async () => {
   ]);
   const created = await request("/api/v1/requests", {
     method: "POST", headers: headers(fresh.tenantToken),
-    body: JSON.stringify({ type: "TRA_PHONG", contractId: fresh.contract.ma_hop_dong, content: "Tra phong integration", date: moveOutRequestService.dateOnly(), earlyReturnReason: "Da thong nhat tra som" }),
+    body: JSON.stringify({ type: "TRA_PHONG", content: "Tra phong integration", date: new Date().toISOString(), earlyReturnReason: "Da thong nhat tra som" }),
   });
   assert.equal(created.response.status, 201, JSON.stringify(created.body));
   const approved = await request(`/api/v1/requests/${created.body.data.ma_yeu_cau}`, {

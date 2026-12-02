@@ -57,18 +57,21 @@ async function getHistory(contractId) {
   ].sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt));
 }
 
+function renewalMonths(oldEndDate, newEndDate) {
+  return [6, 12].find((months) => {
+    try { return addRenewalMonths(oldEndDate, months) === String(newEndDate); } catch { return false; }
+  }) ?? null;
+}
+
 function addRenewalMonths(endDate, months) {
   if (![6, 12].includes(months) || !/^\d{4}-\d{2}-\d{2}$/.test(String(endDate))) throw new RangeError("Invalid renewal date or package");
-  const [y, m, d] = endDate.split("-").map(Number);
-  const original = new Date(Date.UTC(y, m - 1, d));
+  const [year, month, day] = endDate.split("-").map(Number);
+  const original = new Date(Date.UTC(year, month - 1, day));
   if (original.toISOString().slice(0, 10) !== endDate) throw new RangeError("Invalid renewal date");
-  const target = new Date(Date.UTC(y, m - 1 + months, 1));
+  const target = new Date(Date.UTC(year, month - 1 + months, 1));
   const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-  target.setUTCDate(Math.min(d, lastDay));
+  target.setUTCDate(Math.min(day, lastDay));
   return target.toISOString().slice(0, 10);
-}
-function renewalMonths(oldEndDate, newEndDate) {
-  return [6, 12].find((months) => addRenewalMonths(oldEndDate, months) === newEndDate) || null;
 }
 
 module.exports = { recordChange, recordRenewal, getHistory, renewalMonths, addRenewalMonths };

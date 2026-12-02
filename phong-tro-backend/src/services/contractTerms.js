@@ -33,4 +33,8 @@ const DEFAULT_CONTRACT_TERMS = Object.freeze([
   },
 ]);
 
-module.exports = { DEFAULT_CONTRACT_TERMS };
+const readableContractTerms = (value) => String(value ?? "")
+  .replace(/(?:\s*\|\s*SEED_[A-Z0-9_]+)+\s*$/iu, "")
+  .trim();
+
+module.exports = { DEFAULT_CONTRACT_TERMS, readableContractTerms };

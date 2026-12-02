@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
+const { assertApiPortAvailable } = require("./check-api-port");
 require("dotenv").config();
 
 const repoRoot = path.resolve(__dirname, "../..");
@@ -106,6 +107,7 @@ async function waitForOcr(endpoint) {
 }
 
 async function start() {
+  await assertApiPortAvailable(Number(process.env.PORT || 3001));
   const { endpoint, host, local, port } = resolveOcrEndpoint();
   if (local && await isHealthy(endpoint)) {
     console.log("[OCR] Đang dùng dịch vụ OCR đã chạy sẵn.");

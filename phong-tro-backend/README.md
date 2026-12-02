@@ -20,7 +20,7 @@ npm ci
 npm start
 ```
 
-Đặt cấu hình kết nối trong `.env` của backend. Cần `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRE`; `PORT` mặc định là 3001. Không đưa `.env` vào Git. `GET /health` kiểm tra tiến trình; `GET /ready` kiểm tra kết nối database.
+Sao chép `.env.example` thành `.env` trong thư mục backend rồi điền cấu hình MySQL và khóa JWT của riêng máy mình. Cần `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_EXPIRE`; `PORT` mặc định là 3001. Không đưa `.env` vào Git. `GET /health` kiểm tra tiến trình; `GET /ready` kiểm tra kết nối database.
 
 `npm start` tự khởi động API OCR cùng backend. Lần đầu cần Python 3 và Internet để tạo môi trường ảo/cài thư viện; các lần sau tự dùng lại môi trường. Xem cấu hình và cách chạy OCR riêng trong [`../docs/OCR_SETUP.md`](../docs/OCR_SETUP.md).
 

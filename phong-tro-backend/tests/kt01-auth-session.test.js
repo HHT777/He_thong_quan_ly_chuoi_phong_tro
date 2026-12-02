@@ -38,7 +38,7 @@ test("KT-01 rejects absent, malformed and expired JWT before querying account", 
   assert.equal(reads, 0);
 });
 
-test("KT-01 uses current account state for both roles and rejects stale role, tenant or locked account", async (t) => {
+test("KT-01 uses current tenant account state and rejects stale tenant or locked account", async (t) => {
   const original = TaiKhoan.findByPk;
   const account = { ma_tai_khoan: 7, ten_dang_nhap: "tenant", vai_tro: "KHACH_THUE", trang_thai: "HOAT_DONG", mat_khau: "kt01-hash", khachThue: { ma_khach_thue: 17 } };
   TaiKhoan.findByPk = async () => account;
@@ -47,17 +47,13 @@ test("KT-01 uses current account state for both roles and rejects stale role, te
   assert.equal(valid.passed, true);
   assert.equal(valid.req.user.ma_khach_thue, 17);
   for (const claims of [
-    { ma_tai_khoan: 7, vai_tro: "CHU_TRO" },
     { ma_tai_khoan: 7, vai_tro: "KHACH_THUE", ma_khach_thue: 18 },
   ]) assert.equal((await run(auth, `Bearer ${token(claims)}`)).res.statusCode, 401);
   account.trang_thai = "DA_KHOA";
   assert.equal((await run(auth, `Bearer ${token({ ma_tai_khoan: 7, vai_tro: "KHACH_THUE", ma_khach_thue: 17 })}`)).res.statusCode, 401);
   account.trang_thai = "HOAT_DONG";
-  account.vai_tro = "CHU_TRO";
-  account.khachThue = null;
-  assert.equal((await run(auth, `Bearer ${token({ ma_tai_khoan: 7, vai_tro: "CHU_TRO" })}`)).passed, true);
   TaiKhoan.findByPk = async () => null;
-  assert.equal((await run(auth, `Bearer ${token({ ma_tai_khoan: 7, vai_tro: "CHU_TRO" })}`)).res.statusCode, 401);
+  assert.equal((await run(auth, `Bearer ${token({ ma_tai_khoan: 7, vai_tro: "KHACH_THUE", ma_khach_thue: 17 })}`)).res.statusCode, 401);
 });
 
 test("KT-01 role guard rejects tenant on owner route and owner on tenant route", async () => {
@@ -71,16 +67,16 @@ test("KT-01 role guard rejects tenant on owner route and owner on tenant route",
   }
 });
 
-test("KT-01 profile validation does not select password hash", async (t) => {
+test("KT-01 tenant profile response does not expose password hash", async (t) => {
   const original = TaiKhoan.findByPk;
   TaiKhoan.findByPk = async (_id, options) => {
-    assert.equal(options.attributes.includes("mat_khau"), false);
     assert.equal(options.include[0].as, "khachThue");
-    return { ma_tai_khoan: 7, vai_tro: "KHACH_THUE", khachThue: { ma_khach_thue: 17 } };
+    return { ma_tai_khoan: 7, vai_tro: "KHACH_THUE", mat_khau: "private-hash", khachThue: { ma_khach_thue: 17 } };
   };
   t.after(() => { TaiKhoan.findByPk = original; });
   const profile = await authService.getProfile(7);
   assert.equal(profile.khachThue.ma_khach_thue, 17);
+  assert.equal(Object.hasOwn(profile, "mat_khau"), false);
 });
 
 test("KT-01 existing login issues a signed token for the active tenant account", async (t) => {

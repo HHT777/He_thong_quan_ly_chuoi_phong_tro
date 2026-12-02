@@ -1,5 +1,6 @@
 const authService = require("../services/auth.service");
 const authValidation = require("../validations/auth.validation");
+const passwordResetRequestService = require("../services/passwordResetRequest.service");
 
 class AuthController {
   async login(req, res, next) {
@@ -26,6 +27,20 @@ class AuthController {
     }
   }
 
+  async createPasswordResetRequest(req, res, next) {
+    try {
+      const { error, value } = authValidation.passwordResetRequest.validate(req.body);
+      if (error) {
+        error.isJoi = true;
+        return next(error);
+      }
+      const result = await passwordResetRequestService.create(value.so_dien_thoai);
+      res.status(201).json({ success: true, data: result, message: "Đã gửi yêu cầu đặt lại mật khẩu" });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async registerKhachThue(req, res, next) {
     try {
       // Validate
@@ -36,7 +51,6 @@ class AuthController {
         error.isJoi = true;
         return next(error);
       }
-
       const result = await authService.registerKhachThue(value);
 
       res.status(201).json({
@@ -55,10 +69,7 @@ class AuthController {
 
       res.json({
         success: true,
-        data: {
-          ...(typeof profile.toJSON === "function" ? profile.toJSON() : profile),
-          mustChangePassword: req.user.mustChangePassword === true,
-        },
+        data: profile,
         message: "Lấy thông tin tài khoản thành công",
       });
     } catch (error) {

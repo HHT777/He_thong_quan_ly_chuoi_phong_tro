@@ -1,78 +1,16 @@
 import { listTab } from "../../shared/components/tab-factory.js";
-import { date, escapeHtml, money } from "../../shared/components/view.js";
-import { buildCompletionPayload, buildCreateIncidentPayload, loadIncidentFormData, mountIncidentSelectors, showTenantResponsibility, tenantSelectionForResponsibility } from "./incident-form.mjs";
-import "./incidents-form.css";
+import { date, renderList } from "../../shared/components/view.js";
+import { buildCompletionPayload, showTenantResponsibility } from "./incident-form.mjs";
+import { incidentCostLabel, incidentReportMarkup, openIncidentOwnerDetail, priorityName, sortOwnerIncidents } from "./incident-owner-detail.mjs";
 import { showIncidentImage } from "./incident-image.mjs";
+import "./incidents-form.css";
 
-async function setupSelectors({ context, form, overlay, incidentRoomId = "", responsible = () => false }) {
-  const status = document.createElement("p");
-  status.className = "incident-form-status";
-  status.setAttribute("role", "status");
-  form.prepend(status);
-  const submit = form.querySelector('button[type="submit"]');
-  submit.disabled = true;
-  const load = async () => {
-    status.textContent = "Đang tải căn, phòng và người thuê…";
-    status.classList.remove("is-error");
-    try {
-      const data = await loadIncidentFormData(context.api);
-      status.remove();
-      const typeInput = form.querySelector('[name="type"]');
-      const typeField = typeInput?.closest(".modal-field");
-      if (typeField && data.categories.length) {
-        typeField.innerHTML = `<span>Loại sự cố</span><select class="form-control" name="type" required>${data.categories.map((category) => `<option value="${escapeHtml(category.ma)}">${escapeHtml(category.ten)}</option>`).join("")}</select>`;
-      }
-      const selectors = mountIncidentSelectors({
-        form, data, incidentRoomId, tenantFieldName: overlay.querySelector('[name="responsibleTenantId"]') ? "responsibleTenantId" : "tenantId",
-        responsibleTenant: Boolean(overlay.querySelector('[name="responsibleTenantId"]')),
-        isTenantRequired: responsible,
-      });
-      if (incidentRoomId) {
-        for (const name of ["buildingId", "roomId"]) {
-          const input = form.querySelector(`[data-selector="${name}"] [role="combobox"]`);
-          input.disabled = true;
-          input.setAttribute("aria-readonly", "true");
-        }
-      }
-      submit.disabled = false;
-      return selectors;
-    } catch {
-      status.classList.add("is-error");
-      status.textContent = "Không tải được danh sách. Kiểm tra kết nối rồi thử lại.";
-      const retry = document.createElement("button");
-      retry.type = "button"; retry.className = "btn btn--secondary"; retry.textContent = "Thử lại";
-      retry.addEventListener("click", async () => { retry.disabled = true; await load(); });
-      status.append(" ", retry);
-      return null;
-    }
-  };
-  return load();
-}
-
-export default listTab({ id: "incidents", route: "/operations/incidents", title: "Sự cố", tabLabel: "Sự cố", group: "incidents", order: 51, roles: ["CHU_TRO"] }, {
+const incidentConfig = {
   title: "Sự cố",
-  description: "Tiếp nhận, hoàn tất xử lý và ghi nhận đúng nhánh tài chính của sự cố. Chỉ xóa được báo cáo chưa tiếp nhận.",
-  get endpoint() { return new URLSearchParams(window.location.hash.split("?")[1] || "").get("status") === "DA_HUY" ? "/v1/incidents?status=DA_HUY" : "/v1/incidents"; },
-  toolbarActions: [
-    { id: "active-incidents", label: "Sự cố đang theo dõi", run: () => { window.location.hash = "#/operations/incidents"; } },
-    { id: "cancelled-incidents", label: "Sự cố đã hủy", run: () => { window.location.hash = "#/operations/incidents?status=DA_HUY"; } },
-  ],
-  create: {
-    label: "Tạo sự cố",
-    fields: [
-      { name: "buildingId", label: "Căn", required: true },
-      { name: "roomId", label: "Phòng", required: true },
-      { name: "tenantId", label: "Khách đang ở" },
-      { name: "type", label: "Loại sự cố", required: true },
-      { name: "priority", label: "Mức độ ưu tiên", required: true, value: "TRUNG_BINH", options: [
-        { value: "TRUNG_BINH", label: "Trung bình" }, { value: "THAP", label: "Thấp" },
-        { value: "CAO", label: "Cao" }, { value: "KHAN_CAP", label: "Khẩn cấp" },
-      ] },
-      { name: "description", label: "Mô tả", type: "textarea", required: true },
-    ],
-    map: buildCreateIncidentPayload,
-    onOpen: ({ context, form, overlay }) => setupSelectors({ context, form, overlay }),
-  },
+  description: "",
+  endpoint: "/v1/incidents",
+  openDetail: (context, row, mode = "VIEW") => openIncidentOwnerDetail({ api: context.api, incidentId: row.ma_su_co, mode, onChanged: () => renderList(context, incidentConfig) }),
+  sortRows: sortOwnerIncidents,
   beforeLoad: async (api) => {
     try {
       const rooms = [];
@@ -86,62 +24,105 @@ export default listTab({ id: "incidents", route: "/operations/incidents", title:
       return new Map();
     }
   },
+  routeContractFilter: {
+    param: "incidentId",
+    chipLabel: "Sự cố",
+    id: (row) => row.ma_su_co,
+    label: (row) => row.mo_ta || "Sự cố được chọn",
+  },
   transform: (rows, _buildingScope, roomsById) => (Array.isArray(rows) ? rows : []).map((row) => {
     const room = roomsById?.get(row.ma_phong);
     return room ? { ...row, phongTro: { ...room, canTro: room.canTro || null } } : row;
   }),
-  get statusOptions() { return [
+  statusOptions: [
     { value: "CHO_TIEP_NHAN", label: "Chờ tiếp nhận" },
     { value: "DANG_XU_LY", label: "Đang xử lý" },
     { value: "DA_XU_LY", label: "Đã xử lý" },
-    ...(new URLSearchParams(window.location.hash.split("?")[1] || "").get("status") === "DA_HUY" ? [{ value: "DA_HUY", label: "Đã hủy" }] : []),
-  ]; },
-  columns: [{ label: "Phòng", format: (row) => row.phongTro?.so_phong ? `Phòng ${row.phongTro.so_phong}` : "Không rõ phòng" }, { label: "Căn", format: (row) => row.phongTro?.canTro?.ten_can || "—" }, { label: "Nội dung", key: "mo_ta" }, { label: "Ưu tiên", key: "muc_do_uu_tien" }, { label: "Trạng thái", key: "trang_thai" }, { label: "Chi phí", format: (row) => money(row.chi_phi_sua_chua) }, { label: "Ngày gửi", format: (row) => date(row.ngay_gui) }],
+  ],
+  columns: [{ label: "Phòng", format: (row) => row.phongTro?.so_phong ? `Phòng ${row.phongTro.so_phong}` : "Không rõ phòng" }, { label: "Căn", format: (row) => row.phongTro?.canTro?.ten_can || "—" }, { label: "Nội dung", key: "mo_ta" }, { label: "Ưu tiên", format: (row) => priorityName(row.muc_do_uu_tien) }, { label: "Trạng thái", key: "trang_thai" }, { label: "Chi phí", format: (row) => incidentCostLabel(row.chi_phi_sua_chua) }, { label: "Ngày gửi", format: (row) => date(row.ngay_gui) }],
   rowActions: [
-    { id: "image", label: "Xem ảnh", visible: row => Boolean(row.hinh_anh_url), run: (context,row) => showIncidentImage(context.api,row.ma_su_co,document.activeElement) },
+    { id: "detail", label: "Chi tiết", openDetail: true },
     {
       id: "accept",
       label: "Tiếp nhận",
       visible: (row) => row.trang_thai === "CHO_TIEP_NHAN",
-      run: (context, row) => context.api.patch(`/v1/incidents/${row.ma_su_co}`, { status: "DANG_XU_LY" }),
+      openDetail: true,
+      detailMode: "RECEIVE",
     },
     {
       id: "complete",
       label: "Hoàn tất",
       visible: (row) => row.trang_thai === "DANG_XU_LY",
       fields: [
-        { name: "buildingId", label: "Căn", required: true },
-        { name: "roomId", label: "Phòng", required: true },
-        { name: "responsible", label: "Đối tượng chịu phí", required: true, options: [{ value: "CHU_TRO", label: "Chủ trọ" }, { value: "KHACH_THUE", label: "Khách thuê" }] },
-        { name: "cost", label: "Chi phí sửa chữa", type: "number", required: true },
-        { name: "note", label: "Kết quả xử lý", type: "textarea", required: true },
+        { name: "responsible", label: "Ai chịu chi phí?", required: true, options: [{ value: "CHU_TRO", label: "Chủ trọ" }, { value: "KHACH_THUE", label: "Khách thuê" }] },
+        { name: "responsibleTenantId", label: "Khách đứng tên hợp đồng chịu phí", options: [{ value: "", label: "Chọn khách thuê" }] },
+        { name: "cost", label: "Chi phí sửa chữa (đồng)", type: "number", required: true },
         { name: "replacement", label: "Thiết bị thay thế" },
-        { name: "responsibleTenantId", label: "Khách chịu phí" },
-        { name: "responsibilityBasis", label: "Căn cứ trách nhiệm (nếu có)", type: "textarea" },
+        { name: "note", label: "Kết quả xử lý", type: "textarea", required: true },
+        { name: "responsibilityBasis", label: "Lý do khách chịu phí", type: "textarea" },
       ],
-      onOpen: async ({ context, row, form, overlay }) => {
-        const selectors = await setupSelectors({ context, form, overlay, incidentRoomId: row.ma_phong, responsible: () => showTenantResponsibility(form.querySelector('[name="responsible"]')?.value) });
-        const responsible = form.querySelector('[name="responsible"]');
-        const tenant = form.querySelector('[data-selector="responsibleTenantId"]');
-        const basis = form.querySelector('[name="responsibilityBasis"]')?.closest(".modal-field");
+      onOpen: async ({ context, row, form }) => {
+        form.classList.add("incident-completion-form");
+        const submit = form.querySelector('[type="submit"]');
+        submit.disabled = true;
+        const loading = document.createElement("p");
+        loading.setAttribute("role", "status");
+        loading.textContent = "Đang tải thông tin báo cáo…";
+        form.prepend(loading);
+        let incident;
+        try {
+          incident = (await context.api.get(`/v1/incidents/${encodeURIComponent(row.ma_su_co)}`)).data;
+          if (!form.isConnected) return;
+          if (incident.trang_thai !== "DANG_XU_LY") throw new Error("Trạng thái đã thay đổi. Hãy tải lại danh sách.");
+        } catch (error) {
+          loading.setAttribute("role", "alert");
+          loading.textContent = error.message || "Không tải được báo cáo. Hãy mở lại biểu mẫu.";
+          return;
+        }
+        loading.remove();
+        form.insertAdjacentHTML("afterbegin", incidentReportMarkup(incident));
+        if (incident.imageUrl) {
+          const imageButton = document.createElement("button");
+          imageButton.type = "button";
+          imageButton.className = "btn btn--secondary";
+          imageButton.textContent = "Xem ảnh minh chứng";
+          imageButton.addEventListener("click", () => showIncidentImage(context.api, row.ma_su_co, imageButton));
+          form.firstElementChild.append(imageButton);
+        }
+        const { responsible, cost, responsibleTenantId: tenant, responsibilityBasis: basis } = form.elements;
+        cost.min = "0";
+        cost.step = "0.01";
+        form.elements.note.maxLength = 1000;
+        form.elements.replacement.maxLength = 255;
+        basis.maxLength = 1000;
+        if (incident.doi_tuong_chiu_phi) responsible.value = incident.doi_tuong_chiu_phi;
+        for (const payer of incident.responsibleTenants || []) {
+          const option = document.createElement("option");
+          option.value = payer.id;
+          option.textContent = payer.name;
+          tenant.append(option);
+        }
         const help = document.createElement("p");
         help.className = "incident-form-hint";
-        help.textContent = "Khoản khách chịu sẽ được trừ vào tiền cọc khi trả phòng.";
-        basis?.after(help);
+        help.setAttribute("role", "status");
+        cost.closest(".modal-field").after(help);
         const update = () => {
-          const tenantMode = showTenantResponsibility(responsible.value);
-          if (tenant) tenant.hidden = !tenantMode;
-          if (basis) basis.hidden = !tenantMode;
-          const basisInput = basis?.querySelector('[name="responsibilityBasis"]');
-          if (basisInput) basisInput.required = tenantMode;
-          help.hidden = !tenantMode;
-          if (selectors) {
-            const selected = tenantSelectionForResponsibility(responsible.value, selectors.state.tenantId, selectors.state.roomId ? selectors.defaultRoomTenantId : "");
-            if (selected) selectors.selectTenant(selected);
-            else selectors.clearTenant();
+          const amount = cost.valueAsNumber;
+          const tenantMode = amount > 0 && showTenantResponsibility(responsible.value);
+          for (const input of [tenant, basis]) {
+            input.closest(".modal-field").hidden = !tenantMode;
+            input.disabled = !tenantMode;
+            input.required = tenantMode;
           }
+          const missingPayer = tenantMode && tenant.options.length === 1;
+          help.textContent = amount === 0 ? "Không phát sinh khoản chi hoặc khoản phải thu."
+            : missingPayer ? "Không có hợp đồng chưa thanh lý phù hợp vào ngày báo sự cố."
+            : tenantMode ? "Khoản này chờ khấu trừ cọc khi quyết toán. Phiếu tháng và cọc hiện tại giữ nguyên."
+            : amount > 0 ? "Hệ thống ghi một khoản chi sửa chữa cho căn trọ." : "";
+          submit.disabled = missingPayer;
         };
         responsible.addEventListener("change", update);
+        cost.addEventListener("input", update);
         update();
       },
       map: buildCompletionPayload,
@@ -160,4 +141,6 @@ export default listTab({ id: "incidents", route: "/operations/incidents", title:
       run: (context, row, values) => context.api.request(`/v1/incidents/${row.ma_su_co}`, { method: "DELETE", body: JSON.stringify(values) }),
     },
   ],
-});
+};
+
+export default listTab({ id: "incidents", route: "/operations/incidents", title: "Sự cố", tabLabel: "Sự cố", group: "incidents", order: 51, roles: ["CHU_TRO"] }, incidentConfig);

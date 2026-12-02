@@ -1,8 +1,8 @@
-import { datePadded, escapeHtml, money } from "../../shared/components/view.js";
+import { datePadded, escapeHtml } from "../../shared/components/view.js";
 import { statusLabel } from "../../shared/components/status-labels.mjs";
 
 const shown = (value) => escapeHtml(value == null || value === "" ? "Chưa có dữ liệu" : value);
-const amount = (value) => value == null ? "Chưa có dữ liệu" : money(value);
+const amount = (value) => value == null ? "Chưa có dữ liệu" : `${Number(value).toLocaleString("vi-VN")} đ`;
 const day = (value) => value ? datePadded(value) : "Chưa có dữ liệu";
 const field = (label, value) => `<div><dt>${label}</dt><dd>${shown(value)}</dd></div>`;
 const warningLabels = {

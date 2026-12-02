@@ -10,6 +10,13 @@ const authValidation = {
     }),
   }),
 
+  passwordResetRequest: Joi.object({
+    so_dien_thoai: Joi.string().trim().required().messages({
+      "any.required": "Số điện thoại không được để trống",
+      "string.empty": "Số điện thoại không được để trống",
+    }),
+  }),
+
   registerKhachThue: Joi.object({
     ten_dang_nhap: Joi.string().alphanum().min(3).required().messages({
       "string.alphanum": "Tên đăng nhập chỉ chứa chữ và số",

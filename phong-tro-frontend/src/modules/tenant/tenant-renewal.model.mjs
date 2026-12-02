@@ -3,8 +3,8 @@ const reasons = { CONTRACT_NOT_ACTIVE: "Hợp đồng không còn hiệu lực."
 reasons.CONTRACT_REQUEST_CONFLICT = "Hợp đồng có yêu cầu trả phòng chờ xử lý hoặc đã duyệt. Vui lòng liên hệ Chủ trọ.";
 export function contractMarkup(c, months) {
   const p = c.allowedPackages.find((v) => v.months === Number(months));
-  return `<dl class="contract-detail-grid"><div><dt>Căn / Phòng</dt><dd>${escapeHtml(c.buildingName)} / ${escapeHtml(c.roomName)}</dd></div><div><dt>Ngày hết hạn hiện tại</dt><dd>${escapeHtml(datePadded(c.currentEndDate))}</dd></div><div><dt>Ngày dự kiến theo gói</dt><dd>${escapeHtml(p ? datePadded(p.expectedEndDate) : "Chọn gói để xem ngày dự kiến")}</dd></div></dl>
-    <div id="renewal-eligibility" class="renewal-notice${c.eligible ? "" : " renewal-notice--blocked"}" role="status" aria-live="polite"><strong>${c.eligible ? "Hợp đồng đủ điều kiện gia hạn" : "Chưa thể gửi yêu cầu gia hạn"}</strong><p>${escapeHtml(c.eligible ? "Chọn gói và nhập nội dung đề nghị để gửi Chủ trọ." : reasons[c.reasonCode] || "Chưa đủ điều kiện gia hạn.")}</p>${c.eligible ? "" : "<p>Gói gia hạn, nội dung và nút gửi đang bị vô hiệu hóa. Bạn vẫn có thể xem thông tin hoặc chọn hợp đồng khác.</p>"}</div>`;
+  return `<dl class="contract-detail-grid"><div><dt>Căn / Phòng</dt><dd>${escapeHtml(c.buildingName)} / ${escapeHtml(c.roomName)}</dd></div><div><dt>Ngày hết hạn hiện tại</dt><dd>${escapeHtml(datePadded(c.currentEndDate))}</dd></div><div><dt>Ngày dự kiến theo gói</dt><dd>${escapeHtml(p ? datePadded(p.expectedEndDate) : "—")}</dd></div></dl>
+    <div id="renewal-eligibility" class="renewal-notice${c.eligible ? "" : " renewal-notice--blocked"}" role="status" aria-live="polite"><strong>${c.eligible ? "Hợp đồng đủ điều kiện gia hạn" : "Chưa thể gửi yêu cầu gia hạn"}</strong>${c.eligible ? "" : `<p>${escapeHtml(reasons[c.reasonCode] || "Chưa đủ điều kiện gia hạn.")}</p>`}</div>`;
 }
 export function historyMarkup(rows) {
   const labels = { CHO_XU_LY: "Chờ xử lý", DA_PHE_DUYET: "Đã duyệt", TU_CHOI: "Từ chối", DA_RUT: "Đã rút" };

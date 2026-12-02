@@ -484,6 +484,7 @@ create table `ThongBao` (
 `noiDung` varchar(1000) not null,
 `thoiDiemTao` timestamp not null,
 `daDoc` boolean not null default false,
+`daAn` boolean not null default false,
 `maSuCo` varchar(36) null,
 constraint `fk_ThongBao_maSuCo` foreign key (`maSuCo`) references `SuCo` (`maSuCo`),
 `maTaiKhoan` varchar(36) not null,
@@ -639,6 +640,29 @@ constraint `fk_LichSuChuyenPhong_phongMoi` foreign key (`maPhongMoi`) references
 constraint `fk_LichSuChuyenPhong_nguoiThucHien` foreign key (`nguoiThucHienId`) references `TaiKhoan` (`maTaiKhoan`),
 constraint `ck_LichSuChuyenPhong_1` check (`maPhongCu` <> `maPhongMoi`),
 constraint `ck_LichSuChuyenPhong_2` check (`chiSoDienCuoiPhongCu` >= 0 and `chiSoDienDauPhongMoi` >= 0)
+) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
+
+create table `ThayDongHoDien` (
+`maThayDongHo` varchar(36) not null,
+`maPhong` varchar(36) not null,
+`nam` integer not null,
+`thang` integer not null,
+`ngayThay` date not null,
+`chiSoCuoiCu` decimal(18,2) null,
+`sanLuongCuUocTinh` decimal(18,2) null,
+`chiSoDauMoi` decimal(18,2) not null,
+`lyDo` varchar(1000) not null,
+`anhDongHoCuUrl` varchar(500) null,
+`anhDongHoMoiUrl` varchar(500) null,
+`nguoiTaoId` varchar(36) not null,
+`thoiDiemTao` timestamp not null default current_timestamp,
+primary key (`maThayDongHo`),
+unique key `uq_ThayDongHoDien_phong_ky` (`maPhong`, `nam`, `thang`),
+constraint `fk_ThayDongHoDien_maPhong` foreign key (`maPhong`) references `PhongTro` (`maPhong`),
+constraint `fk_ThayDongHoDien_nguoiTaoId` foreign key (`nguoiTaoId`) references `TaiKhoan` (`maTaiKhoan`),
+constraint `ck_ThayDongHoDien_period` check (`nam` > 0 and `thang` between 1 and 12),
+constraint `ck_ThayDongHoDien_values` check (`chiSoDauMoi` >= 0 and (`chiSoCuoiCu` is null or `chiSoCuoiCu` >= 0) and (`sanLuongCuUocTinh` is null or `sanLuongCuUocTinh` >= 0)),
+constraint `ck_ThayDongHoDien_source` check ((`chiSoCuoiCu` is not null and `sanLuongCuUocTinh` is null) or (`chiSoCuoiCu` is null and `sanLuongCuUocTinh` is not null))
 ) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
 
 create table `LichSuChinhSuaChiSoDien` (

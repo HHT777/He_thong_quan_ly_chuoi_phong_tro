@@ -2,7 +2,9 @@ import "./bills-v2.css";
 import { shellPage, escapeHtml, money, datePadded as date, confirmAction } from "../../shared/components/view.js";
 import { showToast } from "../../shared/components/toast.js";
 import { createRequestKeyStore, integerVnd, requiredText } from "../../core/idempotency.js";
-import { billStatus, billPrimaryAction, billStatusTone, billMenuActions, paymentStatusLabels } from "./billPresentation.js";
+import { billStatus, billPrimaryAction, billStatusTone, billMenuActions, billAdjustmentPreview, paymentStatusLabels } from "./billPresentation.js";
+import { billLineLabels, renderBillInvoice } from "./billInvoice.js";
+import { fetchBillPage } from "./billRequests.js";
 
 const keys = createRequestKeyStore();
 const currentPeriod = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7);
@@ -18,12 +20,16 @@ const periodOptions = (selected) => {
 };
 const periodLabel = (row) => `${String(row.thang).padStart(2, "0")}/${row.nam}`;
 const status = billStatus;
-const lineTypeLabels = { TIEN_PHONG: "Tiền phòng", TIEN_DIEN: "Tiền điện", TIEN_NUOC: "Tiền nước", PHI_DICH_VU: "Phí dịch vụ", PHI_PHAT_SINH: "Phí phát sinh", GIAM_TRU: "Giảm trừ", DIEU_CHINH_TANG: "Điều chỉnh tăng", DIEU_CHINH_GIAM: "Điều chỉnh giảm" };
+const lineTypeLabels = billLineLabels;
 const adjustmentTypeLabels = { PHI_PHAT_SINH: "Khoản tăng", GIAM_TRU: "Giảm trừ" };
 const adjustmentModeLabels = { THEO_KY: "Theo kỳ", CO_DINH: "Cố định" };
 const adjustmentStateLabels = { DANG_AP_DUNG: "Đang áp dụng", NGUNG_AP_DUNG: "Đã tắt", DA_HUY: "Đã hủy" };
 const reason = { BILL_ALREADY_EXISTS: "Đã có phiếu kỳ này", MISSING_CONFIRMED_METER: "Thiếu chỉ số điện kỳ trước đã xác nhận", INITIAL_READING_REQUIRED: "Thiếu chỉ số đầu", NO_ACTIVE_CONTRACT: "Chưa có hợp đồng hiệu lực", RECIPIENT_UNAVAILABLE: "Chưa có tài khoản khách đang hoạt động", ALREADY_SENT: "Phiếu đã gửi", ALREADY_PROCESSED: "Yêu cầu đã được xử lý", SEND_FAILED: "Không gửi được", INVALID_ELECTRICITY_AMOUNT: "Số điện không hợp lệ" };
 const runStatusLabels = { DANG_CHAY: "Đang chạy", HOAN_TAT: "Hoàn tất", LOI: "Lỗi" };
+const nextRunLabel = (value) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/.exec(value || "");
+  return match ? `${match[3]}/${match[2]}/${match[1]} lúc ${match[4]} (giờ Việt Nam)` : value || "Đang tắt";
+};
 const query = (values) => new URLSearchParams(Object.entries(values).filter(([, value]) => value !== undefined && value !== null && value !== "")).toString();
 
 function dialog(title, body, onClose, confirmClose) {
@@ -61,11 +67,21 @@ function askReason(title) {
 const rowName = (row) => `${escapeHtml(row.hopDong?.phongTro?.so_phong || "Phòng")}`;
 const tenantName = (row) => escapeHtml(row.hopDong?.khachThue?.ho_ten || "Chưa rõ khách");
 
+const compareBillsByRoom = (left, right) => {
+  const leftRoom = String(left.hopDong?.phongTro?.so_phong || "");
+  const rightRoom = String(right.hopDong?.phongTro?.so_phong || "");
+  return leftRoom.localeCompare(rightRoom, "vi", { numeric: true, sensitivity: "base" })
+    || String(left.hopDong?.phongTro?.canTro?.ten_can || "").localeCompare(String(right.hopDong?.phongTro?.canTro?.ten_can || ""), "vi", { sensitivity: "base" })
+    || Number(right.nam) - Number(left.nam)
+    || Number(right.thang) - Number(left.thang)
+    || String(left.ma_thanh_toan || "").localeCompare(String(right.ma_thanh_toan || ""));
+};
+
 export async function renderBillsV2(context) {
-  context.main.innerHTML = shellPage("Phiếu thu", "Lập, gửi và theo dõi phiếu thu theo từng kỳ.");
+  context.main.innerHTML = shellPage("Phiếu thu", "");
   const root = context.main.querySelector("[data-content]");
   root.classList.add("bill-page");
-  root.innerHTML = `<section class="bill-hero"><div><span class="bill-eyebrow">TÀI CHÍNH / PHIẾU THU</span><h2>Quản lý phiếu thu</h2><p>Lập Nháp, kiểm tra số tiền và gửi đến khách trong ứng dụng.</p></div><div class="bill-hero__actions"><button class="btn btn--secondary" data-schedule>Thiết lập tự động</button><button class="btn btn--secondary" data-send>Gửi phiếu thu</button><button class="btn btn--primary" data-create>Lập phiếu thu</button></div></section>
+  root.innerHTML = `<section class="bill-hero"><div><span class="bill-eyebrow">TÀI CHÍNH / PHIẾU THU</span><h2>Quản lý phiếu thu</h2></div><div class="bill-hero__actions"><button class="btn btn--secondary" data-schedule>Thiết lập tự động</button><button class="btn btn--secondary" data-send>Gửi phiếu thu</button><button class="btn btn--primary" data-create>Lập phiếu thu</button></div></section>
     <form class="bill-filters" data-filter><label>Kỳ thu<select name="period">${periodOptions(currentPeriod())}</select></label><label>Căn<select name="building"><option value="">Tất cả căn</option></select></label><label>Trạng thái<select name="issuance"><option value="">Tất cả</option><option value="DRAFT">Nháp</option><option value="SENT">Đã gửi</option></select></label><label>Tìm phòng hoặc khách<input name="search" type="search" placeholder="Nhập để tìm"></label><button class="btn btn--primary">Áp dụng</button></form>
     <div class="bill-stats" data-stats aria-live="polite"></div><section class="panel"><div class="bill-section-head"><h3>Danh sách phiếu thu</h3><span data-count></span></div><div data-list aria-live="polite">Đang tải...</div><nav class="bill-pagination" data-pagination aria-label="Phân trang phiếu thu"></nav></section>
     <details class="panel bill-disclosure"><summary>Khoản điều chỉnh định kỳ</summary><div data-definitions></div></details>
@@ -101,18 +117,17 @@ export async function renderBillsV2(context) {
     const f = state(); const list = root.querySelector("[data-list]");
     loading(list); selected.clear(); updateSelection();
     try {
-      const [billResponse, summaryResponse] = await Promise.all([
-        context.api.get(`/khoan-phai-thu?${query({ ky: f.period, ma_can: f.building, issuance: f.issuance, search: f.search, page, limit: 20 })}`),
-        context.api.get(`/v1/bills/summary?${query({ ky: f.period, ma_can: f.building, issuance: f.issuance, search: f.search })}`),
-      ]);
-      bills = billResponse.data || []; pagination = billResponse.pagination || {};
-      const summary = summaryResponse.data || {};
-      root.querySelector("[data-stats]").innerHTML = [
+      const { billResponse, summaryResult } = await fetchBillPage(context.api,
+        `/khoan-phai-thu?${query({ ky: f.period, ma_can: f.building, issuance: f.issuance, search: f.search, page, limit: 20 })}`,
+        `/v1/bills/summary?${query({ ky: f.period, ma_can: f.building, issuance: f.issuance, search: f.search })}`);
+      bills = (billResponse.data || []).slice().sort(compareBillsByRoom); pagination = billResponse.pagination || {};
+      const summary = summaryResult.value?.data;
+      root.querySelector("[data-stats]").innerHTML = summary ? [
         ["Tổng phải thu", money(summary.totalDue)], ["Đã thu", money(summary.totalPaid)],
         ["Còn nợ", money(summary.totalDebt)],
       ].map(([label, value]) => `<article><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></article>`).join("")
-        + `<button type="button" class="bill-stat-unsent" data-show-unsent><span>Chưa gửi</span><strong>${Number(summary.unsent || 0).toLocaleString("vi-VN")} phiếu</strong></button>`;
-      root.querySelector("[data-show-unsent]").onclick = () => { root.querySelector('[name="issuance"]').value = "DRAFT"; page = 1; refresh(); };
+        + `<button type="button" class="bill-stat-unsent" data-show-unsent><span>Chưa gửi</span><strong>${Number(summary.unsent || 0).toLocaleString("vi-VN")} phiếu</strong></button>` : `<p role="status">Không tải được thống kê: ${escapeHtml(summaryResult.error.message)}</p>`;
+      root.querySelector("[data-show-unsent]")?.addEventListener("click", () => { root.querySelector('[name="issuance"]').value = "DRAFT"; page = 1; refresh(); });
       root.querySelector("[data-count]").textContent = `${pagination.total || 0} phiếu`;
       const actionLabels = { detail: "Chi tiết", adjust: "Điều chỉnh", resend: "Gửi lại" };
       const rows = bills.map((row, index) => {
@@ -161,7 +176,8 @@ export async function renderBillsV2(context) {
       try {
         const response = await context.api.post("/v1/bills/preview", { period, buildingIds: building ? [building] : [] });
         if (requestId !== previewRequest || !modal.overlay.isConnected) return;
-        rows = response.data?.rooms || [];
+        const previews = new Map((response.data?.previews || []).map((item) => [item.contractId, item]));
+        rows = (response.data?.rooms || []).map((room) => ({ ...room, preview: previews.get(room.contractId) }));
         draw();
       } catch (error) { if (requestId === previewRequest && modal.overlay.isConnected) target.textContent = error.message; }
     }
@@ -169,7 +185,7 @@ export async function renderBillsV2(context) {
       const term = modal.body.querySelector("[data-search]").value.trim().toLocaleLowerCase("vi-VN");
       const visible = rows.filter((row) => !term || [row.roomName, row.tenantName, row.buildingName].some((value) => value?.toLocaleLowerCase("vi-VN").includes(term)));
       modal.body.querySelector("[data-eligible-count]").textContent = String(visible.filter((row) => row.eligible).length);
-      modal.body.querySelector("[data-preview]").innerHTML = `<div class="bill-room-list">${visible.map((row) => `<label class="${row.eligible ? "" : "is-disabled"}"><input type="checkbox" data-room="${escapeHtml(row.roomId)}" ${row.eligible ? "" : "disabled"} ${checked.has(row.contractId) ? "checked" : ""}><span><strong>${escapeHtml(row.roomName)}</strong><small>${escapeHtml(row.buildingName)} · ${escapeHtml(row.tenantName || "Chưa có khách")}</small></span><span>${row.eligible ? money(row.estimatedTotal) : escapeHtml(reason[row.reasonCode] || "Không đủ điều kiện")}</span></label>`).join("") || "<p>Không có phòng phù hợp.</p>"}</div>`;
+      modal.body.querySelector("[data-preview]").innerHTML = `<div class="bill-room-list">${visible.map((row) => `<label class="${row.eligible ? "" : "is-disabled"}"><input type="checkbox" data-room="${escapeHtml(row.roomId)}" ${row.eligible ? "" : "disabled"} ${checked.has(row.contractId) ? "checked" : ""}><span><strong>${escapeHtml(row.roomName)}</strong><small>${escapeHtml(row.buildingName)} · ${escapeHtml(row.tenantName || "Chưa có khách")}</small></span><span>${row.eligible ? money(row.estimatedTotal) : escapeHtml(reason[row.reasonCode] || "Không đủ điều kiện")}${row.preview ? `<small class="bill-preview-lines">${row.preview.lines.map((line) => `${escapeHtml(lineTypeLabels[line.type] || line.type)} ${money(line.amount)}`).join(" · ")}</small>` : ""}</span></label>`).join("") || "<p>Không có phòng phù hợp.</p>"}</div>`;
       modal.body.querySelectorAll("[data-room]").forEach((input) => input.onchange = () => { const row = rows.find((item) => item.roomId === input.dataset.room); if (input.checked) checked.add(row.contractId); else checked.delete(row.contractId); updateTotal(); });
       updateTotal();
     }
@@ -180,7 +196,7 @@ export async function renderBillsV2(context) {
     modal.body.querySelector("[data-search]").oninput = draw;
     modal.body.querySelector("[data-submit]").onclick = async (event) => {
       const button = event.currentTarget; button.disabled = true;
-      try { const response = await context.api.post("/v1/bills/generate", { period: modal.body.querySelector("[data-period]").value, contractIds: [...checked] }); const result = response.data || {}; const skipped = (result.skipped || []).map((item) => { const room = rows.find((row) => row.roomId === item.roomId); return `${room?.roomName || "Phòng"}: ${reason[item.reason] || "Không lập được"}`; }); modal.close(); showToast(`Đã lập ${result.created?.length || 0} phiếu Nháp.${skipped.length ? ` Bỏ qua ${skipped.join("; ")}.` : ""}`, "success"); await refresh(); }
+      try { const period = modal.body.querySelector("[data-period]").value; const response = await context.api.post("/v1/bills/generate", { period, contractIds: [...checked] }); const result = response.data || {}; const skipped = (result.skipped || []).map((item) => { const room = rows.find((row) => row.roomId === item.roomId); return `${room?.roomName || "Phòng"}: ${reason[item.reason] || "Không lập được"}`; }); modal.close(); showToast(`Đã lập ${result.created?.length || 0} phiếu Nháp.${skipped.length ? ` Bỏ qua ${skipped.join("; ")}.` : ""}`, "success"); if (result.created?.length) { root.querySelector('[name="period"]').value = period; root.querySelector('[name="issuance"]').value = "DRAFT"; root.querySelector('[name="building"]').value = ""; root.querySelector('[name="search"]').value = ""; page = 1; } await refresh(); }
       catch (error) { modal.body.querySelector("[data-result]").textContent = error.message; }
       finally { button.disabled = false; }
     };
@@ -195,12 +211,14 @@ export async function renderBillsV2(context) {
       const latest = schedule.latestRun;
       const runTime = latest?.bat_dau ? new Date(latest.bat_dau).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
       const outcomes = (latest?.chiTiets || []).map((item) => `<li>${escapeHtml(item.phongTro?.so_phong || "Phòng")} · ${item.ket_qua === "DA_LAP" ? "Đã lập" : item.ket_qua === "BO_QUA" ? "Bỏ qua" : "Lỗi"} · ${escapeHtml(reason[item.ma_ly_do] || "Không đủ điều kiện")}</li>`).join("");
-      modal.body.innerHTML = `<p class="bill-hint">Hệ thống tự lập phiếu Nháp mỗi tháng cho phòng đủ điều kiện.</p>
+      const scoped = Boolean(schedule.buildingIds?.length);
+      modal.body.innerHTML = `<p class="bill-hint">Lịch này chỉ tạo phiếu Nháp. Bạn xem số tiền và gửi phiếu cho khách sau khi lập.</p>
         <form data-schedule-form class="bill-schedule-form">
-          <label class="bill-switch"><input type="checkbox" name="enabled" ${schedule.enabled ? "checked" : ""}> Tự động lập phiếu hằng tháng</label>
-          <div class="bill-dialog-filters"><label>Ngày lập mỗi tháng (1–28)<input name="day" type="number" min="1" max="28" value="${escapeHtml(schedule.day)}"></label><label>Giờ Việt Nam<input name="hour" type="number" min="0" max="23" value="${escapeHtml(schedule.hour)}"></label><label>Phạm vi (trống = tất cả căn)<select name="building" multiple size="4">${options(schedule.buildingIds || [])}</select></label></div>
-          <div class="bill-hint"><strong>Phòng đủ điều kiện khi:</strong><br>✓ Hợp đồng hiệu lực trong kỳ<br>✓ Có chỉ số điện kỳ trước đã xác nhận (kỳ đầu hợp đồng tính 0 đ điện)<br>✓ Chưa có phiếu thu của kỳ<br>Phiếu được lập ở dạng Nháp; bạn cần xem lại và bấm gửi. Kỳ đã lỡ được bỏ qua.</div>
-          <p>Lần chạy tiếp theo: <strong data-next-run>${escapeHtml(schedule.nextRun || "Đang tắt")}</strong></p>
+          <label class="bill-schedule-toggle"><input type="checkbox" name="enabled" role="switch" aria-checked="${Boolean(schedule.enabled)}" ${schedule.enabled ? "checked" : ""}><span class="bill-schedule-toggle__track" aria-hidden="true"></span><span class="bill-schedule-toggle__copy"><strong>Tự động lập phiếu hằng tháng</strong><small data-enabled-state>${schedule.enabled ? "Đang bật" : "Đang tắt"}</small></span></label>
+          <div class="bill-schedule-time"><label>Ngày trong tháng <input name="day" type="number" min="1" max="28" required value="${escapeHtml(schedule.day)}"><small>Chọn từ ngày 1 đến 28</small></label><label>Giờ chạy (giờ Việt Nam) <input name="hour" type="number" min="0" max="23" required value="${escapeHtml(schedule.hour)}"><small>0–23 giờ</small></label></div>
+          <fieldset class="bill-schedule-scope"><legend>Áp dụng cho căn</legend><label><input type="radio" name="scope" value="all" ${scoped ? "" : "checked"}> Tất cả căn</label><label><input type="radio" name="scope" value="selected" ${scoped ? "checked" : ""}> Chỉ các căn được chọn</label><div class="bill-schedule-buildings" data-buildings>${buildings.map((row) => `<label><input type="checkbox" name="building" value="${escapeHtml(row.ma_can)}" ${(schedule.buildingIds || []).includes(row.ma_can) ? "checked" : ""}> ${escapeHtml(row.ten_can)}</label>`).join("") || "Chưa có căn nào."}</div></fieldset>
+          <p class="bill-hint">Phòng cần có hợp đồng hiệu lực, chỉ số điện kỳ trước đã xác nhận (kỳ đầu tính 0 đ) và chưa có phiếu của kỳ. Lịch đã lỡ được bỏ qua.</p>
+          <p class="bill-schedule-next">Lần chạy tiếp theo: <strong data-next-run>${escapeHtml(nextRunLabel(schedule.nextRun))}</strong></p>
           <footer><span data-message role="status"></span><div class="bill-footer-actions"><button class="btn btn--secondary" type="button" data-cancel>Hủy</button><button class="btn btn--primary" type="submit" data-save disabled>Lưu thiết lập</button></div></footer>
         </form>
         <section class="bill-run-log"><h3>Lần chạy gần nhất</h3>${latest ? `<p>${escapeHtml(runTime)} · ${escapeHtml(runStatusLabels[latest.trang_thai] || "Trạng thái chưa xác định")} · Lập ${Number(latest.so_phieu_lap)} phiếu, bỏ qua ${Number(latest.so_phong_bo_qua)} phòng, lỗi ${Number(latest.so_phong_loi)} phòng</p><details><summary>Xem chi tiết</summary><ul>${outcomes || "<li>Không có chi tiết.</li>"}</ul></details>` : "<p>Chưa có lần chạy.</p>"}</section>`;
@@ -209,12 +227,23 @@ export async function renderBillsV2(context) {
         enabled: form.elements.namedItem("enabled").checked,
         day: Number(form.elements.namedItem("day").value),
         hour: Number(form.elements.namedItem("hour").value),
-        buildingIds: [...form.elements.namedItem("building").selectedOptions].map((option) => option.value),
+         buildingIds: form.elements.namedItem("scope").value === "all" ? [] : [...form.querySelectorAll('[name="building"]:checked')].map((input) => input.value),
       });
       let saved = JSON.stringify(values());
-      const updateSave = () => { form.querySelector("[data-save]").disabled = JSON.stringify(values()) === saved; };
+       const updateSave = () => {
+         const selectedScope = form.elements.namedItem("scope").value === "selected";
+         const enabled = form.elements.namedItem("enabled");
+         const pending = enabled.checked !== JSON.parse(saved).enabled;
+         const state = form.querySelector("[data-enabled-state]");
+         state.textContent = pending ? `Chưa lưu · sẽ ${enabled.checked ? "bật" : "tắt"}` : `Đang ${enabled.checked ? "bật" : "tắt"}`;
+         state.dataset.pending = String(pending);
+         enabled.setAttribute("aria-checked", String(enabled.checked));
+         form.querySelector("[data-buildings]").hidden = !selectedScope;
+         form.querySelector("[data-save]").disabled = JSON.stringify(values()) === saved || (selectedScope && values().buildingIds.length === 0);
+       };
       form.addEventListener("input", updateSave);
       form.addEventListener("change", updateSave);
+       updateSave();
       form.querySelector("[data-cancel]").onclick = modal.requestClose;
       form.onsubmit = async (event) => {
         event.preventDefault();
@@ -222,9 +251,10 @@ export async function renderBillsV2(context) {
         button.disabled = true;
         try {
           const response = await context.api.put("/v1/bills/schedule", values());
-          form.querySelector("[data-message]").textContent = `Đã lưu. Lần kế tiếp: ${response.data.nextRun || "Đang tắt"}`;
-          modal.body.querySelector("[data-next-run]").textContent = response.data.nextRun || "Đang tắt";
+           form.querySelector("[data-message]").textContent = `Đã lưu. Lần kế tiếp: ${nextRunLabel(response.data.nextRun)}`;
+           modal.body.querySelector("[data-next-run]").textContent = nextRunLabel(response.data.nextRun);
           saved = JSON.stringify(values());
+           updateSave();
           showToast("Đã lưu lịch lập phiếu.", "success");
         } catch (error) { form.querySelector("[data-message]").textContent = error.message; updateSave(); }
       };
@@ -283,12 +313,39 @@ export async function renderBillsV2(context) {
     if (action === "primary") action = billPrimaryAction(row);
     if (action === "send") return sendDialog([row.ma_thanh_toan]);
     if (action === "resend") return sendDialog([row.ma_thanh_toan], true);
-    if (action === "detail") { dialog("Chi tiết phiếu thu", `<p><strong>${rowName(row)}</strong> · ${tenantName(row)} · kỳ ${escapeHtml(periodLabel(row))}</p><p>Trạng thái: ${escapeHtml(status(row))}. ${row.da_gui ? `Gửi lúc ${date(row.ngay_gui)}` : "Chưa gửi"}</p><div class="table-wrap"><table><thead><tr><th>Khoản</th><th>Diễn giải</th><th>Số tiền</th></tr></thead><tbody>${(row.chiTiets || []).map((line) => `<tr><td>${escapeHtml(lineTypeLabels[line.loai_khoan] || "Khoản khác")}</td><td>${escapeHtml(line.dien_giai)}</td><td>${money(line.so_tien)}</td></tr>`).join("")}</tbody></table></div>`); return; }
+    if (action === "detail") { dialog("Chi tiết phiếu thu", renderBillInvoice(row, status(row), date(row.ngay_gui))); return; }
     if (action === "paid") { if (!await confirmAction("Ghi nhận toàn bộ số tiền còn lại đã được khách đóng?")) return; const scope = `paid:${row.ma_thanh_toan}`; try { await context.api.post(`/v1/bills/${row.ma_thanh_toan}/mark-paid`, {}, { "Idempotency-Key": keys.keyFor(scope, { billId: row.ma_thanh_toan }) }); keys.complete(scope); showToast("Đã ghi nhận thu.", "success"); refresh(); } catch (error) { showToast(error.message, "error"); } return; }
-    if (action === "adjust" || action === "pay") {
-      const isPay = action === "pay";
-      const modal = dialog(isPay ? "Ghi nhận thu" : "Điều chỉnh phiếu", `<form class="bill-action-form"><p>${rowName(row)} · kỳ ${escapeHtml(periodLabel(row))}</p>${isPay ? '<label>Ngày thu<input name="day" type="date" required></label><label>Số tiền<input name="amount" type="number" min="1" step="1" required></label><label>Phương thức<input name="method" required></label><label>Ghi chú<textarea name="note"></textarea></label>' : '<label>Chênh lệch VND<input name="delta" type="number" step="1" required></label><label>Lý do<textarea name="reason" required></textarea></label>'}<button class="btn btn--primary">Lưu</button><span data-message role="status"></span></form>`);
-      modal.body.querySelector("form").onsubmit = async (event) => { event.preventDefault(); const form = event.currentTarget; const raw = Object.fromEntries(new FormData(form)); const button = form.querySelector("button"); button.disabled = true; try { if (isPay) { const scope = `pay:${row.ma_thanh_toan}`; const payload = { ma_khoan_phai_thu: row.ma_thanh_toan, ngay_thanh_toan: requiredText(raw.day, "Ngày thu"), so_tien: integerVnd(raw.amount, "Số tiền", { positive: true }), phuong_thuc: requiredText(raw.method, "Phương thức"), ghi_chu: raw.note?.trim() || undefined }; await context.api.post("/khoan-phai-thu/payment/create", payload, { "Idempotency-Key": keys.keyFor(scope, payload) }); keys.complete(scope); } else await context.api.post(`/v1/bills/${row.ma_thanh_toan}/adjustments`, { delta: Number(raw.delta), reason: requiredText(raw.reason, "Lý do") }); modal.close(); showToast("Đã lưu.", "success"); refresh(); } catch (error) { form.querySelector("[data-message]").textContent = error.message; button.disabled = false; } };
+    if (action === "adjust") {
+      const modal = dialog("Điều chỉnh phiếu", `<form class="bill-action-form"><p>Phòng ${rowName(row)} · ${tenantName(row)} · kỳ ${escapeHtml(periodLabel(row))}</p><label>Loại điều chỉnh<select name="direction"><option value="decrease">Giảm trừ</option><option value="increase">Khoản tăng</option></select></label><label>Số tiền (VND)<input name="amount" type="number" min="1" step="1" inputmode="numeric" required></label><label>Lý do<textarea name="reason" rows="3" required></textarea></label><div class="bill-adjustment-preview" data-preview aria-live="polite"></div><button class="btn btn--primary" type="submit" disabled>Ghi nhận điều chỉnh</button><span data-message role="status"></span></form>`);
+      const form = modal.body.querySelector("form");
+      const amountInput = form.elements.namedItem("amount");
+      const updatePreview = () => {
+        const result = billAdjustmentPreview(row, form.elements.namedItem("direction").value, amountInput.value);
+        const preview = form.querySelector("[data-preview]");
+        preview.innerHTML = `<div><span>Phải thu hiện tại</span><strong>${escapeHtml(money(row.tong_phai_tra))}</strong></div><div><span>Đã thu</span><strong>${escapeHtml(money(result.paid))}</strong></div><div><span>Còn nợ hiện tại</span><strong>${escapeHtml(money(row.so_tien_con_no))}</strong></div><div><span>Sau điều chỉnh</span><strong>${result.error ? "—" : `${escapeHtml(money(result.total))} phải thu · ${escapeHtml(money(result.remaining))} còn nợ`}</strong></div><p data-preview-error></p>`;
+        preview.querySelector("[data-preview-error]").textContent = amountInput.dataset.touched === "true" ? result.error : "";
+        form.querySelector('[type="submit"]').disabled = Boolean(result.error) || !form.elements.namedItem("reason").value.trim();
+      };
+      amountInput.addEventListener("input", () => { amountInput.dataset.touched = "true"; });
+      form.addEventListener("input", updatePreview);
+      form.addEventListener("change", updatePreview);
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        const button = form.querySelector('[type="submit"]'); button.disabled = true;
+        try {
+          const amount = integerVnd(form.elements.namedItem("amount").value, "Số tiền", { positive: true });
+          const result = billAdjustmentPreview(row, form.elements.namedItem("direction").value, amount);
+          if (result.error) return updatePreview();
+          await context.api.post(`/v1/bills/${encodeURIComponent(row.ma_thanh_toan)}/adjustments`, { delta: result.delta, reason: requiredText(form.elements.namedItem("reason").value, "Lý do") });
+          modal.close(); showToast("Đã ghi nhận điều chỉnh.", "success"); refresh();
+        } catch (error) { form.querySelector("[data-message]").textContent = error.message; updatePreview(); }
+      };
+      updatePreview();
+      return;
+    }
+    if (action === "pay") {
+      const modal = dialog("Ghi nhận thu", `<form class="bill-action-form"><p>${rowName(row)} · kỳ ${escapeHtml(periodLabel(row))}</p><label>Ngày thu<input name="day" type="date" required></label><label>Số tiền<input name="amount" type="number" min="1" step="1" required></label><label>Phương thức<select name="method" required><option value="" disabled selected>Chọn phương thức</option><option value="Tiền mặt">Tiền mặt</option><option value="Chuyển khoản">Chuyển khoản</option></select></label><label>Ghi chú<textarea name="note"></textarea></label><button class="btn btn--primary">Lưu</button><span data-message role="status"></span></form>`);
+      modal.body.querySelector("form").onsubmit = async (event) => { event.preventDefault(); const form = event.currentTarget; const raw = Object.fromEntries(new FormData(form)); const button = form.querySelector("button"); button.disabled = true; try { const scope = `pay:${row.ma_thanh_toan}`; const payload = { ma_khoan_phai_thu: row.ma_thanh_toan, ngay_thanh_toan: requiredText(raw.day, "Ngày thu"), so_tien: integerVnd(raw.amount, "Số tiền", { positive: true }), phuong_thuc: requiredText(raw.method, "Phương thức"), ghi_chu: raw.note?.trim() || undefined }; await context.api.post("/khoan-phai-thu/payment/create", payload, { "Idempotency-Key": keys.keyFor(scope, payload) }); keys.complete(scope); modal.close(); showToast("Đã lưu.", "success"); refresh(); } catch (error) { form.querySelector("[data-message]").textContent = error.message; button.disabled = false; } };
     }
   }
 
@@ -342,10 +399,45 @@ export async function renderBillsV2(context) {
   }
 
   async function loadPayments() {
-    const target = root.querySelector("[data-payments]"); loading(target);
-    try { const response = await context.api.get("/khoan-phai-thu/payment/list?limit=100"); const rows = (response.data || []).filter((row) => Number(row.so_tien) > 0);
-      target.innerHTML = `<div class="bill-room-list">${rows.map((row, i) => `<div><span><strong>${escapeHtml(row.thanhToan?.hopDong?.phongTro?.so_phong || "Phòng")} · ${escapeHtml(row.thanhToan?.hopDong?.khachThue?.ho_ten || "Khách thuê")}</strong><small>${date(row.thoi_diem_ghi_nhan)} · ${escapeHtml(paymentStatusLabels[row.trang_thai_xac_nhan] || "Trạng thái chưa xác định")}</small></span><span>${money(row.so_tien)} ${row.trang_thai_xac_nhan === "DA_XAC_NHAN" && row.nguon_thanh_toan !== "KHAU_TRU_COC" ? `<button class="btn btn--secondary" data-cancel="${i}">Hủy lần thu</button>` : ""}</span></div>`).join("") || "<p>Chưa có lần thu.</p>"}</div>`;
-      target.querySelectorAll("[data-cancel]").forEach((button) => button.onclick = async () => { const row = rows[Number(button.dataset.cancel)]; const reasonText = await askReason("Lý do hủy lần thu"); if (!reasonText || !await confirmAction("Xác nhận hủy lần thu này?")) return; try { const scope = `cancel:${row.ma_giao_dich}`; const payload = { reason: reasonText }; await context.api.post(`/v1/payments/${row.ma_giao_dich}/cancel`, payload, { "Idempotency-Key": keys.keyFor(scope, payload) }); keys.complete(scope); await loadPayments(); refresh(); } catch (error) { showToast(error.message, "error"); } });
+    const target = root.querySelector("[data-payments]");
+    const previous = target.querySelector("[data-payment-filters]")
+      ? Object.fromEntries(new FormData(target.querySelector("[data-payment-filters]")))
+      : {};
+    loading(target);
+    try {
+      const rows = [];
+      let pageNo = 1;
+      let hasNext = true;
+      while (hasNext) {
+        const response = await context.api.get(`/khoan-phai-thu/payment/list?limit=100&page=${pageNo}`);
+        rows.push(...(response.data || []).filter((row) => Number(row.so_tien) > 0));
+        hasNext = Boolean(response.pagination?.hasNext);
+        pageNo += 1;
+      }
+      target.innerHTML = `<form class="bill-payment-filters" data-payment-filters>
+        <label>Từ ngày<input type="date" name="from" value="${escapeHtml(previous.from || "")}"></label>
+        <label>Đến ngày<input type="date" name="to" value="${escapeHtml(previous.to || "")}"></label>
+        <label>Căn<select name="building"><option value="">Tất cả căn</option>${buildings.map((building) => `<option value="${escapeHtml(building.ma_can)}" ${previous.building === String(building.ma_can) ? "selected" : ""}>${escapeHtml(building.ten_can)}</option>`).join("")}</select></label>
+        <button class="btn btn--primary" type="submit">Lọc</button>
+        <button class="btn btn--secondary" type="reset">Xóa lọc</button>
+      </form><div data-payment-list></div>`;
+      const form = target.querySelector("[data-payment-filters]");
+      const list = target.querySelector("[data-payment-list]");
+      const render = () => {
+        const filters = Object.fromEntries(new FormData(form));
+        const filtered = rows.filter((row) => {
+          const paymentDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(row.thoi_diem_ghi_nhan));
+          const buildingId = row.thanhToan?.hopDong?.phongTro?.ma_can;
+          return (!filters.from || paymentDate >= filters.from)
+            && (!filters.to || paymentDate <= filters.to)
+            && (!filters.building || String(buildingId) === filters.building);
+        });
+        list.innerHTML = `<div class="bill-room-list">${filtered.map((row, i) => `<div><span><strong>${escapeHtml(row.thanhToan?.hopDong?.phongTro?.so_phong || "Phòng")} · ${escapeHtml(row.thanhToan?.hopDong?.khachThue?.ho_ten || "Khách thuê")}</strong><small>${date(row.thoi_diem_ghi_nhan)} · ${escapeHtml(paymentStatusLabels[row.trang_thai_xac_nhan] || "Trạng thái chưa xác định")}</small></span><span>${money(row.so_tien)} ${row.trang_thai_xac_nhan === "DA_XAC_NHAN" && row.nguon_thanh_toan !== "KHAU_TRU_COC" ? `<button class="btn btn--secondary" data-cancel="${i}">Hủy lần thu</button>` : ""}</span></div>`).join("") || "<p>Không có lần thu phù hợp.</p>"}</div>`;
+        list.querySelectorAll("[data-cancel]").forEach((button) => button.onclick = async () => { const row = filtered[Number(button.dataset.cancel)]; const reasonText = await askReason("Lý do hủy lần thu"); if (!reasonText || !await confirmAction("Xác nhận hủy lần thu này?")) return; try { const scope = `cancel:${row.ma_giao_dich}`; const payload = { reason: reasonText }; await context.api.post(`/v1/payments/${row.ma_giao_dich}/cancel`, payload, { "Idempotency-Key": keys.keyFor(scope, payload) }); keys.complete(scope); await loadPayments(); refresh(); } catch (error) { showToast(error.message, "error"); } });
+      };
+      form.onsubmit = (event) => { event.preventDefault(); render(); };
+      form.onreset = () => setTimeout(render, 0);
+      render();
     } catch (error) { target.textContent = error.message; }
   }
 

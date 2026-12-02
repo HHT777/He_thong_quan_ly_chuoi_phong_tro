@@ -4,6 +4,7 @@ const {
   DeXuatBanCungPhong, ThanhVienPhong, ChiSoDien, BienBanTraPhong, KhoanChi,
   KhoanDieuChinh, ViPhamHopDong, KhachThue, TaiKhoan, ThongBao,
 } = require("../models");
+const { Op } = require("sequelize");
 
 const knownResources = new Set([
   "building", "room", "contract", "bill", "payment", "deposit", "reservation",
@@ -174,6 +175,14 @@ async function resolveBuildingId(resourceType, id, transaction) {
           transaction,
         });
         buildingId = detail?.phongTro?.ma_can || null;
+      } else if (row.loai_yeu_cau === "DAT_LAI_MAT_KHAU") {
+        const contract = await HopDong.findOne({
+          where: { ma_khach_thue: row.ma_khach_thue, trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN"] } },
+          include: [{ model: PhongTro, as: "phongTro", attributes: ["ma_can"] }],
+          order: [["ngay_bat_dau", "DESC"]],
+          transaction,
+        });
+        buildingId = contract?.phongTro?.ma_can || null;
       }
       return { item: row, buildingId };
     }

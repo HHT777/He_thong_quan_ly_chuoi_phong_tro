@@ -1,7 +1,7 @@
 const { HopDong, KhachThue, PhongTro, CanTro, ChuTro, TienCoc, ChiSoDien } = require("../models");
 const { assertOwned } = require("./ownership.service");
 const { businessDate } = require("../utils/businessDate.util");
-const { DEFAULT_CONTRACT_TERMS } = require("./contractTerms");
+const { DEFAULT_CONTRACT_TERMS, readableContractTerms } = require("./contractTerms");
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -41,7 +41,7 @@ function renderContractHtml({ contract, meter, printedOn }) {
 <h1>HỢP ĐỒNG THUÊ PHÒNG TRỌ</h1>
 <h2>Các bên</h2><dl>${field("Chủ trọ", building?.chuTro?.ho_ten)}${field("Khách thuê", contract.khachThue?.ho_ten)}${field("Số điện thoại khách", contract.khachThue?.so_dien_thoai)}${field("Giấy tờ khách (4 số cuối)", maskIdentity(contract.khachThue?.cccd_giay_to))}</dl>
 <h2>Phòng và thời hạn</h2><dl>${field("Số phòng", room?.so_phong)}${field("Tên căn", building?.ten_can)}${field("Địa chỉ căn", building?.dia_chi)}${dateField("Ngày bắt đầu", contract.ngay_bat_dau)}${dateField("Ngày kết thúc", contract.ngay_ket_thuc)}</dl>
-<h2>Giá và điều khoản</h2><dl>${moneyField("Giá thuê hợp đồng", contract.gia_thue)}${moneyField("Tiền cọc", contract.tienCoc?.so_tien_coc)}${moneyField("Đơn giá điện", contract.don_gia_dien)}${moneyField("Đơn giá nước", contract.don_gia_nuoc)}${moneyField("Phí dịch vụ", contract.phi_dich_vu)}${field("Gói gia hạn", contract.goi_gia_han_cho_phep)}${field("Điều khoản bổ sung riêng", contract.dieu_khoan)}</dl>
+<h2>Giá và điều khoản</h2><dl>${moneyField("Giá thuê hợp đồng", contract.gia_thue)}${moneyField("Tiền cọc", contract.tienCoc?.so_tien_coc)}${moneyField("Đơn giá điện", contract.don_gia_dien)}${moneyField("Đơn giá nước", contract.don_gia_nuoc)}${moneyField("Phí dịch vụ", contract.phi_dich_vu)}${field("Gói gia hạn", contract.goi_gia_han_cho_phep)}${field("Điều khoản bổ sung riêng", readableContractTerms(contract.dieu_khoan))}</dl>
 <h2>Chỉ số điện đầu</h2><dl>${field("Chỉ số", meter?.chi_so_moi)}${dateField("Ngày chốt", meterDate)}</dl>
 <p>Ngày in: ${escapeHtml(formatDate(printedOn))}</p><div class="signatures"><div class="signature">Chữ ký Chủ trọ</div><div class="signature">Chữ ký Khách thuê</div></div>
 </body></html>`;

@@ -34,7 +34,7 @@ const thanhToanValidation = {
     ngay_thanh_toan: Joi.date().required(),
     so_tien: Joi.number().positive().required(),
     phuong_thuc: Joi.string().required(),
-    minh_chung_url: Joi.string().max(500).allow("", null),
+    minh_chung_url: Joi.valid("", null),
     ghi_chu: Joi.string(),
   }),
 };

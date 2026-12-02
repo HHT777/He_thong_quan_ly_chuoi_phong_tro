@@ -1,6 +1,7 @@
 import { icons } from "./icons.js";
 import { showToast } from "./toast.js";
 import { statusLabel } from "./status-labels.mjs";
+import { wholeVnd } from "../format-money.mjs";
 
 export function confirmAction(message) {
   return new Promise((resolve) => {
@@ -19,7 +20,7 @@ export function confirmAction(message) {
 export const escapeHtml = (value) =>
   String(value ?? "—").replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
 
-export const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
+export const money = (value) => `${wholeVnd(value)} đ`;
 export const date = (value) => (value ? new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—");
 export const datePadded = (value) => (value ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(value)) : "—");
 
@@ -84,10 +85,11 @@ function fieldControl(field, value = "") {
   if (field.type === "textarea") {
     return `<textarea class="form-control" name="${field.name}" ${field.required ? "required" : ""}>${escapeHtml(value)}</textarea>`;
   }
-  return `<input class="form-control" name="${field.name}" type="${field.type || "text"}" value="${escapeHtml(value)}" ${field.required ? "required" : ""} ${field.readOnly ? "readonly aria-readonly=\"true\"" : ""}>`;
+  const input = `<input class="form-control" name="${field.name}" type="${field.type || "text"}" value="${escapeHtml(value)}" ${field.currency ? 'inputmode="numeric"' : ""} ${field.required ? "required" : ""} ${field.readOnly ? "readonly aria-readonly=\"true\"" : ""}>`;
+  return field.currency ? `<span class="currency-control">${input}<span class="currency-control__unit" aria-hidden="true">đ</span></span>` : input;
 }
 
-export function openFormModal({ title, fields = [], initial = {}, submitLabel = "Lưu", submit, onOpen }) {
+export function openFormModal({ title, fields = [], initial = {}, submitLabel = "Lưu", submit, onOpen, validate, onError, fieldErrors = false }) {
   const overlay = document.createElement("div");
   overlay.className = "modal-overlay";
   overlay.innerHTML = `
@@ -103,12 +105,14 @@ export function openFormModal({ title, fields = [], initial = {}, submitLabel = 
       </div>
       <div class="modal-body">
         <form class="panel form-grid" data-create-form style="box-shadow:none;border:none;padding:0;margin:0;max-width:100%;">
+          ${fieldErrors ? '<p data-form-message role="alert"></p><p data-form-warnings role="status"></p>' : ""}
           ${fields
             .map(
               (field) => `
-            <label class="modal-field">
+            <label class="modal-field${field.type === "checkbox" ? " modal-field--checkbox" : ""}">
               <span>${escapeHtml(field.label)}</span>
               ${fieldControl(field, initial[field.name] ?? field.value ?? "")}
+              ${fieldErrors ? `<small data-field-error="${escapeHtml(field.name)}" role="alert"></small>` : ""}
             </label>
           `
             )
@@ -132,22 +136,42 @@ export function openFormModal({ title, fields = [], initial = {}, submitLabel = 
   });
 
   const form = overlay.querySelector("[data-create-form]");
+  const showErrors = (errors) => {
+    if (!fieldErrors) return;
+    form.querySelectorAll("[data-field-error]").forEach((node) => {
+      const input = form.elements.namedItem(node.dataset.fieldError);
+      node.textContent = errors[node.dataset.fieldError] || "";
+      input?.setAttribute("aria-invalid", node.textContent ? "true" : "false");
+      if (node.textContent) { node.id = `error-${node.dataset.fieldError}`; input?.setAttribute("aria-describedby", node.id); }
+      else input?.removeAttribute("aria-describedby");
+    });
+    form.querySelector("[data-form-message]").textContent = errors.form || "";
+    const first = Object.keys(errors).find((name) => name !== "form" && form.elements.namedItem(name));
+    if (first) form.elements.namedItem(first).focus();
+  };
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const message = form.querySelector("[data-create-message]");
     const submitBtn = form.querySelector("button[type='submit']");
+    if (submitBtn.disabled) return;
     submitBtn.disabled = true;
-    message.textContent = "Đang lưu...";
+    message.textContent = fieldErrors ? "" : "Đang lưu...";
     try {
       const raw = Object.fromEntries(new FormData(form));
       for (const field of fields) if (field.readOnly) delete raw[field.name];
+      const feedback = validate?.(raw);
+      if (fieldErrors) {
+        showErrors(feedback?.errors || {});
+        form.querySelector("[data-form-warnings]").textContent = feedback?.warnings?.join(" ") || "";
+      }
+      if (feedback && Object.keys(feedback.errors || {}).length) return;
       const result = await submit(raw);
       if (result === false) return;
       showToast("Đã lưu thành công!", "success");
       close();
     } catch (err) {
-      message.textContent = err.message;
-      showToast(err.message, "error");
+      if (fieldErrors) { message.textContent = ""; showErrors(onError?.(err) || { form: err.message }); }
+      else { message.textContent = err.message; showToast(err.message, "error"); }
     } finally {
       submitBtn.disabled = false;
     }
@@ -166,6 +190,9 @@ function openCreateModal(config, onCreated, buildingScope, context) {
     submitLabel: config.create.label || "Thêm mới",
     submit: (raw) => onCreated(config.create.map ? config.create.map(raw) : raw),
     onOpen: config.create.onOpen ? ({ overlay, form }) => config.create.onOpen({ context, overlay, form }) : undefined,
+    validate: config.create.validate,
+    onError: config.create.onError,
+    fieldErrors: config.create.fieldErrors,
   });
 }
 
@@ -189,7 +216,7 @@ export function renderTable(container, columns, rows, rowActions = [], actionMen
             ${columns
               .map((column) => {
                 const isNumeric = /giá|tiền|số|lượng|diện tích/i.test(column.label || column.key || "");
-                return `<th class="${isNumeric ? "table-align-right" : ""}">${escapeHtml(column.label)}</th>`;
+                return `<th class="${[isNumeric ? "table-align-right" : "", column.className || ""].filter(Boolean).map(escapeHtml).join(" ")}">${escapeHtml(column.label)}</th>`;
               })
               .join("")}
             ${rowActions.length ? "<th>Thao tác</th>" : ""}
@@ -218,7 +245,7 @@ export function renderTable(container, columns, rows, rowActions = [], actionMen
                     return `<td>${formatTruncatedList(rawVal)}</td>`;
                   }
 
-                  return `<td class="${isNumeric ? "table-align-right tabular-nums" : ""}">${escapeHtml(rawVal)}</td>`;
+                  return `<td class="${[isNumeric ? "table-align-right tabular-nums" : "", column.className || ""].filter(Boolean).map(escapeHtml).join(" ")}">${escapeHtml(rawVal)}</td>`;
                 })
                 .join("")}
               ${rowActions.length ? `<td>${actionMenu
@@ -377,6 +404,7 @@ export async function renderList(context, config) {
     const routeFilters = new URLSearchParams(window.location.hash.split("?")[1] || "");
     let searchQuery = routeFilters.get("search") || "";
     let statusFilter = routeFilters.get("status") || "ALL";
+    let routeContractId = config.routeContractFilter ? routeFilters.get(config.routeContractFilter.param) || "" : "";
     let buildingFilter = "ALL";
     let viewMode = "table"; // 'table' or 'grid'
     let currentPage = 1;
@@ -386,6 +414,9 @@ export async function renderList(context, config) {
     const uniqueBuildings = Array.from(
       new Set(allRows.map((r) => r.canTro?.ten_can).filter(Boolean))
     );
+    const buildingOptions = config.buildingOptions
+      ? config.buildingOptions(allRows, preloaded)
+      : isRoomsModule ? uniqueBuildings.map((name) => ({ value: name, label: name })) : [];
 
     // Function to compute room stats strip
     const renderStatStrip = () => {
@@ -429,40 +460,42 @@ export async function renderList(context, config) {
       `;
     };
 
+    const normalizeSearch = (value) => String(value ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLocaleLowerCase("vi");
+
     // Filter rows logic
     const getFilteredRows = () => {
       return allRows.filter((row) => {
+        if (routeContractId && String(config.routeContractFilter.id(row)) !== routeContractId) return false;
         if (buildingScope && !config.buildingMatch(row, buildingScope)) return false;
         // Status filter
-        if (statusFilter !== "ALL" && row.trang_thai !== statusFilter) {
+        if (statusFilter !== "ALL" && (config.statusValue ? config.statusValue(row) : row.trang_thai) !== statusFilter) {
           return false;
         }
         // Building filter
-        if (buildingFilter !== "ALL" && row.canTro?.ten_can !== buildingFilter) {
+        if (buildingFilter !== "ALL" && String(config.buildingValue ? config.buildingValue(row) : row.canTro?.ten_can) !== buildingFilter) {
           return false;
         }
         // Search query
         if (searchQuery) {
-          const q = searchQuery.toLowerCase();
-          const match = Object.values(row).some((val) => {
-            if (typeof val === "object" && val !== null) {
-              return Object.values(val).some((sub) => String(sub).toLowerCase().includes(q));
-            }
-            return String(val || "").toLowerCase().includes(q);
-          });
-          if (!match) return false;
+          if (!normalizeSearch(JSON.stringify(row)).includes(normalizeSearch(searchQuery.trim()))) return false;
         }
         return true;
       });
     };
 
     // Main render function inside content
-    const updateView = () => {
+    const updateView = (preserveToolbar = false) => {
       const filtered = getFilteredRows();
       const startIndex = (currentPage - 1) * pageSize;
       const paginated = filtered.slice(startIndex, startIndex + pageSize);
 
-      content.innerHTML = `
+      const nextContent = document.createElement("div");
+      nextContent.innerHTML = `
         ${renderStatStrip()}
 
         <div class="panel" style="overflow:hidden;">
@@ -479,16 +512,16 @@ export async function renderList(context, config) {
 
               <!-- Status Filter Select -->
               <select class="mgmt-filter-select" id="mgmtStatusFilter">
-                <option value="ALL">Tất cả trạng thái</option>
+                <option value="ALL">${escapeHtml(config.statusFilterLabel || "Tất cả trạng thái")}</option>
                 ${(config.statusOptions || [{ value: "DANG_THUE", label: "Đang thuê" }, { value: "TRONG", label: "Trống" }, { value: "DANG_XU_LY_TRA_PHONG", label: "Đang xử lý trả" }]).map((option) => `<option value="${escapeHtml(option.value)}" ${statusFilter === option.value ? "selected" : ""}>${escapeHtml(option.label)}</option>`).join("")}
               </select>
 
               ${
-                isRoomsModule && uniqueBuildings.length > 0
+                buildingOptions.length > 0
                   ? `
                 <select class="mgmt-filter-select" id="mgmtBuildingFilter">
                   <option value="ALL">Tất cả căn trọ</option>
-                  ${uniqueBuildings.map((b) => `<option value="${escapeHtml(b)}" ${buildingFilter === b ? "selected" : ""}>${escapeHtml(b)}</option>`).join("")}
+                  ${buildingOptions.map((building) => `<option value="${escapeHtml(building.value)}" ${buildingFilter === String(building.value) ? "selected" : ""}>${escapeHtml(building.label)}</option>`).join("")}
                 </select>
               `
                   : ""
@@ -513,7 +546,7 @@ export async function renderList(context, config) {
               }
 
               ${
-                (config.toolbarActions || []).map((action) => `<button type="button" class="btn btn--secondary" data-toolbar-action="${escapeHtml(action.id)}">${escapeHtml(action.label)}</button>`).join("")
+                (config.toolbarActions || []).map((action) => `<button type="button" class="btn ${escapeHtml(action.className || "btn--secondary")}" data-toolbar-action="${escapeHtml(action.id)}">${escapeHtml(action.label)}</button>`).join("")
               }
 
               ${
@@ -530,13 +563,14 @@ export async function renderList(context, config) {
 
           <!-- Active Filter Chips Bar -->
           ${
-            searchQuery || statusFilter !== "ALL" || buildingFilter !== "ALL"
+            searchQuery || routeContractId || statusFilter !== "ALL" || buildingFilter !== "ALL"
               ? `
             <div class="mgmt-filter-chips">
               <span>Đang lọc theo:</span>
               ${searchQuery ? `<span class="filter-chip">Từ khóa: "${escapeHtml(searchQuery)}" <span class="filter-chip-remove" id="clearSearchChip">✕</span></span>` : ""}
-              ${statusFilter !== "ALL" ? `<span class="filter-chip">Trạng thái: ${escapeHtml(statusFilter)} <span class="filter-chip-remove" id="clearStatusChip">✕</span></span>` : ""}
-              ${buildingFilter !== "ALL" ? `<span class="filter-chip">Căn: ${escapeHtml(buildingFilter)} <span class="filter-chip-remove" id="clearBuildingChip">✕</span></span>` : ""}
+              ${routeContractId ? `<span class="filter-chip">${escapeHtml(config.routeContractFilter.chipLabel || "Hợp đồng")}: ${escapeHtml(config.routeContractFilter.label(allRows.find((row) => String(config.routeContractFilter.id(row)) === routeContractId) || {}))} <span class="filter-chip-remove" id="clearContractChip">✕</span></span>` : ""}
+              ${statusFilter !== "ALL" ? `<span class="filter-chip">${escapeHtml(config.statusChipLabel || "Trạng thái")}: ${escapeHtml((config.statusOptions || []).find((option) => option.value === statusFilter)?.label || statusFilter)} <span class="filter-chip-remove" id="clearStatusChip">✕</span></span>` : ""}
+              ${buildingFilter !== "ALL" ? `<span class="filter-chip">Căn: ${escapeHtml(buildingOptions.find((building) => String(building.value) === buildingFilter)?.label || "Không rõ căn")} <span class="filter-chip-remove" id="clearBuildingChip">✕</span></span>` : ""}
               <span class="filter-chip-clear" id="clearAllFiltersBtn">Xóa lọc</span>
             </div>
           `
@@ -551,7 +585,22 @@ export async function renderList(context, config) {
         </div>
       `;
 
-      if (buildingScope && config.buildingScopeInToolbar) {
+      const currentPanel = preserveToolbar ? content.querySelector("#mgmtSearchInput")?.closest(".panel") : null;
+      const currentToolbar = currentPanel?.querySelector(".mgmt-toolbar");
+      const nextPanel = nextContent.querySelector("#mgmtSearchInput")?.closest(".panel");
+      if (currentPanel && currentToolbar && nextPanel) {
+        // Keep the focused input connected to the document while results change.
+        [...currentPanel.children].forEach((child) => {
+          if (child !== currentToolbar) child.remove();
+        });
+        [...nextPanel.children].forEach((child) => {
+          if (!child.classList.contains("mgmt-toolbar")) currentPanel.append(child);
+        });
+      } else {
+        content.replaceChildren(...nextContent.childNodes);
+      }
+
+      if (!preserveToolbar && buildingScope && config.buildingScopeInToolbar) {
         const toolbarLeft = content.querySelector(".mgmt-toolbar-left");
         buildingScope.mount(toolbarLeft, () => renderList(context, config), content.querySelector("#mgmtStatusFilter"));
       }
@@ -564,7 +613,7 @@ export async function renderList(context, config) {
         renderTable(viewContainer, config.columns, paginated, config.rowActions || [], config.actionMenu);
       }
 
-      content.querySelectorAll("[data-toolbar-action]").forEach((button) => {
+      if (!preserveToolbar) content.querySelectorAll("[data-toolbar-action]").forEach((button) => {
         button.addEventListener("click", async () => {
           const action = (config.toolbarActions || []).find((item) => item.id === button.dataset.toolbarAction);
           if (action) await action.run(context, () => renderList(context, config));
@@ -576,7 +625,11 @@ export async function renderList(context, config) {
           const action = (config.rowActions || []).find((item) => item.id === button.dataset.rowAction);
           const row = paginated[Number(button.dataset.rowIndex)];
           if (!action || !row) return;
-          if (action.openDetail) { await config.openDetail(context, row); return; }
+          if (action.openDetail) {
+            try { await config.openDetail(context, row, action.detailMode); }
+            catch (error) { showToast(error.message || "Không tải được chi tiết", "error"); }
+            return;
+          }
           const execute = async (raw = {}) => {
             button.disabled = true;
             try {
@@ -585,8 +638,9 @@ export async function renderList(context, config) {
               showToast(action.successMessage || "Thao tác thành công!", "success");
               await renderList(context, config);
             } catch (error) {
-              showToast(error.message, "error");
               button.disabled = false;
+              if (action.fields?.length) throw error;
+              showToast(error.message, "error");
             }
           };
           if (action.fields?.length) {
@@ -642,12 +696,17 @@ export async function renderList(context, config) {
       );
 
       // Bind Toolbar Events
+      if (!preserveToolbar) {
       const searchInput = content.querySelector("#mgmtSearchInput");
-      searchInput?.addEventListener("input", (e) => {
-        searchQuery = e.target.value.trim();
+      const applySearch = (input) => {
+        searchQuery = input.value;
         currentPage = 1;
-        updateView();
+        updateView(true);
+      };
+      searchInput?.addEventListener("input", (event) => {
+        if (!event.isComposing) applySearch(event.target);
       });
+      searchInput?.addEventListener("compositionend", (event) => applySearch(event.target));
 
       content.querySelector("#mgmtStatusFilter")?.addEventListener("change", (e) => {
         statusFilter = e.target.value;
@@ -670,10 +729,17 @@ export async function renderList(context, config) {
         viewMode = "grid";
         updateView();
       });
+      }
 
       // Filter Chips Events
       content.querySelector("#clearSearchChip")?.addEventListener("click", () => {
         searchQuery = "";
+        currentPage = 1;
+        updateView();
+      });
+
+      content.querySelector("#clearContractChip")?.addEventListener("click", () => {
+        routeContractId = "";
         currentPage = 1;
         updateView();
       });
@@ -692,6 +758,7 @@ export async function renderList(context, config) {
 
       content.querySelector("#clearAllFiltersBtn")?.addEventListener("click", () => {
         searchQuery = "";
+        routeContractId = "";
         statusFilter = "ALL";
         buildingFilter = "ALL";
         currentPage = 1;
@@ -699,7 +766,7 @@ export async function renderList(context, config) {
       });
 
       // Create button opens sleek Modal Dialog
-      content.querySelector("#btnOpenCreate")?.addEventListener("click", () => {
+      if (!preserveToolbar) content.querySelector("#btnOpenCreate")?.addEventListener("click", () => {
         openCreateModal(config, async (body) => {
           const headers = typeof config.create.headers === "function" ? config.create.headers(body) : config.create.headers;
           await context.api.post(config.create.endpoint || config.endpoint, body, headers);

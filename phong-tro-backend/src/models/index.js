@@ -6,7 +6,7 @@ const AuditLog = require("./AuditLog");
 
 const {
   TaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc,
-  ThanhVienPhong, ViPhamHopDong, ChiSoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo,
+  ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, YeuCauGiaHan, YeuCauTraPhong, DeXuatBanCungPhong, ThanhToan, SuCo,
   GiaoDichThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao,
   BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu,
 } = models;
@@ -69,13 +69,15 @@ HopDong.hasMany(ViPhamHopDong, { foreignKey: "ma_hop_dong", as: "viPhams" });
 ViPhamHopDong.belongsTo(HopDong, { foreignKey: "ma_hop_dong", as: "hopDong" });
 PhongTro.hasMany(ChiSoDien, { foreignKey: "ma_phong", as: "chiSoDiens" });
 ChiSoDien.belongsTo(PhongTro, { foreignKey: "ma_phong", as: "phongTro" });
+PhongTro.hasMany(ThayDongHoDien, { foreignKey: "ma_phong", as: "thayDongHoDiens" });
+ThayDongHoDien.belongsTo(PhongTro, { foreignKey: "ma_phong", as: "phongTro" });
 ChiSoDien.hasMany(LichSuChinhSuaChiSoDien, { foreignKey: "ma_chi_so", as: "lichSuChinhSuas" });
 LichSuChinhSuaChiSoDien.belongsTo(ChiSoDien, { foreignKey: "ma_chi_so", as: "chiSoDien" });
 KhachThue.hasMany(YeuCau, { foreignKey: "ma_khach_thue", as: "yeuCaus" });
-models.YeuCauGiaHan.belongsTo(HopDong, { foreignKey: "ma_hop_dong", as: "hopDong" });
-models.YeuCauTraPhong.belongsTo(HopDong, { foreignKey: "ma_hop_dong", as: "hopDong" });
-models.DeXuatBanCungPhong.belongsTo(PhongTro, { foreignKey: "ma_phong", as: "phongTro" });
 YeuCau.belongsTo(KhachThue, { foreignKey: "ma_khach_thue", as: "khachThue" });
+YeuCauGiaHan.belongsTo(HopDong, { foreignKey: "ma_hop_dong", as: "hopDong" });
+YeuCauTraPhong.belongsTo(HopDong, { foreignKey: "ma_hop_dong", as: "hopDong" });
+DeXuatBanCungPhong.belongsTo(PhongTro, { foreignKey: "ma_phong", as: "phongTro" });
 HopDong.hasMany(ThanhToan, { foreignKey: "ma_hop_dong", as: "thanhToans" });
 ThanhToan.belongsTo(HopDong, { foreignKey: "ma_hop_dong", as: "hopDong" });
 ThanhToan.belongsTo(TaiKhoan, { foreignKey: "nguoi_gui_id", as: "nguoiGui" });
@@ -99,6 +101,7 @@ CanTro.hasMany(KhoanChi, { foreignKey: "ma_can", as: "khoanChis" });
 KhoanChi.belongsTo(CanTro, { foreignKey: "ma_can", as: "canTro" });
 TaiKhoan.hasMany(ThongBao, { foreignKey: "ma_tai_khoan", as: "thongBaos" });
 ThongBao.belongsTo(TaiKhoan, { foreignKey: "ma_tai_khoan", as: "taiKhoan" });
+// da_an only changes inbox visibility; keep ThongBao rows and event keys intact.
 HopDong.hasOne(BienBanTraPhong, { foreignKey: "ma_hop_dong", as: "bienBanTraPhong" });
 BienBanTraPhong.belongsTo(HopDong, { foreignKey: "ma_hop_dong", as: "hopDong" });
 BienBanTraPhong.hasMany(KhoanKhauTru, { foreignKey: "ma_bien_ban_tra_phong", as: "khoanKhauTrus" });

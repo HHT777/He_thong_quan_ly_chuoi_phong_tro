@@ -7,7 +7,10 @@ const data = { today: "2026-10-30", contracts: [{ contractId: "own", buildingNam
 test("KT11 full form is styled scoped to server contract and shows server capacity", () => {
   const single = formMarkup(data, fake());
   for (const [field] of fields) assert.equal(single.includes('name="' + field + '"'), true);
-  assert.equal(single.includes("Chỗ còn lại (server)"), true); assert.equal(single.includes('name="roomId"'), false); assert.equal(single.includes('name="tenantId"'), false);
+  assert.equal(single.includes('class="contract-detail-grid co-tenant-summary"'), true);
+  for (const label of ["Căn / Phòng", "Đang ở", "số người tối đa", "Chỗ còn lại"]) assert.equal(single.includes(`${label}</dt>`), true);
+  assert.equal(single.includes("Đang ở và đã được duyệt"), false); assert.equal(single.includes("Sức chứa tối đa"), false);
+  assert.equal(single.includes("(server)"), false); assert.equal(single.includes('name="roomId"'), false); assert.equal(single.includes('name="tenantId"'), false);
   assert.equal(single.includes('name="contractId"'), false);
   const multiple = formMarkup({ ...data, contracts: [...data.contracts, { ...data.contracts[0], contractId: "second" }] }, fake());
   assert.equal(multiple.includes('name="contractId"'), true);
@@ -74,5 +77,5 @@ test("KT11 role APIs and storage policy preserve owner decision and water servic
   assert.equal(/localStorage|sessionStorage|console\.|\/settle|accounts|setMonth/.test(source), false);
   assert.equal(source.includes("/v1/me/co-tenant-context"), true); assert.equal(source.includes("/v1/co-tenants"), true);
   const owner = readFileSync(new URL("../src/modules/residents-contracts/co-tenants.tab.js", import.meta.url), "utf8");
-  assert.equal(owner.includes("data-detail"), true); assert.equal(owner.includes("data-start-date"), true); assert.equal(owner.includes('status: "DA_PHE_DUYET"'), true);
+  assert.equal(owner.includes("data-detail"), true); assert.equal(owner.includes("detail.startDate"), true); assert.equal(owner.includes('status: "DA_PHE_DUYET"'), true);
 });

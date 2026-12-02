@@ -121,40 +121,91 @@ export function profileBodyHtml(profile, required = false) {
     </form>`;
 }
 
+function requiredPasswordBodyHtml() {
+  return `
+    <div class="required-password-copy">
+      <p>Để tiếp tục sử dụng hệ thống, hãy tạo mật khẩu mới.</p>
+      <p class="required-password-copy__hint">Mật khẩu mới phải có ít nhất 8 ký tự, gồm chữ và số.</p>
+    </div>
+    <form data-password-form class="modal-form-grid modal-form-grid--required">
+      <input name="currentPassword" type="hidden" value="1">
+      <div class="modal-field"><label for="profile-new-password">Mật khẩu mới</label><input id="profile-new-password" class="form-control" name="newPassword" type="password" autocomplete="new-password" required autofocus></div>
+      <div class="modal-field"><label for="profile-confirm-password">Xác nhận mật khẩu mới</label><input id="profile-confirm-password" class="form-control" name="confirmPassword" type="password" autocomplete="new-password" required></div>
+      <p class="form-error" data-password-error role="alert"></p>
+      <div class="modal-footer"><button type="submit" class="btn btn--primary">Lưu mật khẩu mới</button><button type="button" class="btn btn--secondary" data-password-logout>Đăng xuất</button></div>
+    </form>`;
+}
+
 export function openProfileModal(currentUser, { required = false } = {}) {
-  const modal = renderModalWrapper("Thông tin tài khoản", icons.user(20),
-    '<p role="status" data-profile-loading>Đang tải hồ sơ...</p>', { required });
-  const body = modal.querySelector(".modal-body");
-  const load = async () => {
-    body.innerHTML = '<p role="status" data-profile-loading>Đang tải hồ sơ...</p>';
-    try {
-      const response = await api.get("/auth/profile");
-      if (activeModal !== modal) return;
-      const profile = response.data || {};
-      body.innerHTML = profileBodyHtml(profile, required);
-      const form = body.querySelector("[data-password-form]");
-      const error = body.querySelector("[data-password-error]");
-      form.addEventListener("submit", createPasswordSubmitHandler({
-        form, submit: changePassword,
-        onError: (message) => { error.textContent = message; },
-        onSuccess: () => {
-          closeModal(true);
-          showToast("Đổi mật khẩu thành công", "success");
-          if (required) window.dispatchEvent(new Event("isk19:password-changed"));
-        },
-      }));
-      body.querySelector("[data-password-logout]")?.addEventListener("click", () => { logout(); window.location.reload(); });
-      form.querySelector("input")?.focus();
-    } catch (error) {
-      if (activeModal !== modal || error.status === 401) return;
-      body.innerHTML = `<p data-profile-error role="alert"></p><button type="button" class="btn btn--secondary" data-profile-retry>Thử lại</button>${required ? '<button type="button" class="btn btn--secondary" data-password-logout>Đăng xuất</button>' : ""}`;
-      body.querySelector("[data-profile-error]").textContent = error.message || "Không thể tải hồ sơ";
-      body.querySelector("[data-profile-retry]").addEventListener("click", load);
-      body.querySelector("[data-password-logout]")?.addEventListener("click", () => { logout(); window.location.reload(); });
-    }
-  };
-  load();
-  return modal;
+  if (currentUser?.vai_tro === "KHACH_THUE") {
+    const modal = renderModalWrapper(required ? "Đổi mật khẩu bắt buộc" : "Thông tin tài khoản", icons.user(20), '<p role="status" data-profile-loading>Đang tải hồ sơ...</p>', { required });
+    const body = modal.querySelector(".modal-body");
+    const load = async () => {
+      body.innerHTML = '<p role="status" data-profile-loading>Đang tải hồ sơ...</p>';
+      try {
+        const response = await api.get("/auth/profile");
+        if (activeModal !== modal) return;
+        body.innerHTML = required ? requiredPasswordBodyHtml() : profileBodyHtml(response.data || {});
+        const form = body.querySelector("[data-password-form]");
+        const error = body.querySelector("[data-password-error]");
+        form.addEventListener("submit", createPasswordSubmitHandler({
+          form, submit: changePassword,
+          onError: (message) => { error.textContent = message; },
+          onSuccess: () => { closeModal(true); showToast("Đổi mật khẩu thành công", "success"); if (required) window.dispatchEvent(new Event("isk19:password-changed")); },
+        }));
+        body.querySelector("[data-password-logout]")?.addEventListener("click", () => { logout(); window.location.reload(); });
+      } catch (error) {
+        if (activeModal !== modal || error.status === 401) return;
+        body.innerHTML = `<p data-profile-error role="alert"></p><button type="button" class="btn btn--secondary" data-profile-retry>Thử lại</button>${required ? '<button type="button" class="btn btn--secondary" data-password-logout>Đăng xuất</button>' : ""}`;
+        body.querySelector("[data-profile-error]").textContent = error.message || "Không thể tải hồ sơ";
+        body.querySelector("[data-profile-retry]").addEventListener("click", load);
+        body.querySelector("[data-password-logout]")?.addEventListener("click", () => { logout(); window.location.reload(); });
+      }
+    };
+    load();
+    return modal;
+  }
+  const roleName = currentUser?.vai_tro === "KHACH_THUE" ? "Khách thuê" : "Chủ trọ";
+  const name = currentUser?.ho_ten || currentUser?.ten_dang_nhap || "Người dùng";
+  const email = currentUser?.email || `${currentUser?.ten_dang_nhap || "user"}@isk19.vn`;
+  const phone = currentUser?.so_dien_thoai || "Chưa cập nhật";
+
+  const bodyHtml = `
+    <div class="profile-card">
+      <div class="profile-card__avatar">
+        ${name.charAt(0).toUpperCase()}
+      </div>
+      <div class="profile-card__info">
+        <h4>${escapeHtml(name)}</h4>
+        <span class="badge badge--success">${escapeHtml(roleName)}</span>
+      </div>
+    </div>
+
+    <div class="modal-form-grid">
+      <div class="modal-field">
+        <label>Tên đăng nhập</label>
+        <input type="text" class="form-control" value="${escapeHtml(currentUser?.ten_dang_nhap || "")}" readonly disabled>
+      </div>
+      <div class="modal-field">
+        <label>Họ và tên</label>
+        <input type="text" class="form-control" value="${escapeHtml(name)}" readonly disabled>
+      </div>
+      <div class="modal-field">
+        <label>Email liên hệ</label>
+        <input type="email" class="form-control" value="${escapeHtml(email)}" readonly disabled>
+      </div>
+      <div class="modal-field">
+        <label>Số điện thoại</label>
+        <input type="text" class="form-control" value="${escapeHtml(phone)}" readonly disabled>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn--secondary" data-modal-close>Đóng</button>
+    </div>
+  `;
+
+  renderModalWrapper("Thông tin tài khoản", icons.user(20), bodyHtml);
 }
 
 export function openSettingsModal() {
@@ -246,6 +297,7 @@ export function openSupportModal() {
     </div>
 
     <div class="modal-footer">
+      <a class="btn btn--secondary" href="./member.html" target="_blank" rel="noopener noreferrer" aria-label="Mở trang Hỗ trợ trong tab mới">${icons.help(18)} Hỗ trợ</a>
       <button class="btn btn--secondary" data-modal-close>Đóng</button>
     </div>
   `;

@@ -6,7 +6,6 @@ const PROTECTED_DATABASE_NAMES = new Set([
   "phong_tro", "phong_tro_copy_ci", "phong_tro_khoiphuc",
   "phong_tro_thu_nhap", "phong_tro_kiemtra_dump",
 ]);
-const KT01_DISPOSABLE_DATABASE = "ql_phong_tro_tmp_kt01_ci";
 function isProtectedDatabaseName(name) {
   if (typeof name !== "string") return false;
   const normalized = name.toLowerCase();
@@ -25,16 +24,6 @@ function approvedTestTarget(env, databaseName, { expectedPort = 3307 } = {}) {
     throw new Error(`TEST_DB_PORT must be ${expectedPort}`);
   }
   return { database: databaseName, host: "127.0.0.1", port };
-}
-
-function approvedDisposableTarget(env, databaseName) {
-  if (databaseName !== KT01_DISPOSABLE_DATABASE) {
-    throw new Error(`Disposable runner only allows ${KT01_DISPOSABLE_DATABASE}`);
-  }
-  if (env.TEST_DB_DISPOSABLE !== "true") {
-    throw new Error("TEST_DB_DISPOSABLE=true is required");
-  }
-  return approvedTestTarget(env, databaseName, { expectedPort: 3306 });
 }
 
 function assertSeedTarget(env, args) {
@@ -75,4 +64,4 @@ async function syncSchemaIfApproved(sequelize, env = process.env, logger = conso
   return true;
 }
 
-module.exports = { approvedTestTarget, approvedDisposableTarget, KT01_DISPOSABLE_DATABASE, assertSeedTarget, syncSchemaIfApproved };
+module.exports = { approvedTestTarget, assertSeedTarget, syncSchemaIfApproved };

@@ -10,11 +10,9 @@ export function defaultRoute(currentUser) {
 
 export async function renderRoute(context) {
   const route = currentRoute();
-  let target = route;
-  if (!routeAllowed(route, context.user)) {
-    target = defaultRoute(context.user);
-    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${target}`);
-  }
+  if (route === "/finance/adjustments" && context.user?.vai_tro === "CHU_TRO") { go("/finance/bills"); return; }
+  const target = routeAllowed(route, context.user) ? route : defaultRoute(context.user);
+  if (target !== route) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${target}`);
   const tab = findTab(target, context.user);
   if (!tab) return;
   context.setActive(tab);

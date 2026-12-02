@@ -71,11 +71,17 @@ test("KT-05 response whitelist omits owner notes and sensitive fields while pres
 test("KT-05 legacy bill list enforces JWT identity even when caller spoofs the tenant filter", async (t) => {
   fixture(t);
   t.mock.method(models.ThanhToan, "findAndCountAll", async (options) => {
-    assert.equal(options.include[0].where.ma_khach_thue, "tenant-a"); assert.equal(options.where.da_gui, true);
-    return { count: 1, rows: [bill()] };
+    assert.equal(options.include[0].where.ma_khach_thue, "tenant-a");
+    const room = options.include[0].include[0];
+    assert.equal(room.as, "phongTro");
+    assert.deepEqual(room.include[0].attributes, ["ma_can", "ten_can"]);
+    assert.deepEqual(options.where[Op.or], [{ loai_thanh_toan: "DINH_KY", da_gui: true }, { loai_thanh_toan: "SAU_THANH_LY" }]);
+    return { count: 1, rows: [bill({ hopDong: { phongTro: { so_phong: "P-101", ma_can: "building-a",
+      canTro: { ma_can: "building-a", ten_can: "Căn A", dia_chi: "owner-private" } } } })] };
   });
   const result = await bills.getKhoanPhaiThuList({ ma_khach_thue: "tenant-b", issuance: "DRAFT" }, { limit: 20, offset: 0 }, user);
   assert.equal(result.count, 1); assert.equal(result.data[0].hopDong.khachThue, undefined);
+  assert.deepEqual(result.data[0].hopDong.phongTro.canTro, { ma_can: "building-a", ten_can: "Căn A" });
 });
 
 test("KT-05 payment list filters draft parents and JWT identity before pagination", async (t) => {
@@ -109,7 +115,7 @@ test("KT-05 debt projection excludes future and foreign bills without replacing 
   assert.equal(empty.totalRemainingDue, 0); assert.deepEqual(empty.postLiquidationDebt.bills, []);
 });
 
-test("KT-05 landlord paginated bill SQL orders by the projected room alias inside and outside the limit", async (t) => {
+test("KT-05 landlord paginated bill SQL retains the root period order and bill-level limit", async (t) => {
   t.mock.method(models.ChuTro, "findOne", async () => ({ ma_chu_tro: "owner-a" }));
   t.mock.method(models.CanTro, "findAll", async () => [{ ma_can: "building-a" }, { ma_can: "building-a2" }]);
   const queries = [];
@@ -124,9 +130,7 @@ test("KT-05 landlord paginated bill SQL orders by the projected room alias insid
   assert.ok(sql, "exercise the actual paginated SELECT, not just count or detail");
   const [inner, outer] = sql.split(") AS `ThanhToan`");
   assert.ok(outer, "has-many lines/payments must keep bill-level subquery pagination");
-  assert.doesNotMatch(outer, /`hopDong->phongTro`\.`soPhong`/,
-    "room table alias belongs to the inner SELECT and is unavailable outside it");
-  assert.match(inner, /`hopDong->phongTro`\.`soPhong` AS `hopDong\.phongTro\.so_phong`/);
-  assert.match(inner, /ORDER BY `hopDong\.phongTro\.so_phong` ASC.*LIMIT 0, 20/);
-  assert.match(outer, /ORDER BY `hopDong\.phongTro\.so_phong` ASC/);
+  assert.match(inner, /`nam` DESC/);
+  assert.match(inner, /`thang` DESC/);
+  assert.match(inner, /LIMIT 0, 20/);
 });

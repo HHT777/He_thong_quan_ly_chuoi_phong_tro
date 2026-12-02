@@ -25,7 +25,9 @@ test("UI-2a-2 insights contract reads exact server fields and orders nonzero tas
   assert.equal(value.contractWarningDays, 30);
   const changed = fixture(); delete changed.data.cashflow6m[5].totalRevenue;
   assert.throws(() => readInsights(changed), /totalRevenue/);
-  changed.data.cashflow6m[5].totalRevenue = 0.5;
+  changed.data.cashflow6m[5].totalRevenue = 2910451.6100000003;
+  assert.equal(readInsights(changed).cashflow6m[5].totalRevenue, 2910451.6100000003);
+  changed.data.cashflow6m[5].totalRevenue = NaN;
   assert.throws(() => readInsights(changed), /totalRevenue/);
 });
 
@@ -81,6 +83,7 @@ test("UI-2a-2 cashflow scale includes negative profit and survives six zero mont
 test("UI-2a-2 formats Vietnamese money and business dates without machine timezone", () => {
   assert.equal(formatVnd(25095661), "25.095.661 đ");
   assert.equal(formatVnd(-1000), "-1.000 đ");
+  assert.equal(formatVnd(2910451.6100000003), "2.910.451,61 đ");
   assert.equal(formatBusinessDate("2026-11-01T00:00:00"), "01/11/2026");
   assert.equal(formatBusinessDate("not-a-date"), "—");
 });

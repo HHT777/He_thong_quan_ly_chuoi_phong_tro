@@ -27,11 +27,17 @@ async function approvedRequest(contractId, transaction) {
   for (const detail of details) if ((await YeuCau.findByPk(detail.ma_yeu_cau, { transaction }))?.trang_thai === "DA_PHE_DUYET") return detail;
   return null;
 }
+function requireApprovedMoveOutDate(request, now = new Date()) {
+  if (!request?.ngay_tra_da_duyet) throw fail(409, "Yêu cầu trả phòng thiếu ngày trả đã duyệt", "MOVE_OUT_APPROVED_DATE_REQUIRED");
+  if (request.ngay_tra_da_duyet > businessDate(now)) throw fail(409, "Chưa đến ngày trả đã duyệt", "MOVE_OUT_DATE_NOT_REACHED");
+  return request.ngay_tra_da_duyet;
+}
 async function getContext(contractId, actorId) {
   if (actorId) await assertOwned(ownerUser(actorId), "contract", contractId);
   const contract = await HopDong.findByPk(contractId, { include: [{ model: KhachThue, as: "khachThue" }, { model: PhongTro, as: "phongTro" }] });
   if (!contract) throw fail(404, "Không tìm thấy hợp đồng", "CONTRACT_NOT_FOUND");
   if (contract.trang_thai === "DA_THANH_LY") throw fail(409, "Hợp đồng đã thanh lý", "CONTRACT_ALREADY_LIQUIDATED");
+  if (contract.phongTro?.trang_thai !== "DANG_XU_LY_TRA_PHONG") throw fail(409, "Phòng chưa sẵn sàng trả", "ROOM_NOT_READY_FOR_MOVE_OUT");
   const [deposit, reading, assets, debts, incidents, violations, request, occupants] = await Promise.all([
     TienCoc.findOne({ where: { ma_hop_dong: contractId } }),
     ChiSoDien.findOne({ where: { ma_phong: contract.ma_phong, da_xoa: false, trang_thai_xac_nhan: "DA_XAC_NHAN" }, order: [["ngay_ghi_nhan", "DESC"], ["ma_chi_so", "DESC"]] }),
@@ -41,7 +47,9 @@ async function getContext(contractId, actorId) {
     ViPhamHopDong.findAll({ where: { ma_hop_dong: contractId } }), approvedRequest(contractId),
     countBillableOccupants(contractId),
   ]);
-  return { tenant: contract.khachThue, room: contract.phongTro, contract, deposit, latestElectricityReading: reading, assets, outstandingBills: debts, outstandingDebt: debts.reduce((s, r) => s + Number(r.so_tien_con_no), 0), pendingIncidentCharges: incidents, violations, approvedMoveOutDate: request?.ngay_tra_da_duyet || null, occupantCount: occupants };
+  if (!request) throw fail(409, "Yêu cầu trả phòng chưa duyệt", "INVALID_MOVE_OUT_REQUEST");
+  const approvedMoveOutDate = requireApprovedMoveOutDate(request);
+  return { tenant: contract.khachThue, room: contract.phongTro, contract, deposit, latestElectricityReading: reading, assets, outstandingBills: debts, outstandingDebt: debts.reduce((s, r) => s + Number(r.so_tien_con_no), 0), pendingIncidentCharges: incidents, violations, approvedMoveOutDate, occupantCount: occupants };
 }
 async function settle(contractId, payload, actorId, { now = new Date() } = {}) {
   const other = validateChecklist(payload);
@@ -54,7 +62,8 @@ async function settle(contractId, payload, actorId, { now = new Date() } = {}) {
     if (!room || room.trang_thai !== "DANG_XU_LY_TRA_PHONG") throw fail(409, "Phòng chưa sẵn sàng trả", "ROOM_NOT_READY_FOR_MOVE_OUT");
     const request = await approvedRequest(contractId, transaction);
     if (!request) throw fail(422, "Yêu cầu trả phòng chưa duyệt", "INVALID_MOVE_OUT_REQUEST");
-    const settlementDate = businessDate(payload.inspectionDate || request.ngay_tra_da_duyet || now);
+    const approvedMoveOutDate = requireApprovedMoveOutDate(request, now);
+    const settlementDate = businessDate(payload.inspectionDate || approvedMoveOutDate);
     const period = dayRatio(settlementDate);
     const previous = await ChiSoDien.findOne({ where: { ma_phong: contract.ma_phong, da_xoa: false, trang_thai_xac_nhan: "DA_XAC_NHAN" }, order: [["ngay_ghi_nhan", "DESC"], ["ma_chi_so", "DESC"]], transaction, lock: transaction.LOCK.UPDATE });
     const finalValue = Number(payload.finalElectricityReading);
@@ -123,4 +132,4 @@ async function recordDepositRefund(reportId, payload, actorId, { now = new Date(
     await writeAuditLog({ transaction, actorId, action: "DEPOSIT_REFUND_RECORDED", entityType: "GiaoDichHoanCoc", entityId: row.ma_giao_dich_hoan_coc, after: { reportId, refundAmount, total } }); return row;
   });
 }
-module.exports = { settle, validateChecklist, getContext, recordDepositRefund, dayRatio };
+module.exports = { settle, validateChecklist, getContext, recordDepositRefund, dayRatio, requireApprovedMoveOutDate };

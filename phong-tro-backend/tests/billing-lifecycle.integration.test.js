@@ -46,6 +46,19 @@ test("FR-157/164/175/176/179 preview and generation snapshot contract charges at
   assert.equal(generated.response.status, 201, JSON.stringify(generated.body)); assert.equal(generated.body.data.created.length, 1);
   const bill = await ThanhToan.findByPk(generated.body.data.created[0].ma_thanh_toan, { include: [{ model: ChiTietThanhToan, as: "chiTiets" }] });
   assert.equal(sumSignedLineAmounts(bill.chiTiets), Number(bill.tong_phai_tra));
+  assert.equal(Number(bill.tong_phai_tra), item.total, "preview and saved draft must agree");
+  assert.match(bill.chiTiets.find((line) => line.loai_khoan === "TIEN_PHONG").dien_giai, /2\.500\.000 đ\/tháng/);
+  assert.match(bill.chiTiets.find((line) => line.loai_khoan === "TIEN_NUOC").dien_giai, /2 người × 100\.000 đ\/người/);
+  const draftList = await request("/api/khoan-phai-thu?ky=2026-10&issuance=DRAFT&page=1&limit=20", { headers: headers(landlord) });
+  assert.equal(draftList.response.status, 200, JSON.stringify(draftList.body));
+  assert.ok(draftList.body.data.some((row) => row.ma_thanh_toan === bill.ma_thanh_toan));
+  const draftSummary = await request("/api/v1/bills/summary?ky=2026-10&issuance=DRAFT", { headers: headers(landlord) });
+  assert.equal(draftSummary.response.status, 200, JSON.stringify(draftSummary.body));
+  assert.ok(draftSummary.body.data.unsent >= 1);
+  const allList = await request("/api/khoan-phai-thu?ky=2026-10&page=1&limit=20", { headers: headers(landlord) });
+  assert.equal(allList.response.status, 200, JSON.stringify(allList.body));
+  const allSummary = await request("/api/v1/bills/summary?ky=2026-10", { headers: headers(landlord) });
+  assert.equal(allSummary.response.status, 200, JSON.stringify(allSummary.body));
   assert.equal(bill.chiTiets.filter((line) => line.loai_khoan === "GIAM_TRU").length, 1);
   const edited = await request(`/api/v1/billing-adjustments/${fixed.body.data.ma_khoan_dieu_chinh}`, { method: "PATCH", headers: headers(landlord), body: JSON.stringify({ amount: 200000 }) });
   assert.equal(edited.response.status, 200, JSON.stringify(edited.body));
@@ -70,9 +83,22 @@ test("FR-151/153/155/156 billing cron creates drafts once and landlord sends sep
   const second = await billingCronService.run({ now: new Date("2027-06-02T08:05:00+07:00"), actorId: actor.ma_tai_khoan, force: true });
   const bill = await ThanhToan.findOne({ where: { ma_hop_dong: fresh.contract.ma_hop_dong, nam: 2027, thang: 6, loai_thanh_toan: "DINH_KY" } });
   assert.ok(bill); assert.equal(bill.da_gui, false); assert.equal(first.sent, 0); assert.equal(second.sent, 0);
+  const originalSchedule = await request("/api/v1/bills/schedule", { headers: headers(landlord) });
+  assert.equal(originalSchedule.response.status, 200, JSON.stringify(originalSchedule.body));
+  const schedule = await request("/api/v1/bills/schedule", { method: "PUT", headers: headers(landlord), body: JSON.stringify({ enabled: true, day: 3, hour: 9, buildingIds: [fresh.room.ma_can] }) });
+  assert.equal(schedule.response.status, 200, JSON.stringify(schedule.body));
+  assert.equal(schedule.body.data.day, 3);
+  assert.equal(schedule.body.data.hour, 9);
+  assert.deepEqual(schedule.body.data.buildingIds, [fresh.room.ma_can]);
+  const previous = originalSchedule.body.data;
+  const restoreSchedule = await request("/api/v1/bills/schedule", { method: "PUT", headers: headers(landlord), body: JSON.stringify({ enabled: previous.enabled, day: previous.day, hour: previous.hour, buildingIds: previous.buildingIds }) });
+  assert.equal(restoreSchedule.response.status, 200, JSON.stringify(restoreSchedule.body));
   const runLog = await NhatKyLapPhieu.findOne({ where: { ky: "2027-06" } });
   assert.equal(runLog.trang_thai, "HOAN_TAT");
   assert.equal(await ChiTietNhatKyLapPhieu.count({ where: { ma_lan_chay: runLog.ma_lan_chay, ma_phong: fresh.room.ma_phong, ket_qua: "DA_LAP" } }), 1);
+  const sendPreview = await request("/api/v1/bills/send-preview", { method: "POST", headers: headers(landlord), body: JSON.stringify({ billIds: [bill.ma_thanh_toan] }) });
+  assert.equal(sendPreview.response.status, 200, JSON.stringify(sendPreview.body));
+  assert.equal(sendPreview.body.data.rows[0].recipientAvailable, true);
   const sent = await request("/api/v1/bills/send", { method: "POST", headers: headers(landlord), body: JSON.stringify({ billIds: [bill.ma_thanh_toan] }) });
   assert.equal(sent.response.status, 200); assert.equal(sent.body.data.sent, 1);
   await bill.reload(); assert.equal(bill.da_gui, true); assert.ok(bill.ngay_gui); assert.equal(bill.so_lan_gui, 1);
@@ -230,4 +256,35 @@ test("FR-200 configuration changes apply without restart and named lock admits o
   assert.equal((await first).worker, 1);
   await request("/api/v1/system-config/billScheduleHour", { method: "PUT", headers: headers(landlord), body: JSON.stringify({ value: 8 }) });
   await request("/api/v1/system-config/billScheduleEnabled", { method: "PUT", headers: headers(landlord), body: JSON.stringify({ value: false }) });
+});
+
+test("FR-151 enabled automatic schedule creates one July draft and disabled schedule does not run", async () => {
+  const landlord = await login(integration.landlord);
+  const fresh = await createFreshRental(landlord, "billing-auto-schedule");
+  await confirmedReading(fresh, "2027-06", 80);
+  const original = await request("/api/v1/bills/schedule", { headers: headers(landlord) });
+  assert.equal(original.response.status, 200, JSON.stringify(original.body));
+  const putSchedule = (enabled) => request("/api/v1/bills/schedule", { method: "PUT", headers: headers(landlord), body: JSON.stringify({ enabled, day: 2, hour: 8, buildingIds: [fresh.building.ma_can] }) });
+  try {
+    assert.equal((await putSchedule(false)).response.status, 200);
+    const dueTime = new Date("2027-07-02T08:00:00+07:00");
+    assert.equal((await billingCronService.run({ now: dueTime })).due, false);
+    assert.equal(await ThanhToan.count({ where: { ma_hop_dong: fresh.contract.ma_hop_dong, nam: 2027, thang: 7 } }), 0);
+    assert.equal((await putSchedule(true)).response.status, 200);
+    assert.equal((await billingCronService.run({ now: new Date("2027-07-02T07:00:00+07:00") })).due, false);
+    const first = await billingCronService.run({ now: dueTime });
+    assert.equal(first.due, true);
+    assert.ok(first.created >= 1);
+    assert.equal(first.sent, 0);
+    const bill = await ThanhToan.findOne({ where: { ma_hop_dong: fresh.contract.ma_hop_dong, nam: 2027, thang: 7, loai_thanh_toan: "DINH_KY" } });
+    assert.ok(bill);
+    assert.equal(bill.da_gui, false);
+    const repeat = await billingCronService.run({ now: dueTime });
+    assert.equal(repeat.alreadyRan, true);
+    assert.equal(repeat.created, 0);
+    assert.equal(await ThanhToan.count({ where: { ma_hop_dong: fresh.contract.ma_hop_dong, nam: 2027, thang: 7 } }), 1);
+  } finally {
+    const before = original.body.data;
+    await request("/api/v1/bills/schedule", { method: "PUT", headers: headers(landlord), body: JSON.stringify({ enabled: before.enabled, day: before.day, hour: before.hour, buildingIds: before.buildingIds }) });
+  }
 });

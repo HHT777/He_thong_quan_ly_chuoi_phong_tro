@@ -49,6 +49,17 @@ test("KT13 HTTP recipient scope pagination unread read-all and read idempotency 
  const allOnce=await snapshot();assert.equal((await call(a.token,"PATCH","/api/v1/notifications/read-all",{},200)).data.changed,0);assert.deepEqual(await snapshot(),allOnce);
  assert.equal((await other.reload()).da_doc,false);assert.equal((await foreignOwner.reload()).da_doc,false);
  await call(oa.token,"PATCH","/api/v1/notifications/"+owner.ma_thong_bao+"/read",{},200);assert.equal((await call(oa.token,"GET","/api/v1/notifications/unread-count",null,200)).data.unreadCount,0);
+ const toHide=await note(oa,"KT13 HIDE",{khoa_su_kien:"KT13:HIDE:"+crypto.randomUUID()});
+ assert.equal((await call(oa.token,"GET","/api/v1/notifications/unread-count",null,200)).data.unreadCount,1);
+ const crossHide=await call(ob.token,"DELETE","/api/v1/notifications/"+toHide.ma_thong_bao,null,404);
+ const missingHide=await call(ob.token,"DELETE","/api/v1/notifications/"+crypto.randomUUID(),null,404);
+ assert.deepEqual(crossHide,missingHide);
+ await call(a.token,"DELETE","/api/v1/notifications/"+toHide.ma_thong_bao,null,403);
+ await call(oa.token,"DELETE","/api/v1/notifications/"+toHide.ma_thong_bao,null,200);
+ assert.equal((await toHide.reload()).da_an,true);
+ assert.equal((await call(oa.token,"GET","/api/v1/notifications",null,200)).data.some(row=>row.ma_thong_bao===toHide.ma_thong_bao),false);
+ assert.equal((await call(oa.token,"GET","/api/v1/notifications/unread-count",null,200)).data.unreadCount,0);
+ await call(oa.token,"DELETE","/api/v1/notifications/"+toHide.ma_thong_bao,null,200);
 });
 test("KT13 HTTP legacy whitelist private content verified targets and expired JWT",async()=>{
  const {oa,a,b}=await fixture(),privateText=["CCCD: TEST_IDENTITY_MARKER","ngày sinh: TEST_BIRTH_MARKER","địa chỉ: TEST_ADDRESS_MARKER","phone: TEST_CONTACT_MARKER"].join(";");
@@ -58,8 +69,8 @@ test("KT13 HTTP legacy whitelist private content verified targets and expired JW
  const result=await call(a.token,"GET","/api/v1/notifications",null,200),legacy=await call(a.token,"GET","/api/thong-bao",null,200);assert.deepEqual(result.data,legacy.data);
  const content=result.data.find(r=>r.ma_thong_bao===stored.ma_thong_bao).noi_dung;for(const marker of ["TEST_IDENTITY_MARKER","TEST_BIRTH_MARKER","TEST_ADDRESS_MARKER","TEST_CONTACT_MARKER"])assert.equal(content.includes(marker),false,"Private content leaked");
  assert.equal((await stored.reload()).noi_dung,privateText);
- assert.equal(result.data.find(r=>r.ma_thong_bao===target.ma_thong_bao).target.route,"/tenant/incidents");
- assert.equal((await call(oa.token,"GET","/api/v1/notifications",null,200)).data[0].target.route,"/operations/incidents");
+ assert.match(result.data.find(r=>r.ma_thong_bao===target.ma_thong_bao).target.route,/^\/tenant\/incidents\?incidentId=[0-9a-f-]{36}$/i);
+ assert.match((await call(oa.token,"GET","/api/v1/notifications",null,200)).data[0].target.route,/^\/operations\/incidents\?incidentId=[0-9a-f-]{36}$/i);
  assert.equal((await call(b.token,"GET","/api/v1/notifications",null,200)).data[0].target,null);
  await call("INVALID_TEST_JWT","GET","/api/v1/notifications",null,401);await a.account.update({trang_thai:"DA_KHOA"});await call(a.token,"GET","/api/v1/notifications/unread-count",null,401);
 });

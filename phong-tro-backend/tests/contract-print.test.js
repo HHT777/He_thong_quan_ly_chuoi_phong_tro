@@ -50,3 +50,11 @@ test("FR-184 absent optional values remain blank", () => {
   assert.match(html, /<dt>Gói gia hạn<\/dt><dd><\/dd>/);
   assert.match(html, /<dt>Ngày chốt<\/dt><dd><\/dd>/);
 });
+
+test("FR-184 print omits trailing seed metadata from readable contract terms", () => {
+  const data = fixture();
+  data.contract.dieu_khoan = "Thu nước theo người | SEED_LIST_2026";
+  const html = renderContractHtml(data);
+  assert.match(html, /Điều khoản bổ sung riêng<\/dt><dd>Thu nước theo người<\/dd>/);
+  assert.doesNotMatch(html, /SEED_LIST_2026/);
+});

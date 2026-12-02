@@ -38,7 +38,7 @@ Danh sách còn lại theo khai báo route, ghi rõ phương thức; route bí d
 
 | Tệp | Route còn chờ rà soát | Ghi chú |
 | --- | --- | --- |
-| `auth.routes.js` | `POST /login`, `POST /register-khach-thue`, `GET /profile` | Public/self; đăng ký khách cần kiểm quan hệ chủ |
+| `auth.routes.js` | `POST /login`, `POST /password-reset-requests`, `POST /register-khach-thue`, `GET /profile` | Public/self; yêu cầu đặt lại mật khẩu kiểm tra SĐT và trạng thái tài khoản |
 | `tenant.routes.js` | `GET /thong-bao`, `POST /su-co` | Chỉ chủ thể đăng nhập |
 | `hopDong.routes.js` | `GET /expiring`, `GET /:id/history`, `POST /:id/renew` | List đã vá G1; lịch sử/renew khóa cần test riêng |
 | `datCoc.routes.js` | `PUT /:id` | List/detail đã vá G1; update có guard qua `getDatCocById` nhưng chưa có test A/B riêng |
@@ -55,6 +55,7 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | Tệp | Method | Path | Phân loại / commit hoặc lý do |
 | --- | --- | --- | --- |
 | auth.routes.js | POST | /login | N/A: xác thực public, chưa có đối tượng sở hữu |
+| auth.routes.js | POST | /password-reset-requests | N/A: public; chỉ tạo yêu cầu cho tài khoản khách hoạt động |
 | auth.routes.js | POST | /register-khach-thue | P2-3: đăng ký/quan hệ chủ |
 | auth.routes.js | GET | /profile | P2-3: self profile |
 | datCoc.routes.js | POST | / | G1 `3745649` |
@@ -92,15 +93,18 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | management.routes.js | GET | /khach-thue/:id | P2-2: chi tiết khách |
 | management.routes.js | PUT | /khach-thue/:id | P2-2: sửa khách |
 | management.routes.js | DELETE | /khach-thue/:id | P2-2: xóa khách |
-| management.routes.js | GET | /thu-chi | P2-2: danh sách thu chi |
-| management.routes.js | POST | /thu-chi | P2-2: tạo thu chi |
-| management.routes.js | PUT | /thu-chi/:id | P2-2: sửa thu chi |
-| management.routes.js | DELETE | /thu-chi/:id | P2-2: xóa mềm thu chi |
+| management.routes.js | GET | /thu-chi | FIX-04: các căn sở hữu, kèm khoản Toàn chuỗi khi chỉ có một Chủ trọ. |
+| management.routes.js | POST | /thu-chi | FIX-04: kiểm sở hữu căn hoặc cấu hình một Chủ trọ khi ghi Toàn chuỗi. Khóa tạo tùy chọn gắn người gửi và nội dung. |
+| management.routes.js | PUT | /thu-chi/:id | FIX-03/04: kiểm sở hữu khoản cũ và căn mới, khóa khoản sự cố/đã hủy. Toàn chuỗi chỉ khi có một Chủ trọ. |
+| management.routes.js | DELETE | /thu-chi/:id | FIX-03/04: kiểm sở hữu, chặn khoản gắn sự cố hoặc đã hủy, xóa mềm kèm lý do. Toàn chuỗi chỉ khi có một Chủ trọ. |
 | meterReading.routes.js | GET | /me/meter-reading-context | KT-07: KHACH_THUE; JWT contract/room, oldest eligible period, M+1 bill locks including draft; no deadline fiction |
 | meterReading.routes.js | POST | /me/meter-reading-ocr-previews | KT-07: KHACH_THUE; reject client scope, signed recognized OCR bound actor/tenant/contract/room/period/value |
 | meterReading.routes.js | POST | /meter-readings/ocr-previews | KT-08A: CHU_TRO; buffer multipart then assert owned room before disk/OCR/token; service rechecks room; cleanup retains referenced evidence |
 | meterReading.routes.js | POST | /me/meter-readings | KT-07: KHACH_THUE image-only; reject manual value, token/period/scope checks, contract lock serializes submissions; owner routes unchanged |
 | meterReading.routes.js | POST | /meter-readings/ocr-submit | KT-08A: CHU_TRO controller guard; signed room ownership preflight and inside transaction, manual OCR fallback unchanged |
+| meterReading.routes.js | POST | /meter-replacements | UC-10: CHU_TRO; assertOwned room in transaction; one replacement per room/period; block if following bill exists |
+| meterReading.routes.js | GET | /meter-replacements | UC-10: CHU_TRO; assertOwned building before listing replacement records |
+| meterReading.routes.js | GET | /meter-replacements/:id/images/:kind | UC-10: CHU_TRO; assertOwned replacement room before sending private image |
 | meterReading.routes.js | GET | /meter-readings | KT-08A: owner building scope always applied; foreign/missing buildingId or roomId filter 404; tenant KT-07 scope unchanged |
 | meterReading.routes.js | GET | /meter-readings/:readingId | KT-08A: owner assertOwned meterReading; foreign/missing opaque 404; tenant KT-07 scope unchanged |
 | meterReading.routes.js | PATCH | /meter-readings/:readingId | KT-08A: CHU_TRO + assertOwned meterReading before writes and in transaction |
@@ -113,12 +117,12 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | mvp.routes.js | POST | /accounts | G1 `5041074` |
 | mvp.routes.js | PATCH | /accounts/:id/status | G1 `5041074` |
 | mvp.routes.js | POST | /accounts/reset-password | G1 `5041074` |
-| mvp.routes.js | GET | /reservations | P2-2: danh sách giữ phòng |
-| mvp.routes.js | POST | /reservations | P2-2: tạo giữ phòng |
-| mvp.routes.js | GET | /reservations/:id/extension-history | P2-2: lịch sử gia hạn |
-| mvp.routes.js | GET | /reservations/:id/cancellation-quote | P2-2: báo giá hủy |
-| mvp.routes.js | PATCH | /reservations/:id/extend | P2-2: gia hạn giữ phòng |
-| mvp.routes.js | POST | /reservations/:id/cancel | P2-2: hủy giữ phòng |
+| mvp.routes.js | GET | /reservations | FINAL QA: lọc danh sách theo căn sở hữu |
+| mvp.routes.js | POST | /reservations | FINAL QA: quyền phòng trong transaction |
+| mvp.routes.js | GET | /reservations/:id/extension-history | FINAL QA: quyền hồ sơ giữ phòng, GUID phiên bản hợp lệ |
+| mvp.routes.js | GET | /reservations/:id/cancellation-quote | FINAL QA: quyền hồ sơ giữ phòng, GUID phiên bản hợp lệ |
+| mvp.routes.js | PATCH | /reservations/:id/extend | FINAL QA: quyền hồ sơ trước khi gia hạn |
+| mvp.routes.js | POST | /reservations/:id/cancel | FINAL QA: quyền hồ sơ trước khi hủy |
 | mvp.routes.js | GET | /system-config | FR-200: Chủ trọ xem danh mục 13 khóa số và múi giờ; P2-3: cấu hình toàn hệ thống cần quyết định phạm vi nhiều Chủ trọ |
 | mvp.routes.js | PUT | /system-config/:key | FR-200: Chủ trọ sửa khóa thuộc danh mục, kiểm miền và audit; P2-3: cần quyết định phạm vi nhiều Chủ trọ |
 | mvp.routes.js | POST | /system-config/:key/reset | FR-200: Chủ trọ khôi phục mặc định một khóa cấu hình toàn hệ thống; P2-3 vẫn cần quyết định khi có nhiều Chủ trọ |
@@ -145,14 +149,14 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | mvp.routes.js | POST | /bills/:id/mark-paid | G1 `2223786` |
 | mvp.routes.js | POST | /bills/mark-all-paid | G1 `2223786` |
 | mvp.routes.js | POST | /payments/:id/cancel | G1 `2223786` |
-| mvp.routes.js | POST | /jobs/debt-lifecycle | P2-3: job toàn hệ thống |
-| mvp.routes.js | POST | /jobs/close-overdue-debt | P2-3: job toàn hệ thống |
-| mvp.routes.js | POST | /jobs/remind-due-bills | P2-3: job toàn hệ thống |
+| mvp.routes.js | POST | /jobs/debt-lifecycle | FINAL QA: chỉ xử lý phiếu thuộc căn của Chủ trọ gọi HTTP |
+| mvp.routes.js | POST | /jobs/close-overdue-debt | FINAL QA: chỉ xử lý phiếu thuộc căn của Chủ trọ gọi HTTP |
+| mvp.routes.js | POST | /jobs/remind-due-bills | FINAL QA: chỉ xử lý phiếu thuộc căn của Chủ trọ gọi HTTP |
 | mvp.routes.js | POST | /jobs/billing | P2-3: job toàn hệ thống |
-| mvp.routes.js | GET | /assets | P2-2: danh sách tài sản |
-| mvp.routes.js | POST | /assets | P2-2: tạo tài sản |
-| mvp.routes.js | PUT | /assets/:id | P2-2: sửa tài sản |
-| mvp.routes.js | DELETE | /assets/:id | P2-2: xóa tài sản |
+| mvp.routes.js | GET | /assets | FINAL QA: danh sách giới hạn qua phòng và căn sở hữu |
+| mvp.routes.js | POST | /assets | FINAL QA: quyền phòng trước khi tạo |
+| mvp.routes.js | PUT | /assets/:id | FINAL QA: quyền tài sản và phòng đích trong transaction |
+| mvp.routes.js | DELETE | /assets/:id | FINAL QA: quyền tài sản trong transaction và giữ ràng buộc liên kết |
 | mvp.routes.js | GET | /me/renewal-context | KT-09: KHACH_THUE; contracts from JWT only, read-only server eligibility and calendar packages; no client scope |
 | mvp.routes.js | POST | /requests | KT-09/KT-10: KHACH_THUE; assert owned contract; server package/date; contract lock, duplicate and bidirectional renewal/move-out conflicts; proposal unchanged |
 | mvp.routes.js | GET | /me/move-out-context | KT-10 UC-14: KHACH_THUE JWT contracts only; server Vietnam day/minimum notice and eligibility; no client scope; whitelist |
@@ -161,11 +165,13 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | mvp.routes.js | POST | /requests/:id/revoke | KT-10: CHU_TRO assertOwned request in transaction before reads/writes; foreign/missing RESOURCE_NOT_FOUND; no tenant revoke |
 | mvp.routes.js | GET | /move-outs | G1 `282d06b` |
 | mvp.routes.js | GET | /me/billing-summary | KT-05 UC-12: KHACH_THUE only; JWT tenant scope, published periodic bills only; safe response whitelist, cash/deposit offsets distinct; no client scope IDs |
+| mvp.routes.js | POST | /me/bills/:id/evidence | FIX-05 UC-12, JWT khách đứng tên hợp đồng của phiếu, phiếu định kỳ đã gửi và còn số phải trả, khóa gửi lặp theo tài khoản |
+| mvp.routes.js | GET | /payments/:id/evidence | FIX-05 UC-11/12, quyền qua giao dịch → phiếu → hợp đồng → phòng → căn đối với Chủ trọ, hợp đồng và phiếu hiển thị của chính Khách thuê |
 | mvp.routes.js | GET | /me/contracts/:contractId/deposit | KT-04 FR-049: chỉ KHACH_THUE; assertOwned(contract), FK khách/phòng/căn và cọc/biên bản/khấu trừ/hoàn cùng hợp đồng; response whitelist chỉ đọc; khác khách/ID thiếu cùng 404 RESOURCE_NOT_FOUND, sai vai trò 403 |
 | mvp.routes.js | POST | /move-outs/:contractId/settle | G1 `481a9e9` |
 | mvp.routes.js | GET | /move-outs/:contractId/context | G1 `481a9e9` |
 | mvp.routes.js | POST | /move-outs/:id/deposit-refunds | G1 `354b895` |
-| mvp.routes.js | POST | /incidents | KT-12: tenant chọn contractId hiện hành đúng JWT, reject roomId/finance/URL; owner giữ scope phòng/link. Upload authorize trước ghi, dedup60s/transaction. |
+| mvp.routes.js | POST | /incidents | FIX-01/02: chỉ Khách thuê gửi theo contractId hiện hành đúng JWT; Chủ trọ nhận 403. Khóa gửi theo tài khoản, cảnh báo mô tả trùng trong phòng chỉ trả ID của báo cáo do chính Khách gửi. Tạo báo cáo, audit và thông báo trong một transaction. |
 | mvp.routes.js | GET | /incidents | KT-12: tenant chỉ reporter JWT, DTO whitelist kể cả sau hết hợp đồng; owner theo căn, ẩn DA_HUY mặc định, status=DA_HUY chỉ mở lịch sử hủy đúng căn. |
 | mvp.routes.js | PATCH | /incidents/:id | KT-12: tenant assertOwned + hợp đồng hiện hành + CHO_TIEP_NHAN dưới khóa, whitelist; owner giữ scope và tiền, cấm mở lại DA_HUY. |
 | mvp.routes.js | DELETE | /incidents/:id | KT-12: tenant hủy DA_HUY khi còn hợp đồng và CHO_TIEP_NHAN; owner soft-delete cũ; foreign/missing404. |
@@ -184,6 +190,7 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | mvp.routes.js | PATCH | /notifications/read-all | KT-13 FR-162: chỉ cập nhật thông báo chưa đọc của principal |
 | mvp.routes.js | PATCH | /notifications/read | KT-13 FR-162: ID thiếu trả404 RESOURCE_NOT_FOUND cùng cấu trúc |
 | mvp.routes.js | PATCH | /notifications/:id/read | KT-13 FR-162: assertOwned notification + recipient predicate; idempotent; cross/missing404 |
+| mvp.routes.js | DELETE | /notifications/:id | FR-162: chỉ Chủ trọ ẩn thông báo của mình; assertOwned và recipient predicate; giữ khóa sự kiện |
 | mvp.routes.js | POST | /notifications/broadcast | G1 `1bb2fc7`: chỉ khách trong căn của chủ |
 | mvp.routes.js | GET | /reports/cashflow | G3 FR-194: tổng hợp chỉ căn sở hữu; buildingId lạ/khác chủ 404 |
 | mvp.routes.js | GET | /reports/cashflow.xlsx | G3 FR-194: xuất cùng dữ liệu cashflow của căn sở hữu; chỉ Chủ trọ |

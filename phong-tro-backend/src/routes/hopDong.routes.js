@@ -21,7 +21,7 @@ router.get(
 );
 router.get(
   "/expiring",
-  authorize("CHU_TRO"),
+  authorize("hopDong.read"),
   hopDongController.getExpiringContracts.bind(hopDongController),
 );
 router.get(

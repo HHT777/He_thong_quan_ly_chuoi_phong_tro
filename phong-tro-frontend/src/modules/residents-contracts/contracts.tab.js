@@ -2,8 +2,9 @@ import { listTab } from "../../shared/components/tab-factory.js";
 import { date, money, openFormModal, escapeHtml, confirmAction } from "../../shared/components/view.js";
 import { statusLabel } from "../../shared/components/status-labels.mjs";
 import { integerVnd, requiredText } from "../../core/idempotency.js";
+import { CONTRACT_MONEY_FIELDS, formatVnd, parseVnd, contractDraftFeedback, contractServerErrors } from "./contract-form.js";
 import { loadBuildingScope } from "./building-scope.js";
-import { defaultContractTerms } from "./contract-terms.js";
+import { defaultContractTerms, readableContractTerms } from "./contract-terms.js";
 import "./contracts.css";
 const reservationPrefill = () => {
   try { return JSON.parse(sessionStorage.getItem("qlpt:contract-reservation") || "null"); } catch (_) { return null; }
@@ -21,11 +22,11 @@ const safeHistory = (item) => {
 };
 const numericContractValues = (raw) => ({
   ...raw,
-  gia_thue: Number(raw.gia_thue),
-  tien_coc: Number(raw.tien_coc),
-  don_gia_dien: Number(raw.don_gia_dien),
+  gia_thue: parseVnd(raw.gia_thue, "gia_thue", { positive: true }),
+  tien_coc: parseVnd(raw.tien_coc, "tien_coc"),
+  don_gia_dien: parseVnd(raw.don_gia_dien, "don_gia_dien"),
   chi_so_dien_ban_dau: Number(raw.chi_so_dien_ban_dau),
-  don_gia_nuoc: Number(raw.don_gia_nuoc),
+  don_gia_nuoc: parseVnd(raw.don_gia_nuoc, "don_gia_nuoc"),
   da_co_ban_giay_ky: raw.da_co_ban_giay_ky === "true",
   ngay_nhan_coc: raw.ngay_nhan_coc || null,
 });
@@ -74,7 +75,7 @@ async function openContractDetail(context, row) {
         <div><dt>Trạng thái</dt><dd>${escapeHtml(statusLabel(contract.trang_thai))}</dd></div>
         <div><dt>Ngày bắt đầu</dt><dd>${escapeHtml(date(contract.ngay_bat_dau))}</dd></div>
         <div><dt>Ngày kết thúc</dt><dd>${escapeHtml(date(contract.ngay_ket_thuc))}</dd></div>
-        <div class="contract-detail-grid__wide"><dt>Điều khoản bổ sung riêng</dt><dd>${escapeHtml(contract.dieu_khoan)}</dd></div>
+        <div class="contract-detail-grid__wide"><dt>Điều khoản bổ sung riêng</dt><dd>${escapeHtml(readableContractTerms(contract.dieu_khoan) || "—")}</dd></div>
       </dl>
       <details class="contract-default-terms"><summary>Điều khoản sử dụng phòng và tài sản (mặc định)</summary>
         <ol>${defaultContractTerms.map((term) => `<li><strong>${escapeHtml(term.title)}</strong><p>${escapeHtml(term.text)}</p></li>`).join("")}</ol>
@@ -152,6 +153,11 @@ export default listTab({ id: "contracts", route: "/residents-contracts/contracts
   buildingScope: loadBuildingScope,
   buildingScopeInToolbar: true,
   buildingMatch: (row, scope) => scope.matchesContract(row),
+  routeContractFilter: {
+    param: "contract",
+    id: (row) => row.ma_hop_dong,
+    label: (row) => [row.khachThue?.ho_ten, row.phongTro?.canTro?.ten_can, row.phongTro?.so_phong ? `Phòng ${row.phongTro.so_phong}` : null].filter(Boolean).join(" · ") || "Hợp đồng thuê phòng",
+  },
   statusOptions: [
     { value: "DANG_HIEU_LUC", label: "Đang hiệu lực" },
     { value: "SAP_HET_HAN", label: "Sắp hết hạn" },
@@ -163,24 +169,90 @@ export default listTab({ id: "contracts", route: "/residents-contracts/contracts
   create: {
     label: "Tạo hợp đồng",
     endpoint: "/hop-dong",
+    fieldErrors: true,
+    validate: (raw) => {
+      const feedback = contractDraftFeedback(raw);
+      if (raw.tenantMode === "existing" && !raw.ma_khach_thue) feedback.errors.form = "Chọn hồ sơ khách thuê.";
+      if (raw.tenantMode !== "existing") {
+        if (!raw.khach_ho_ten?.trim()) feedback.errors.form = "Nhập họ tên khách thuê.";
+        if (!/^\d{9,15}$/.test(raw.khach_so_dien_thoai || "")) feedback.errors.form = "Số điện thoại khách thuê phải có 9–15 chữ số.";
+        if (!raw.khach_cccd_giay_to?.trim()) feedback.errors.form = "Nhập CCCD/giấy tờ khách thuê.";
+      }
+      return feedback;
+    },
+    onError: contractServerErrors,
+    onOpen: async ({ context, form }) => {
+      form.classList.add("contract-create-form");
+      for (const name of CONTRACT_MONEY_FIELDS) {
+        const input = form.elements.namedItem(name);
+        input.value = formatVnd(input.value);
+        input.addEventListener("beforeinput", (event) => { if (event.data && !/^\d+$/.test(event.data)) event.preventDefault(); });
+        input.addEventListener("paste", (event) => { if (!/^\d+$/.test(event.clipboardData.getData("text"))) event.preventDefault(); });
+        input.addEventListener("input", () => { input.value = formatVnd(input.value); });
+      }
+      form.addEventListener("input", () => { form.querySelector("[data-form-warnings]").textContent = contractDraftFeedback(Object.fromEntries(new FormData(form))).warnings.join(" "); });
+      const mode = form.elements.namedItem("tenantMode");
+      const selected = form.elements.namedItem("ma_khach_thue");
+      const search = form.elements.namedItem("tenantSearch");
+      const names = ["khach_ho_ten", "khach_so_dien_thoai", "khach_cccd_giay_to"];
+      const hint = document.createElement("p"); hint.setAttribute("role", "status");
+      form.insertBefore(hint, form.querySelector(".modal-footer"));
+      const normalize = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      let tenants = [];
+      const update = () => {
+        const existing = mode.value === "existing";
+        for (const name of names) { const input = form.elements.namedItem(name); input.closest("label").style.display = existing ? "none" : ""; input.required = !existing; }
+        selected.closest("label").style.display = existing ? "" : "none"; selected.required = existing;
+        search.closest("label").style.display = existing ? "" : "none";
+        hint.replaceChildren();
+        if (existing) {
+          const query = normalize(search.value);
+          const selectedId = selected.value;
+          selected.replaceChildren(new Option("Chọn hồ sơ khách", ""));
+          for (const tenant of tenants.filter((item) => !query || [item.ho_ten, item.so_dien_thoai, item.cccd_giay_to].some((value) => normalize(value).includes(query)))) selected.add(new Option(`${tenant.ho_ten} · ${tenant.so_dien_thoai}`, tenant.ma_khach_thue));
+          selected.value = [...selected.options].some((option) => option.value === selectedId) ? selectedId : "";
+          const chosen = tenants.find((item) => String(item.ma_khach_thue) === selected.value);
+          if (chosen) hint.textContent = `${chosen.ho_ten} · ${chosen.so_dien_thoai} · ${chosen.hopDongs?.some((contract) => ["DANG_HIEU_LUC", "SAP_HET_HAN"].includes(contract.trang_thai)) ? "Có hợp đồng hiệu lực" : "Chưa có hợp đồng hiệu lực"}`;
+        } else {
+          const phone = normalize(form.elements.namedItem("khach_so_dien_thoai").value);
+          const identity = normalize(form.elements.namedItem("khach_cccd_giay_to").value);
+          const match = tenants.find((item) => phone && normalize(item.so_dien_thoai) === phone || identity && normalize(item.cccd_giay_to) === identity);
+          if (match) {
+            hint.append("Khách này đã có hồ sơ — dùng hồ sơ có sẵn? ");
+            const use = document.createElement("button"); use.type = "button"; use.textContent = "Dùng hồ sơ có sẵn";
+            use.addEventListener("click", () => { mode.value = "existing"; search.value = match.ho_ten; update(); selected.value = String(match.ma_khach_thue); update(); });
+            hint.append(use);
+          }
+        }
+      };
+      mode.addEventListener("change", update); search.addEventListener("input", update);
+      for (const name of names) form.elements.namedItem(name).addEventListener("input", update);
+      selected.addEventListener("change", update);
+      update();
+      try { tenants = (await context.api.get("/management/khach-thue")).data || []; update(); }
+      catch (error) { hint.textContent = `Không tải được hồ sơ khách: ${error.message}`; }
+    },
     onCreated: () => sessionStorage.removeItem("qlpt:contract-reservation"),
     initial: () => ({ ma_phong: reservationPrefill()?.roomId || "", ma_dat_giu: reservationPrefill()?.reservationId || "", dieu_khoan: "Áp dụng 8 điều khoản mặc định về sử dụng phòng và tài sản." }),
     fields: (scope) => [
       { name: "ma_dat_giu", label: "Mã giữ phòng (nếu có)" },
-      { name: "ma_khach_thue", label: "Mã khách thuê", required: true },
+      { name: "tenantMode", label: "Khách thuê", options: [{ value: "new", label: "Khách mới" }, { value: "existing", label: "Khách đã có" }] },
+      { name: "khach_ho_ten", label: "Họ tên khách thuê" }, { name: "khach_so_dien_thoai", label: "Số điện thoại khách thuê" }, { name: "khach_cccd_giay_to", label: "CCCD/Giấy tờ khách thuê" },
+      { name: "tenantSearch", label: "Tìm hồ sơ khách" },
+      { name: "ma_khach_thue", label: "Hồ sơ khách thuê", options: [{ value: "", label: "Chọn hồ sơ khách" }] },
       { name: "ma_phong", label: "Phòng", options: [{ value: "", label: "Chọn phòng" }, ...scope.rooms.filter((room) => scope.matchesRoom(room.ma_phong) && ["TRONG", "DA_GIU"].includes(room.trang_thai)).map((room) => ({ value: room.ma_phong, label: `${room.canTro?.ten_can || "Căn trọ"} · ${room.so_phong}` }))], required: true },
       { name: "ngay_bat_dau", label: "Ngày bắt đầu", type: "date", required: true },
       { name: "ngay_ket_thuc", label: "Ngày kết thúc", type: "date", required: true },
-      { name: "gia_thue", label: "Giá thuê", type: "number", required: true },
-      { name: "tien_coc", label: "Tiền cọc", type: "number", required: true },
+      { name: "gia_thue", label: "Giá thuê", type: "text", currency: true, required: true },
+      { name: "tien_coc", label: "Tiền cọc", type: "text", currency: true, required: true },
       { name: "ngay_nhan_coc", label: "Ngày nhận cọc", type: "date" },
-      { name: "don_gia_dien", label: "Đơn giá điện", type: "number", required: true },
+      { name: "don_gia_dien", label: "Đơn giá điện", type: "text", currency: true, required: true },
       { name: "chi_so_dien_ban_dau", label: "Chỉ số điện ban đầu", type: "number", required: true },
-      { name: "don_gia_nuoc", label: "Đơn giá nước/người", type: "number", required: true },
+      { name: "don_gia_nuoc", label: "Đơn giá nước/người", type: "text", currency: true, required: true },
       { name: "dieu_khoan", label: "Điều khoản bổ sung riêng", type: "textarea", required: true },
       { name: "da_co_ban_giay_ky", label: "Đã có bản giấy ký", type: "checkbox", required: true },
     ],
-    map: (raw) => { const result = numericContractValues(raw); if (!result.ma_dat_giu) delete result.ma_dat_giu; return result; },
+    map: (raw) => { const result = numericContractValues(raw); if (!result.ma_dat_giu) delete result.ma_dat_giu; delete result.tenantSearch; delete result.tenantMode; if (raw.tenantMode === "new") { result.khachThue = { ho_ten: raw.khach_ho_ten.trim(), so_dien_thoai: raw.khach_so_dien_thoai.trim(), cccd_giay_to: raw.khach_cccd_giay_to.trim() }; delete result.ma_khach_thue; } for (const name of ["khach_ho_ten", "khach_so_dien_thoai", "khach_cccd_giay_to"]) delete result[name]; return result; },
   },
   rowActions: [{
     id: "detail", label: "Chi tiết", openDetail: true,
@@ -202,17 +274,5 @@ export default listTab({ id: "contracts", route: "/residents-contracts/contracts
         await context.api.post(`/hop-dong/${encodeURIComponent(row.ma_hop_dong)}/transfers`, { targetRoomId: raw.targetRoomId, transferDate: raw.transferDate, finalElectricityReading: integerVnd(raw.finalElectricityReading, "Chỉ số cuối"), initialElectricityReading: integerVnd(raw.initialElectricityReading, "Chỉ số đầu"), newRent: integerVnd(raw.newRent, "Giá thuê mới", { positive: true }), reason: requiredText(raw.reason, "Lý do") });
       } });
     },
-  }, {
-    id: "renew",
-    label: "Gia hạn",
-    visible: (row) => ["DANG_HIEU_LUC", "SAP_HET_HAN", "HET_HAN"].includes(row.trang_thai),
-    fields: [
-      { name: "ngay_bat_dau_moi", label: "Ngày bắt đầu mới", type: "date", required: true },
-      { name: "ngay_ket_thuc_moi", label: "Ngày kết thúc mới", type: "date", required: true },
-      { name: "gia_thue_moi", label: "Giá thuê mới", type: "number" },
-    ],
-    initial: (row) => ({ ngay_bat_dau_moi: row.ngay_bat_dau, ngay_ket_thuc_moi: row.ngay_ket_thuc, gia_thue_moi: row.gia_thue }),
-    map: (raw) => ({ ...raw, gia_thue_moi: raw.gia_thue_moi ? Number(raw.gia_thue_moi) : undefined }),
-    run: (context, row, values) => context.api.post(`/hop-dong/${row.ma_hop_dong}/renew`, values),
   }],
 });

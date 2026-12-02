@@ -7,7 +7,8 @@ import { validateImage, contextMarkup, captureMarkup, loadErrorMarkup, previewMa
 export default {
   id: "tenant-meter", route: "/tenant/meter", title: "Gửi chỉ số điện", tabLabel: "Chỉ số điện", group: "tenant-operations", order: 30, roles: ["KHACH_THUE"],
   async render(context) {
-    context.main.innerHTML = shellPage("Gửi chỉ số điện", "Chỉ gửi qua ảnh/OCR. Kỳ do hệ thống lựa chọn; Chủ trọ kiểm tra trước khi xác nhận.");
+    context.main.innerHTML = shellPage("Gửi chỉ số điện", "");
+    context.main.querySelector(".module-page").classList.add("tenant-meter-page");
     const root = context.main.querySelector("[data-content]");
     root.innerHTML = `<div class="tenant-meter" style="max-width:1100px;min-width:0;margin-inline:auto;display:grid;gap:16px">
       <div class="mgmt-toolbar"><button type="button" class="btn btn--secondary" data-reload>${icons.refresh()} Cập nhật trạng thái</button></div>
@@ -29,7 +30,7 @@ export default {
     const load = async () => {
       if (busy || !alive()) return;
       busy = true; const current = ++version; revoke(); refreshState(true);
-      workspace.innerHTML = '<section class="panel meter-capture" role="status" aria-live="polite"><h2>Đang tải thông tin kỳ gửi...</h2><p>Vui lòng chờ trong giây lát.</p></section>';
+      workspace.innerHTML = '<section class="panel meter-capture" role="status" aria-live="polite"><h2>Đang tải thông tin kỳ gửi...</h2></section>';
       try {
         const result = await context.api.get("/v1/me/meter-reading-context");
         if (!alive() || current !== version) return;

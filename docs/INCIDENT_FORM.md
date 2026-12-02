@@ -21,7 +21,7 @@ SRS là nguồn chuẩn. Các câu liên quan:
 | Căn, phòng | `GET /phong?limit=100&page=n`; phòng được lọc theo căn | Không có lựa chọn khu vực chung; API sự cố bắt buộc phòng |
 | Người đứng tên | `GET /hop-dong?limit=100&page=n`, trạng thái `DANG_HIEU_LUC` hoặc `SAP_HET_HAN` | Hợp đồng/khách được dùng để lọc người đang ở; POST sự cố không nhận tenant ID |
 | Người ở cùng | `GET /v1/co-tenants`, ghép với hồ sơ `GET /management/khach-thue?limit=100&page=n` bằng số điện thoại đã chuẩn hóa | API người ở cùng không trả tenant ID; chỉ hồ sơ ghép được với khách trong hệ thống có thể chọn |
-| Loại sự cố | `GET /v1/incident-categories` | Giao diện lấy mã và tên loại từ API |
+| Loại sự cố | `GET /v1/incident-categories` | Giao diện lấy mã và tên loại từ API; nếu DB chưa có danh mục, dùng bộ mặc định để không khóa biểu mẫu. Migration `022_seed_incident_categories.sql` bổ sung dữ liệu mặc định cho backend |
 | Tạo sự cố | `POST /api/v1/incidents`: `roomId`, `type`, `priority`, `description` | UI không gửi trường người ở vì endpoint không hỗ trợ trường này |
 | Hoàn tất | `PATCH /api/v1/incidents/:id`: `status`, `responsible`, `cost`, `note`, tùy chọn `replacement`; khi khách chịu thêm `responsibleTenantId` và `responsibilityBasis` | Backend kiểm tra người chịu trách nhiệm có hợp đồng cùng phòng bao phủ ngày báo sự cố; nếu không, trả `RESPONSIBLE_CONTRACT_NOT_FOUND` |
 

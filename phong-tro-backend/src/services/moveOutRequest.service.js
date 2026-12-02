@@ -4,10 +4,10 @@ const {
   TaiKhoan, KhachThue, HopDong, PhongTro, CanTro, YeuCau, YeuCauTraPhong, BienBanTraPhong, ThongBao,
 } = require("../models");
 const { writeAuditLog } = require("./auditLog.service");
-const { businessDate, addBusinessDays } = require("../utils/businessDate.util");
 const { assertOwned, notFoundError, getLandlordAccountForRoom } = require("./ownership.service");
 const { findContractRequest, assertNoConflict } = require("./requestConflict.service");
 const notification = require("./notification.service");
+const { businessDate, addBusinessDays } = require("../utils/businessDate.util");
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 
@@ -116,7 +116,7 @@ async function revoke(requestId, reasonValue, actorId) {
   return sequelize.transaction(async (transaction) => {
     await assertOwned({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId }, "request", requestId, { transaction });
     const request = await YeuCau.findByPk(requestId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!request) throw notFoundError();
+    if (!request) throw fail(404, "Yêu cầu không tồn tại", "REQUEST_NOT_FOUND");
     if (request.loai_yeu_cau !== "TRA_PHONG" || request.trang_thai !== "DA_PHE_DUYET") {
       throw fail(409, "Chỉ được rút duyệt yêu cầu trả phòng đã phê duyệt", "REQUEST_NOT_REVOCABLE");
     }
@@ -174,9 +174,6 @@ async function processOneDueRequest(requestId, today, actorId) {
         khoa_su_kien: `BAT_DAU_TRA_PHONG:${request.ma_yeu_cau}:${detail.ngay_tra_da_duyet}`,
       }, { transaction });
     }
-    const owner = await getLandlordAccountForRoom(contract.ma_phong, transaction);
-    if (!owner) throw fail(409, "Không có Chủ trọ của phòng", "CONTRACT_OWNER_MISSING");
-    await notification.createIdempotent({ loai_thong_bao: "BAT_DAU_TRA_PHONG", noi_dung: `Phòng đã đến ngày trả được duyệt ${detail.ngay_tra_da_duyet}.`, ma_tai_khoan: owner, thoi_diem_tao: new Date(), khoa_su_kien: `BAT_DAU_TRA_PHONG:${request.ma_yeu_cau}:${detail.ngay_tra_da_duyet}` }, { transaction });
     await writeAuditLog({
       transaction, actorId, action: "MOVE_OUT_DUE_STARTED", entityType: "YeuCau",
       entityId: request.ma_yeu_cau, after: { roomId: room.ma_phong, approvedMoveOutDate: detail.ngay_tra_da_duyet },
@@ -201,4 +198,4 @@ async function processDueMoveOuts({ now = new Date(), actorId } = {}) {
   return { due: due.length, processed, date: today };
 }
 
-module.exports = { approve, revoke, processDueMoveOuts, dateOnly, addDays, validDate, validateDate, validatePayload, context, create, eligibility };
+module.exports = { approve, revoke, processDueMoveOuts, dateOnly, addDays, validDate, validateDate, validatePayload, context, create };

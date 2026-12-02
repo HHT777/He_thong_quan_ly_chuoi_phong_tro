@@ -71,7 +71,7 @@ async function createWithinTransaction(tenantId, transaction, actorId) {
     mat_khau: "1",
     vai_tro: "KHACH_THUE",
     trang_thai: "HOAT_DONG",
-    bat_buoc_doi_mat_khau: true,
+    bat_buoc_doi_mat_khau: false,
   }, { transaction });
   await tenant.update({ ma_tai_khoan: account.ma_tai_khoan }, { transaction });
   if (actorId) await writeAuditLog({ transaction, actorId, action: "TENANT_ACCOUNT_CREATED", entityType: "TaiKhoan", entityId: account.ma_tai_khoan, after: accountDto(account) });

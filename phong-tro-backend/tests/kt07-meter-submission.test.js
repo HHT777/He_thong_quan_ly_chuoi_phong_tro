@@ -15,6 +15,7 @@ function fixture(t, readings = [], bills = []) {
   t.mock.method(models.CauHinhHeThong, "findAll", async () => []);
   t.mock.method(models.HopDong, "findOne", async (options) => { assert.equal(options.where.ma_khach_thue, "tenant-a"); return contract; });
   t.mock.method(models.ChiSoDien, "findAll", async (options) => { assert.equal(options.where.ma_phong, "room-a"); return readings; });
+  t.mock.method(models.ThayDongHoDien, "findOne", async () => null);
   t.mock.method(models.ThanhToan, "findAll", async (options) => { assert.equal(options.where.ma_hop_dong, "contract-a"); return bills; });
 }
 test("KT-07 oldest eligible period skips confirmed months and next-month bills in every real payment state", async (t) => {
@@ -23,7 +24,7 @@ test("KT-07 oldest eligible period skips confirmed months and next-month bills i
       fixture(t, [{ nam: 2026, thang: 8, trang_thai_xac_nhan: "DA_XAC_NHAN" }], [{ nam: 2026, thang: 10, trang_thai: state }]);
       const result = await service.tenantSelection("tenant-a", undefined, { now });
       assert.equal(result.period, "2026-10"); assert.equal(result.isLate, false);
-      await assert.rejects(service.tenantSelection("tenant-a", "2026-09", { now }), { code: "READING_PERIOD_BILLED", status: 409 });
+      await assert.rejects(service.tenantSelection("tenant-a", "2026-09", { now }), { code: "READING_PERIOD_CLOSED", status: 409, message: /Kỳ này đã chốt, liên hệ chủ trọ/ });
     });
   }
 });

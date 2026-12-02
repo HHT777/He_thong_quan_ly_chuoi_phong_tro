@@ -1122,7 +1122,7 @@ Exception flow
 
 4.1 Ngày dự kiến trả phòng không hợp lệ
 4.1.1. Hệ thống thông báo lỗi và yêu cầu khách nhập/chọn lại ngày.
-4.1.2. Quay lại bước 3.  
+4.1.2. Quay lại bước 3.
 6.1 Không lưu được yêu cầu
 
 6.1.1. Hệ thống thông báo gửi yêu cầu thất bại.

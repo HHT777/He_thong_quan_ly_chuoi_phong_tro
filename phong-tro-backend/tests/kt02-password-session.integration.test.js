@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { integration, request, headers, login, createFreshRental } = require("./helpers/integration-api");
 
-test("KT-02 tenant initial password is restricted until changed; old JWT is rejected and new JWT works", async () => {
+test("KT-02 only owner reset to password 1 restricts tenant access until changed", async () => {
   const ownerToken = await login(integration.landlord);
   const fresh = await createFreshRental(ownerToken, "kt02-password", { createAccount: false });
   const account = await request("/api/v1/accounts", {
@@ -23,8 +23,20 @@ test("KT-02 tenant initial password is restricted until changed; old JWT is reje
     body: JSON.stringify({ ten_dang_nhap: fresh.unique.phone, mat_khau: "1" }),
   });
   assert.equal(initialLogin.response.status, 200);
-  assert.equal(initialLogin.body.data.user.mustChangePassword, true);
-  const oldToken = initialLogin.body.data.token;
+  assert.equal(initialLogin.body.data.user.mustChangePassword, false);
+  assert.equal((await request("/api/v1/notifications", { headers: headers(initialLogin.body.data.token) })).response.status, 200);
+  const reset = await request("/api/v1/accounts/reset-password", {
+    method: "POST", headers: headers(ownerToken), body: JSON.stringify({ tenantId: fresh.tenant.ma_khach_thue }),
+  });
+  assert.equal(reset.response.status, 200, JSON.stringify(reset.body));
+  assert.equal((await request("/api/auth/profile", { headers: headers(initialLogin.body.data.token) })).response.status, 401);
+  const resetLogin = await request("/api/auth/login", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ten_dang_nhap: fresh.unique.phone, mat_khau: "1" }),
+  });
+  assert.equal(resetLogin.response.status, 200);
+  assert.equal(resetLogin.body.data.user.mustChangePassword, true);
+  const oldToken = resetLogin.body.data.token;
   const restricted = await request("/api/v1/notifications", { headers: headers(oldToken) });
   assert.equal(restricted.response.status, 403);
   assert.equal(restricted.body.error?.code || restricted.body.code, "PASSWORD_CHANGE_REQUIRED");

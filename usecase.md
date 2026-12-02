@@ -666,6 +666,9 @@ Exception flow
 VI
 
 USE CASE 17: Quản lý sự cố
+FIX-03: Hoàn tất chỉ áp dụng khi Đang xử lý. Chủ trọ đọc báo cáo gốc, nhập kết quả, thiết bị thay thế nếu có, số tiền và bên chịu phí. Chi phí bằng 0 không phát sinh tài chính. Chủ trọ chịu phí dương tạo đúng một khoản chi của căn. Khách chịu phí dương ghi chờ khấu trừ theo hợp đồng phù hợp và căn cứ trách nhiệm. Trạng thái, tài chính, thông báo và audit hoàn tất trong một giao dịch.
+FIX-02: Chủ trọ thấy dấu nghi trùng trong Chi tiết khi Khách xác nhận gửi dù đã có cảnh báo. Chủ trọ kiểm tra nội dung trước khi tiếp nhận. Báo cáo Chờ tiếp nhận chưa có xử lý hoặc dữ liệu tài chính có thể xóa mềm kèm lý do và audit. Dùng hướng dẫn loại và ưu tiên chung với UC18.
+FIX-01 (01/12/2026): Khách thuê là người gửi báo cáo sự cố. Chủ trọ không tự tạo; Chủ trọ xem danh sách/chi tiết, tiếp nhận (xác nhận lại loại và ưu tiên), hoàn tất hoặc xóa mềm báo cáo đang chờ chưa có xử lý. Mọi trạng thái chỉ hiển thị thao tác hợp lệ. Chi tiết và tiếp nhận dùng chung modal; nội dung và ảnh Khách gửi chỉ đọc. Trong cùng trạng thái, danh sách ưu tiên Khẩn cấp → Cao → Trung bình → Thấp, cùng ưu tiên thì ngày gửi cũ trước. Giá trị ban đầu của báo cáo mới được lưu trong audit; dữ liệu cũ không có chứng cứ được để trống.
 Use case 17 được phân rã thành 4 use case nhỏ. Mỗi use case có một đặc tả, một sơ đồ Activity và một sơ đồ Sequence. Actor chính của cả 4 use case là Chủ trọ; actor phụ: Không.
 Mã
 Use case
@@ -711,6 +714,10 @@ Loại bỏ báo cáo không hợp lý khi chưa được tiếp nhận.
 
 USE CASE 18: Gửi thông báo sự cố
 
+FIX-03: Khách nhận thông báo hoàn tất và xem kết quả theo quyền. Khoản dương do Khách chịu đi vào quyết toán cọc theo BR-48. Hoàn tất sự cố không cập nhật phiếu tháng hoặc cọc.
+
+FIX-02: Khách chọn loại và ưu tiên theo hướng dẫn. Gửi lại cùng thao tác dùng lại khóa. Nếu phòng có báo cáo đang mở với mô tả trùng sau chuẩn hóa, hiển thị cảnh báo và chỉ cho mở báo cáo cũ thuộc quyền của Khách. Khách có thể quay lại xem, sửa hoặc bổ sung theo trạng thái hiện hành, hoặc xác nhận gửi báo cáo khác có dấu nghi trùng. Báo cáo đã đóng không chặn gửi lại.
+
 Mã
 Use case
 Thao tác
@@ -738,6 +745,8 @@ Sửa thông tin sự cố đã gửi khi chưa được tiếp nhận.
 18.2.3 Sơ đồ Sequence
 
 USE CASE 19: Thống kê báo cáo
+FIX-04: Chủ trọ chọn Một căn thuộc quyền hoặc Toàn chuỗi trong cấu hình một Chủ trọ, nhập số nguyên dương VND và ngày hợp lệ. Khi lưu lỗi, form giữ dữ liệu và chỉ ra trường lỗi. Nếu đổi sang Toàn chuỗi, bỏ mã căn nhưng giữ bản ghi và số tiền. Khi hủy khoản nhập tay đang hiệu lực, ghi lý do và audit. Khoản đã hủy hoặc phát sinh từ sự cố chỉ xem. Cùng khóa tạo và cùng nội dung trả bản ghi đã lưu.
+FIX-03: Khoản chi từ sự cố đã chốt chỉ được xem trong Thu chi. Khi quyết toán (UC-15), mỗi chi phí sự cố đang chờ chỉ đi vào một dòng khấu trừ. Biên bản giữ số liệu tiền cọc, hoàn cọc và phần thiếu theo BR-48. Báo cáo lấy khấu trừ cọc từ biên bản theo cách tính hiện hành.
 
 Mã
 Use case
@@ -970,6 +979,10 @@ Hệ thống
 14. Kết thúc Use Case.
 
 USE CASE 11: Quản lý thanh toán
+
+**FIX-06 · UC-12.** Khách chọn kỳ hoặc xem tất cả kỳ, mở Chi tiết để xem căn/phòng, các dòng tính phí, số dư và lịch sử. Với phiếu đủ điều kiện, khách chọn Nộp minh chứng, nhập số tiền, chọn ảnh và xem trước. Khi mất phản hồi, có thể gửi lại với cùng khóa. Sau khi gửi thành công, màn hình hiển thị Chờ xác nhận và tải lại dữ liệu. Cập nhật số liệu giữ kỳ/trang và đồng bộ Chi tiết đang mở. Khi Chủ trọ hủy, lịch sử khách giữ giao dịch, trạng thái và ngày hủy.
+
+**FIX-05 · UC-11/12/23.** Khách nộp ảnh JPEG/PNG và số tiền nguyên dương trên phiếu định kỳ đã gửi trong phạm vi hợp đồng của mình. Cùng khóa và dữ liệu trả giao dịch trước, thay nội dung với cùng khóa trả lỗi. Chủ trọ mở chi tiết, xem ảnh qua API hoặc nhận thông báo khi tệp mất. Xác nhận một giao dịch chờ ghi khoản thu, tính lại số còn phải trả và lưu audit. Hủy một lần thu yêu cầu lý do và giữ trạng thái, lý do, người và thời điểm trong lịch sử Chủ trọ. UC-23 đọc dư nợ còn hiệu lực từ phiếu kỳ gốc, giữ các mốc ngày 06 và 11 mặc định và giữ xử lý từng phần khi thu các khoản đã chọn.
 UC11.1 – Xem thông tin thanh toán
 Mô tả
 Cho phép chủ trọ xem thông tin thanh toán của các phòng theo kỳ (tháng, năm) và căn trọ, bao gồm các khoản phải thanh toán, tổng tiền, số tiền đã thanh toán, số tiền còn nợ và trạng thái thanh toán.

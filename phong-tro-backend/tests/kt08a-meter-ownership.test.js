@@ -61,6 +61,7 @@ test("KT-08A detail update delete and manual reject foreign scope with common no
   t.mock.method(models.HopDong, "findByPk", async () => ({ ma_hop_dong: "contract-b", phongTro: { ma_can: "building-b" } }));
   assert.equal((await invoke("manual", { body: { tenantId: "tenant-b", readingValue: 20, period: "2026-11" } })).error.code, "RESOURCE_NOT_FOUND");
 });
+
 test("KT-08A OCR preview checks room ownership before persisting any buffered multipart file", async (t) => {
   fixture(t);
   t.mock.method(fs, "writeFileSync", () => assert.fail("unauthorized preview must not create a file"));

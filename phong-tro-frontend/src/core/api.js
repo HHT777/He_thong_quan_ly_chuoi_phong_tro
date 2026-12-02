@@ -3,7 +3,9 @@ const TOKEN_KEY = "trohub_token";
 const USER_KEY = "trohub_user";
 
 function token() { return localStorage.getItem(TOKEN_KEY); }
-
+function storedTenant() {
+  try { return JSON.parse(localStorage.getItem(USER_KEY) || "null")?.vai_tro === "KHACH_THUE"; } catch { return false; }
+}
 export function clearStoredSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
@@ -11,16 +13,19 @@ export function clearStoredSession() {
 
 function handleUnauthorized(response, path, requestToken) {
   if (response.status !== 401 || path === "/auth/login" || !requestToken || token() !== requestToken) return;
+  if (!storedTenant()) return;
   clearStoredSession();
   window.dispatchEvent(new Event("isk19:session-expired"));
 }
 
 async function request(path, options = {}) {
-  const formData = options.body instanceof FormData;
-  const headers = { ...(formData ? {} : { "Content-Type": "application/json" }), ...(options.headers || {}) };
+  const { publicRequest = false, ...fetchOptions } = options;
+  const formData = fetchOptions.body instanceof FormData;
+  const headers = { ...(formData ? {} : { "Content-Type": "application/json" }), ...(fetchOptions.headers || {}) };
   const requestToken = token();
-  if (requestToken) headers.Authorization = `Bearer ${requestToken}`;
-  const response = await fetch(`${API_ROOT}${path.startsWith("/") ? path : `/${path}`}`, { ...options, headers });
+  const requestWasTenant = storedTenant();
+  if (requestToken && !publicRequest) headers.Authorization = `Bearer ${requestToken}`;
+  const response = await fetch(`${API_ROOT}${path.startsWith("/") ? path : `/${path}`}`, { ...fetchOptions, headers });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload.success === false) {
     handleUnauthorized(response, path, requestToken);
@@ -29,6 +34,7 @@ async function request(path, options = {}) {
       ADJUSTMENT_EXCEEDS_OUTSTANDING: "Mức giảm vượt số tiền còn nợ của phiếu.",
       DEPOSIT_OFFSET_CANNOT_CANCEL: "Khoản khấu trừ cọc không được phép hủy.",
       IDEMPOTENCY_CONFLICT: "Yêu cầu đã được gửi với nội dung khác.",
+      INVALID_INCIDENT_CATEGORY: "Loại sự cố không hợp lệ hoặc đã bị vô hiệu hóa. Vui lòng chọn lại loại sự cố.",
     };
     const message = response.status === 404 && code === "RESOURCE_NOT_FOUND"
       ? "Không tìm thấy hoặc bạn không có quyền với đối tượng này"
@@ -37,6 +43,7 @@ async function request(path, options = {}) {
     error.status = response.status;
     error.code = code;
     error.details = payload.error?.details || payload.details;
+    if (response.status === 401 && (!requestWasTenant || token() === requestToken)) localStorage.removeItem(TOKEN_KEY);
     throw error;
   }
   return payload;
@@ -90,7 +97,7 @@ export const api = {
   put: (path, body) => request(path, { method: "PUT", body: JSON.stringify(body) }),
   patch: (path, body, headers) => request(path, { method: "PATCH", body: JSON.stringify(body), headers }),
   del: (path) => request(path, { method: "DELETE" }),
-  postForm: (path, body) => request(path, { method: "POST", body }),
+  postForm: (path, body, headers) => request(path, { method: "POST", body, headers }),
 };
 
 export { TOKEN_KEY };

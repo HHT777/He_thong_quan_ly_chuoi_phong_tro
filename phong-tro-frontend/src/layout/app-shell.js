@@ -7,6 +7,8 @@ import { api } from "../core/api.js";
 import { mountNotificationBell } from "./notification-bell.mjs";
 import { openProfileModal, openSettingsModal, openSupportModal } from "./modals.js";
 
+let notificationBellController;
+
 const GROUP_LABELS = {
   overview: "Tổng quan",
   properties: "Căn & Phòng", // Đã đổi từ Bất động sản theo PA 1A
@@ -20,7 +22,7 @@ const GROUP_LABELS = {
   notifications: "Thông báo",
   "tenant-info": "Thông tin thuê",
   "tenant-finance": "Tài chính",
-  "tenant-operations": "Điện & vận hành",
+  "tenant-operations": "Điện & sự cố",
   "tenant-requests": "Yêu cầu",
   "tenant-notifications": "Thông báo",
 };
@@ -47,16 +49,11 @@ const CREATE_SHORTCUTS = [
   { id: "buildings", label: "Thêm căn trọ" },
   { id: "rooms", label: "Thêm phòng" },
   { id: "contracts", label: "Tạo hợp đồng" },
-  { id: "incidents", label: "Tạo sự cố" },
 ];
 
-let disposeShell = () => {};
-export function unmountShell() { disposeShell(); disposeShell = () => {}; }
-
 export function mountShell(root, currentUser) {
-  unmountShell();
-  const shellEvents = new AbortController();
-  disposeShell = () => shellEvents.abort();
+  notificationBellController?.abort();
+  notificationBellController = new AbortController();
   const groups = groupTabs(currentUser);
   const userName = currentUser?.ho_ten || currentUser?.ten_dang_nhap || "Tài khoản";
   const userEmail = currentUser?.email || "";
@@ -97,6 +94,7 @@ export function mountShell(root, currentUser) {
                 <button class="nav-group" data-route="${tabs[0].route}" data-nav-group="${group}" title="${escapeHtml(label)}">
                   <span class="nav-group__icon">${iconFn(18)}</span>
                   <span class="nav-group__text">${escapeHtml(label)}</span>
+                  ${group === "notifications" ? '<span class="nav-group__badge" data-sidebar-unread-count hidden aria-hidden="true"></span>' : ""}
                 </button>
               `;
             })
@@ -157,8 +155,7 @@ export function mountShell(root, currentUser) {
             <!-- Notification Bell -->
             <button class="navbar-icon-btn" id="headerNotificationBtn" title="Thông báo hệ thống" aria-label="Thông báo">
               ${icons.bell(18)}
-              <span class="navbar-notification-dot" id="unreadNotificationDot" hidden></span>
-              <span class="badge badge--neutral" data-unread-count role="status" aria-live="polite">—</span>
+              <span class="navbar-notification-dot" id="unreadNotificationDot" hidden aria-hidden="true"><span data-unread-count></span></span>
             </button>
 
             <!-- User Avatar & Dropdown -->
@@ -246,7 +243,6 @@ export function mountShell(root, currentUser) {
 
   // Logout actions
   const doLogout = () => {
-    unmountShell();
     logout();
     window.location.hash = "";
     window.location.reload();
@@ -279,7 +275,7 @@ export function mountShell(root, currentUser) {
     if (!userBtn.contains(e.target) && !dropdownMenu.contains(e.target)) {
       toggleDropdown(false);
     }
-  }, { signal: shellEvents.signal });
+  });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && dropdownMenu.classList.contains("is-open")) {
@@ -291,7 +287,24 @@ export function mountShell(root, currentUser) {
       e.preventDefault();
       root.querySelector("#globalSearchInput")?.focus();
     }
-  }, { signal: shellEvents.signal });
+  });
+
+  // Forward quick search to the search field of the open screen.
+  const globalSearch = root.querySelector("#globalSearchInput");
+  globalSearch?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    const workspace = root.querySelector("#module-root");
+    const localSearch = workspace?.querySelector(
+      '#mgmtSearchInput, input[name="search"], input[data-search], input[type="search"]'
+    );
+    if (!localSearch || localSearch === globalSearch) return;
+    event.preventDefault();
+    localSearch.value = globalSearch.value;
+    localSearch.dispatchEvent(new Event("input", { bubbles: true }));
+    const applyButton = localSearch.closest("form")?.querySelector('button[type="submit"]');
+    if (applyButton) applyButton.click();
+    else localSearch.focus();
+  });
 
   // Dropdown items
   root.querySelector("#menuItemProfile")?.addEventListener("click", () => {
@@ -308,7 +321,9 @@ export function mountShell(root, currentUser) {
     openSupportModal();
   });
 
-  mountNotificationBell({ root, api, navigate: go, signal: shellEvents.signal });
+  mountNotificationBell({ root, api, navigate: go, signal: notificationBellController.signal });
+  window.addEventListener("isk19:session-expired", () => notificationBellController?.abort(), { signal: notificationBellController.signal });
+  window.addEventListener("isk19:session-changed", () => notificationBellController?.abort(), { signal: notificationBellController.signal });
 
   const createButton = root.querySelector("#createMenuBtn");
   const createMenu = root.querySelector("#createMenu");
@@ -326,21 +341,22 @@ export function mountShell(root, currentUser) {
       createMenu.hidden = true;
       createButton.setAttribute("aria-expanded", "false");
     }
-  }, { signal: shellEvents.signal });
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && createMenu && !createMenu.hidden) {
       createMenu.hidden = true;
       createButton.setAttribute("aria-expanded", "false");
       createButton.focus();
     }
-  }, { signal: shellEvents.signal });
+  });
 
+  if (currentUser?.vai_tro === "KHACH_THUE" && currentUser.mustChangePassword === true) openProfileModal(currentUser, { required: true });
   return root.querySelector("#module-root");
 }
 
-export function setShellActive(root, tab, currentUser) {
+export function setShellActive(root, tab) {
   const currentGroupLabel = GROUP_LABELS[tab.group] || "ISK19";
-  const tabsInGroup = allowedTabs(currentUser).filter((item) => item.group === tab.group && !item.hiddenFromNav);
+  const tabsInGroup = allowedTabs(window.__ISK19_USER__).filter((item) => item.group === tab.group && !item.hiddenFromNav);
 
   // Update Header Title & Breadcrumb
   const titleEl = root.querySelector("[data-title]");

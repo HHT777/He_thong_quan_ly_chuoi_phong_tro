@@ -7,6 +7,10 @@ const router = express.Router();
 // Public routes
 router.post("/login", authController.login.bind(authController));
 router.post(
+  "/password-reset-requests",
+  authController.createPasswordResetRequest.bind(authController),
+);
+router.post(
   "/register-khach-thue",
   authController.registerKhachThue.bind(authController),
 );

@@ -32,3 +32,7 @@ export const defaultContractTerms = Object.freeze([
     text: "Ngày ký là ngày hai bên thực tế ký xác nhận. Chữ ký của hai bên xác nhận đã đọc, hiểu và đồng ý với các nội dung hợp đồng, bao gồm các điều khoản mặc định và điều khoản bổ sung riêng (nếu có).",
   },
 ]);
+
+export const readableContractTerms = (value) => String(value ?? "")
+  .replace(/(?:\s*\|\s*SEED_[A-Z0-9_]+)+\s*$/iu, "")
+  .trim();

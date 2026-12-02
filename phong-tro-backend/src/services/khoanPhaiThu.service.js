@@ -1,6 +1,6 @@
 const { Op } = require("sequelize");
 const sequelize = require("../config/database");
-const { ThanhToan, ChiTietThanhToan, GiaoDichThanhToan, HopDong, PhongTro, KhachThue } = require("../models");
+const { ThanhToan, ChiTietThanhToan, GiaoDichThanhToan, HopDong, PhongTro, CanTro, KhachThue, ChiSoDien, ThayDongHoDien } = require("../models");
 const { writeAuditLog } = require("./auditLog.service");
 const { BILL_LINE_TYPES } = require("../domain/billing.constants");
 const { sumSignedLineAmounts } = require("../utils/billLine.util");
@@ -20,13 +20,26 @@ const billInclude = [
   { model: ChiTietThanhToan, as: "chiTiets" },
   { model: GiaoDichThanhToan, as: "giaoDichs" },
 ];
+const tenantBillInclude = billInclude.map((item) => item.as === "hopDong"
+  ? { ...item, include: [{ model: PhongTro, as: "phongTro", attributes: ["ma_phong", "so_phong", "ma_can"],
+    include: [{ model: CanTro, as: "canTro", attributes: ["ma_can", "ten_can"] }] }] }
+  : item);
 
 async function searchContractIds(search) {
-  const term = `%${search}%`;
-  const matches = await HopDong.findAll({ attributes: ["ma_hop_dong"], include: [
-    { model: PhongTro, as: "phongTro", required: false, where: { so_phong: { [Op.like]: term } }, attributes: [] },
-    { model: KhachThue, as: "khachThue", required: false, where: { ho_ten: { [Op.like]: term } }, attributes: [] },
-  ], where: { [Op.or]: [ { "$phongTro.ma_phong$": { [Op.ne]: null } }, { "$khachThue.ma_khach_thue$": { [Op.ne]: null } } ] } });
+  const term = `%${search.trim()}%`;
+  const [rooms, tenants] = await Promise.all([
+    PhongTro.findAll({ attributes: ["ma_phong"], where: { so_phong: { [Op.like]: term } } }),
+    KhachThue.findAll({ attributes: ["ma_khach_thue"], where: { ho_ten: { [Op.like]: term } } }),
+  ]);
+  const roomIds = rooms.map((room) => room.ma_phong);
+  const tenantIds = tenants.map((tenant) => tenant.ma_khach_thue);
+  if (!roomIds.length && !tenantIds.length) return [];
+  const matches = await HopDong.findAll({ attributes: ["ma_hop_dong"], where: {
+    [Op.or]: [
+      { ma_phong: { [Op.in]: roomIds } },
+      { ma_khach_thue: { [Op.in]: tenantIds } },
+    ],
+  } });
   return matches.map((row) => row.ma_hop_dong);
 }
 
@@ -40,11 +53,27 @@ class KhoanPhaiThuService {
       if (!contract) throw notFoundError();
       if (actorId) await assertOwned({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId }, "contract", contract.ma_hop_dong, { transaction });
       if (await ThanhToan.findOne({ where: { ma_hop_dong: contract.ma_hop_dong, thang, nam, loai_thanh_toan: "DINH_KY" }, transaction })) throw { status: 409, code: "BILL_ALREADY_EXISTS", message: "Khoản phải thu của hợp đồng trong kỳ đã tồn tại" };
+      if (data.meterSnapshot) {
+        const snapshot = data.meterSnapshot;
+        const { nam: meterYear, thang: meterMonth } = require("./meterReplacement.service").periodParts(snapshot.period);
+        const currentReplacement = await ThayDongHoDien.findOne({ where: { ma_phong: contract.ma_phong, nam: meterYear, thang: meterMonth }, transaction });
+        const reading = await ChiSoDien.findByPk(snapshot.readingId, { transaction, lock: transaction.LOCK.UPDATE });
+        if (String(currentReplacement?.ma_thay_dong_ho || "") !== String(snapshot.replacementId || "")
+          || !reading || reading.da_xoa || reading.trang_thai_xac_nhan !== "DA_XAC_NHAN"
+          || Number(reading.chi_so_moi) !== snapshot.endReading || Number(reading.don_gia_ap_dung) !== snapshot.unitPrice)
+          throw { status: 409, code: "METER_PREVIEW_STALE", message: "Chỉ số hoặc lần thay đồng hồ đã đổi; vui lòng xem lại phiếu trước khi lập" };
+        const actualPrevious = currentReplacement
+          ? await require("./meterReading.service").periodBaseline(contract.ma_phong, snapshot.period, transaction)
+          : await require("./meterReading.service").previousReading(contract.ma_phong, snapshot.period, transaction, reading.ngay_ghi_nhan);
+        const use = require("./meterReplacement.service").consumption(currentReplacement, actualPrevious, reading.chi_so_moi);
+        if (actualPrevious !== snapshot.previous || Math.round(use.totalKwh * Number(reading.don_gia_ap_dung)) !== Number(data.tien_dien))
+          throw { status: 409, code: "METER_PREVIEW_STALE", message: "Tiền điện đã đổi; vui lòng xem lại phiếu trước khi lập" };
+      }
       const lines = [
-        { type: BILL_LINE_TYPES.RENT, amount: Number(data.tien_phong), description: "Tiền phòng" },
-        { type: BILL_LINE_TYPES.ELECTRICITY, amount: Number(data.tien_dien), description: "Tiền điện" },
-        { type: BILL_LINE_TYPES.WATER, amount: Number(data.tien_nuoc), description: "Tiền nước" },
-        { type: BILL_LINE_TYPES.SERVICE_FEE, amount: Number(data.phi_dich_vu), description: "Phí dịch vụ" },
+        { type: BILL_LINE_TYPES.RENT, amount: Number(data.tien_phong), description: data.lineDescriptions?.rent || "Tiền phòng" },
+        { type: BILL_LINE_TYPES.ELECTRICITY, amount: Number(data.tien_dien), description: data.lineDescriptions?.electricity || "Tiền điện" },
+        { type: BILL_LINE_TYPES.WATER, amount: Number(data.tien_nuoc), description: data.lineDescriptions?.water || "Tiền nước" },
+        { type: BILL_LINE_TYPES.SERVICE_FEE, amount: Number(data.phi_dich_vu), description: data.lineDescriptions?.serviceFee || "Phí dịch vụ" },
         { type: BILL_LINE_TYPES.INCIDENTAL_FEE, amount: Number(data.phi_phat_sinh), description: "Phí phát sinh" },
       ].filter(({ amount }) => amount > 0);
       const definitions = Array.isArray(data.adjustments) ? data.adjustments : [];
@@ -94,7 +123,8 @@ class KhoanPhaiThuService {
     if (requester?.vai_tro === "KHACH_THUE") filters = { ...filters, ...tenantBilling.tenantScope(requester) };
     const { where, contractWhere, buildingId } = this.buildWhere(filters);
     const ownedBuildings = requester?.vai_tro === "CHU_TRO" ? await getOwnedBuildingIds(requester) : null;
-    const include = billInclude.map((item) => item.as === "hopDong" ? {
+    const baseInclude = requester?.vai_tro === "KHACH_THUE" ? tenantBillInclude : billInclude;
+    const include = baseInclude.map((item) => item.as === "hopDong" ? {
       ...item,
       required: Object.keys(contractWhere).length > 0 || Boolean(buildingId) || Boolean(ownedBuildings),
       where: contractWhere,
@@ -103,7 +133,7 @@ class KhoanPhaiThuService {
           ? { [Op.in]: buildingId ? (ownedBuildings.includes(buildingId) ? [buildingId] : []) : ownedBuildings }
           : buildingId } } : nested),
     } : item);
-    if (requester?.vai_tro === "KHACH_THUE") where.da_gui = true;
+    if (requester?.vai_tro === "KHACH_THUE") Object.assign(where, tenantBilling.visibilityWhere());
     if (filters.search) where.ma_hop_dong = { [Op.in]: await searchContractIds(filters.search) };
     const { count, rows } = await ThanhToan.findAndCountAll({
       where,
@@ -112,11 +142,6 @@ class KhoanPhaiThuService {
       limit: pagination.limit,
       offset: pagination.offset,
       order: [
-        // A scoped room is joined inside Sequelize's bill pagination subquery.
-        // Its projected column alias exists at both levels; the table alias does not.
-        ...(buildingId || ownedBuildings
-          ? [[sequelize.literal("`hopDong.phongTro.so_phong`"), "ASC"]]
-          : [[{ model: HopDong, as: "hopDong" }, { model: PhongTro, as: "phongTro" }, "so_phong", "ASC"]]),
         ["nam", "DESC"],
         ["thang", "DESC"],
         ["ma_thanh_toan", "DESC"],
@@ -141,7 +166,8 @@ class KhoanPhaiThuService {
 
   async getKhoanPhaiThuById(id, requester) {
     if (requester) await assertOwned(requester, "bill", id);
-    const row = await ThanhToan.findByPk(id, { include: billInclude });
+    const include = requester?.vai_tro === "KHACH_THUE" ? tenantBillInclude : billInclude;
+    const row = await ThanhToan.findByPk(id, { include });
     if (!row) throw { status: 404, message: "Không tìm thấy khoản phải thu" };
     if (requester?.vai_tro === "KHACH_THUE") {
       if (!tenantBilling.isVisible(row)) throw notFoundError();
@@ -152,10 +178,11 @@ class KhoanPhaiThuService {
 
   async getOutstandingBills(tenantId, requester) {
     if (requester) await assertOwned(requester, "tenant", tenantId);
-    const ownedBuildings = requester?.vai_tro === "CHU_TRO" ? await getOwnedBuildingIds(requester) : null;
-    const tenant = requester?.vai_tro === "KHACH_THUE";
-    const rows = await ThanhToan.findAll({ where: { so_tien_con_no: { [Op.gt]: 0 }, ...(tenant ? tenantBilling.visibilityWhere() : { da_gui: true }) }, include: [{ model: HopDong, as: "hopDong", required: true, where: { ma_khach_thue: tenantId }, include: [{ model: PhongTro, as: "phongTro", ...(ownedBuildings ? { required: true, where: { ma_can: { [Op.in]: ownedBuildings } } } : {}) }] }], order: [["nam", "ASC"], ["thang", "ASC"]] });
-    return tenant ? tenantBilling.debtViews(rows, requester) : rows;
+    if (requester?.vai_tro === "KHACH_THUE") {
+      const rows = await ThanhToan.findAll({ where: { so_tien_con_no: { [Op.gt]: 0 }, ...tenantBilling.visibilityWhere() }, include: [{ model: HopDong, as: "hopDong", required: true, where: tenantBilling.tenantScope(requester), include: [{ model: PhongTro, as: "phongTro" }] }], order: [["nam", "ASC"], ["thang", "ASC"]] });
+      return tenantBilling.debtViews(rows, requester);
+    }
+    return ThanhToan.findAll({ where: { so_tien_con_no: { [Op.gt]: 0 }, da_gui: true }, include: [{ model: HopDong, as: "hopDong", required: true, where: { ma_khach_thue: tenantId }, include: [{ model: PhongTro, as: "phongTro" }] }], order: [["nam", "ASC"], ["thang", "ASC"]] });
   }
 
   async updateBillStatus(id, transaction) {
@@ -184,7 +211,6 @@ class KhoanPhaiThuService {
         ...(requester?.vai_tro === "KHACH_THUE" ? { where: { ma_khach_thue: requester.ma_khach_thue } } : {}),
         include: item.include.map((nested) => nested.as === "phongTro" && ownedBuildings
           ? { ...nested, required: true, where: { ma_can: { [Op.in]: ownedBuildings } } } : nested) } : item) });
-    if (requester?.vai_tro === "KHACH_THUE") return tenantBilling.debtViews(rows, requester, now);
     return rows.map((row) => ({ ...row.toJSON(), isOverdue: true }));
   }
 }

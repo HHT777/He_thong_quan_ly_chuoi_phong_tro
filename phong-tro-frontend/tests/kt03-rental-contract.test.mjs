@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readOnlyTab } from "../src/shared/components/tab-factory.js";
-import { currentFirst, loadContracts, overviewMarkup, detailMarkup, historyMarkup, violationsMarkup } from "../src/modules/tenant/rental-contract.model.mjs";
+import { currentFirst, loadContracts, overviewMarkup, roomMembersMarkup, detailMarkup, historyMarkup, violationsMarkup } from "../src/modules/tenant/rental-contract.model.mjs";
+import { defaultContractTerms } from "../src/modules/residents-contracts/contract-terms.js";
+import { readableContractTerms } from "../src/modules/residents-contracts/contract-terms.js";
 
 const own = {
   ma_hop_dong: "own-1", trang_thai: "DANG_HIEU_LUC", ngay_bat_dau: "2026-10-01", ngay_ket_thuc: "2027-10-01",
-  gia_thue: 2400000, phongTro: { gia_thue: 9000000, so_phong: "A1", canTro: { ten_can: "Căn A" } },
+  gia_thue: 2400000, khachThue: { ho_ten: "Người đứng tên" }, phongTro: { ma_phong: "room-1", gia_thue: 9000000, so_phong: "A1", canTro: { ten_can: "Căn A" } },
 };
 
 test("KT-03 loads every JWT-scoped contract page without sending tenant ID and puts active contracts first", async () => {
@@ -32,14 +34,41 @@ test("KT-03 empty state and overview show server status and contract rent, never
   assert.match(markup, /Hợp đồng trước đây/);
 });
 
+test("KT-03 member button opens only for current contracts and room details stay scoped", () => {
+  const markup = overviewMarkup([own, { ...own, ma_hop_dong: "old", trang_thai: "DA_THANH_LY" }]);
+  assert.equal((markup.match(/data-room-members=/g) || []).length, 1);
+  assert.match(markup, /Xem thành viên trong phòng/);
+  assert.doesNotMatch(markup, /tenant-room-members__list/);
+  const data = { contracts: [{ contractId: "own-1", roomId: "room-1", currentOccupants: 2 }], roomMembers: [
+    { roomId: "room-1", contractId: "old", ho_ten: "An <script>", trang_thai_cu_tru: "DANG_O", ngay_vao: "2026-11-01", so_dien_thoai: "***1234", relationship: "Bạn" },
+    { roomId: "room-1", ho_ten: "Đã rời", trang_thai_cu_tru: "DA_ROI" },
+    { roomId: "room-1", ho_ten: "Người đứng tên", trang_thai_cu_tru: "DANG_O", isPrincipal: true },
+    { roomId: "room-2", ho_ten: "Phòng khác", trang_thai_cu_tru: "DANG_O" },
+  ] };
+  const people = roomMembersMarkup(data, own);
+  assert.match(people, /Khách đứng tên hợp đồng/);
+  assert.match(people, /An &lt;script&gt;/);
+  assert.equal((people.match(/Người đứng tên/g) || []).length, 1);
+  assert.match(people, /Số điện thoại/);
+  assert.match(people, /\*\*\*1234/);
+  assert.doesNotMatch(people, /Đã rời|Phòng khác|<script>/);
+  assert.doesNotMatch(people, /Danh sách mới có/);
+  assert.match(roomMembersMarkup({ ...data, contracts: [{ ...data.contracts[0], currentOccupants: 3 }], roomMembers: undefined }, own), /1\/3 người đang ở/);
+  assert.doesNotMatch(roomMembersMarkup({ ...data, contracts: [] }, own), /An &lt;script&gt;/);
+});
+
 test("KT-03 detail handles nulls and escapes room, terms, history and violation text", () => {
   const hostile = '<img src=x onerror=alert(1)>';
-  const detail = detailMarkup({ ...own, phongTro: { so_phong: hostile, canTro: { ten_can: hostile }, gia_thue: 9000000 }, dieu_khoan: hostile, don_gia_dien: null, don_gia_nuoc: null, phi_dich_vu: null });
+  const detail = detailMarkup({ ...own, khachThue: { ho_ten: hostile }, phongTro: { so_phong: hostile, gia_thue: 9000000 }, dieu_khoan: hostile });
   assert.doesNotMatch(detail, /<img/);
   assert.match(detail, /&lt;img/);
   assert.doesNotMatch(detail, /9\.000\.000/);
   assert.match(detail, /2\.400\.000/);
+  assert.match(detail, /Khách thuê<\/dt><dd>&lt;img/);
+  assert.match(detail, /Điều khoản bổ sung riêng<\/dt><dd>&lt;img/);
   assert.match(detail, /Đơn giá điện<\/dt><dd>—/);
+  assert.equal((detail.match(/<li>/g) || []).length, defaultContractTerms.length);
+  for (const term of defaultContractTerms) assert.match(detail, new RegExp(term.title));
 
   const history = historyMarkup([{ type: "CHANGE", occurredAt: "2026-10-02", data: {
     truoc_json: { gia_thue: 2400000 }, sau_json: { action: "UPDATED", contract: { gia_thue: 2700000 } }, ly_do: hostile,
@@ -55,6 +84,15 @@ test("KT-03 detail handles nulls and escapes room, terms, history and violation 
   assert.match(violations, /&lt;img/);
   assert.doesNotMatch(violations, /Mức phạt ghi nhận/);
   assert.match(violationsMarkup([]), /Không có vi phạm/);
+});
+
+test("KT-03 hides a trailing seed marker but preserves readable contract clauses", () => {
+  const terms = "Thu nước theo người; thuê nguyên phòng; giữ cọc một tháng; phí dịch vụ 100000 VND/tháng";
+  assert.equal(readableContractTerms(`${terms} | SEED_LIST_2026`), terms);
+  assert.equal(readableContractTerms("Điện | nước theo thỏa thuận"), "Điện | nước theo thỏa thuận");
+  const detail = detailMarkup({ ...own, dieu_khoan: `${terms} | SEED_LIST_2026` });
+  assert.match(detail, /Thu nước theo người/);
+  assert.doesNotMatch(detail, /SEED_LIST_2026/);
 });
 
 test("KT-03 read-only tab has loading, safe error and retry without write controls", async () => {

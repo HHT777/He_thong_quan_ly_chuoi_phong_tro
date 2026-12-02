@@ -4,11 +4,12 @@ const path = require("path");
 const { Op } = require("sequelize");
 const sequelize = require("../config/database");
 const { ChiSoDien, HopDong, PhongTro, CanTro, KhachThue, ThanhToan } = require("../models");
-const { businessMonth } = require("../utils/businessDate.util");
-const { notFoundError, getLandlordAccountForRoom, assertOwned } = require("./ownership.service");
 const { writeAuditLog } = require("./auditLog.service");
 const { getPersistedSystemConfig } = require("./systemConfig.service");
 const { getUploadContext } = require("../config/uploadFilesystem");
+const { businessMonth } = require("../utils/businessDate.util");
+const meterReplacement = require("./meterReplacement.service");
+const { notFoundError, getLandlordAccountForRoom, assertOwned } = require("./ownership.service");
 
 const uploadTokenTtlMs = 15 * 60 * 1000;
 function tokenSecret() {
@@ -41,8 +42,6 @@ function verifyUploadToken(token, actorId, tenantId, period, now = Date.now(), u
 async function cleanupExpiredUploads(now = Date.now(), uploadContext = getUploadContext()) {
   const uploadDir = uploadContext.resolve("meter");
   if (!uploadContext.exists(uploadDir)) return 0;
-  // Token expiry never authorizes deletion of persisted evidence, including
-  // soft-deleted readings. Keep the existing directory layout for KT-08B.
   const rows = await ChiSoDien.findAll({ attributes: ["anh_cong_to_url"], raw: true });
   const pathKey = (value) => process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value);
   const referenced = new Set(rows.filter((row) => row.anh_cong_to_url).map((row) => pathKey(row.anh_cong_to_url)));
@@ -117,6 +116,18 @@ async function previousReading(roomId, period, transaction, beforeDate) {
   });
   return requirePreviousReading(row, period, roomId);
 }
+async function periodBaseline(roomId, period, transaction) {
+  const { nam, thang } = parsePeriod(period);
+  const row = await ChiSoDien.findOne({ where: { ma_phong: roomId, da_xoa: false, trang_thai_xac_nhan: "DA_XAC_NHAN",
+    [Op.or]: [{ nam: { [Op.lt]: nam } }, { nam, thang: { [Op.lt]: thang } },
+      { nam, thang, loai_chi_so: "DAU_HOP_DONG" }] },
+  order: [["nam", "DESC"], ["thang", "DESC"], ["ngay_ghi_nhan", "DESC"], ["ma_chi_so", "DESC"]], transaction });
+  return requirePreviousReading(row, period, roomId);
+}
+async function submissionMinimum(roomId, period, transaction) {
+  const replacement = await meterReplacement.find(roomId, period, transaction);
+  return replacement ? Number(replacement.chi_so_dau_moi) : previousReading(roomId, period, transaction);
+}
 const tenantError = (status, code, message) => Object.assign(new Error(message), { status, code });
 const monthKey = (period) => { const { nam, thang } = parsePeriod(period); return nam * 12 + thang - 1; };
 const monthName = (key) => `${Math.floor(key / 12)}-${String(key % 12 + 1).padStart(2, "0")}`;
@@ -130,16 +141,16 @@ async function tenantSelection(tenantId, requested, { transaction, now = new Dat
   ]);
   const keyOf = (row) => Number(row.nam) * 12 + Number(row.thang) - 1;
   const confirmed = new Set(readings.filter((r) => r.trang_thai_xac_nhan === "DA_XAC_NHAN").map(keyOf));
-  // ThanhToan has no cancelled-bill state or soft-delete flag. Every persisted
-  // periodic bill (including drafts, all three payment states) locks its source M.
-  const locked = new Set(bills.map((r) => keyOf(r) - 1));
+  // A persisted M+1 bill closes M and every earlier missing period for tenants.
+  // The landlord's manual/correction flow handles any reading omitted before that bill.
+  const lockedThrough = bills.length ? Math.max(...bills.map((r) => keyOf(r) - 1)) : -Infinity;
   let selected = null;
-  for (let key = first; key <= last; key += 1) { if (!confirmed.has(key) && !locked.has(key)) { selected = key; break; } }
+  for (let key = Math.max(first, lockedThrough + 1); key <= last; key += 1) { if (!confirmed.has(key)) { selected = key; break; } }
   if (requested != null) {
     const key = monthKey(requested);
     if (key < first || key > last) throw tenantError(409, "TENANT_READING_PERIOD_INVALID", "Kỳ nằm ngoài thời gian hợp đồng hoặc ở tương lai");
     if (confirmed.has(key)) throw tenantError(409, "READING_ALREADY_CONFIRMED", "Kỳ này đã được xác nhận");
-    if (locked.has(key)) throw tenantError(409, "READING_PERIOD_BILLED", "Phiếu tháng kế tiếp đã được lập");
+    if (key <= lockedThrough) throw tenantError(409, "READING_PERIOD_CLOSED", "Kỳ này đã chốt, liên hệ chủ trọ.");
     if (key !== selected) throw tenantError(409, "TENANT_READING_PERIOD_MISMATCH", "Chỉ được gửi kỳ do hệ thống lựa chọn");
   }
   return { contract, period: selected == null ? null : monthName(selected), isLate: selected != null && selected < last,
@@ -151,7 +162,9 @@ async function tenantPrevious(contract, period, transaction) {
     [Op.or]: [{ nam: { [Op.lt]: Math.floor(key / 12) } }, { nam: Math.floor(key / 12), thang: { [Op.lt]: key % 12 + 1 } },
       { nam: Math.floor(key / 12), thang: key % 12 + 1, loai_chi_so: "DAU_HOP_DONG" }] },
     order: [["nam", "DESC"], ["thang", "DESC"], ["ngay_ghi_nhan", "DESC"], ["ma_chi_so", "DESC"]], transaction });
-  return { value: requirePreviousReading(row, period, contract.ma_phong), recordedAt: row.ngay_ghi_nhan };
+  const previous = requirePreviousReading(row, period, contract.ma_phong);
+  const replacement = await meterReplacement.find(contract.ma_phong, period, transaction);
+  return { value: replacement ? Number(replacement.chi_so_dau_moi) : previous, recordedAt: row.ngay_ghi_nhan };
 }
 async function getContext(tenantId, requested, options = {}) {
   const selection = await tenantSelection(tenantId, requested, options);
@@ -172,8 +185,11 @@ async function callOcr(filePath) {
     form.append("file", new File([fs.readFileSync(filePath)], path.basename(filePath), { type: path.extname(filePath).toLowerCase() === ".png" ? "image/png" : "image/jpeg" }));
     const response = await fetch(`${process.env.OCR_BASE_URL || "http://127.0.0.1:8000"}/ocr`, { method: "POST", body: form, signal: controller.signal });
     const body = await response.json().catch(() => null);
-    if (!response.ok || body?.success !== true || !/^\d+$/.test(body.ocr_value || "")) throw Object.assign(new Error("OCR_FAILED"), { code: "OCR_FAILED" });
-    return { status: "RECOGNIZED", rawValue: body.ocr_value, numericValue: Number(body.ocr_value) };
+    const recognizedDigits = String(body?.ocr_value ?? "");
+    if (!response.ok || body?.success !== true || !/^\d+$/.test(recognizedDigits)) throw Object.assign(new Error("OCR_FAILED"), { code: "OCR_FAILED" });
+    // Keep the first five OCR digits so previews and saved readings use the same value.
+    const readingDigits = recognizedDigits.slice(0, 5);
+    return { status: "RECOGNIZED", rawValue: readingDigits, numericValue: Number(readingDigits) };
   } catch (error) {
     const code = error.name === "AbortError" ? "OCR_TIMEOUT" : error.code === "OCR_FAILED" ? "OCR_FAILED" : "OCR_UNAVAILABLE";
     const message = code === "OCR_FAILED" ? "Không đọc được chỉ số từ ảnh. Vui lòng nhập tay hoặc thử ảnh rõ hơn." : "Dịch vụ OCR không sẵn sàng. Vui lòng nhập tay.";
@@ -187,7 +203,7 @@ async function createPreview(tenantId, period, file, roomId, actorId, uploadCont
   const contract = tenantId ? await tenantContract(tenantId) : null;
   const targetRoomId = roomId || contract?.ma_phong;
   if (!targetRoomId) throw { status: 422, code: "ROOM_REQUIRED", message: "Chủ trọ phải chọn phòng khi OCR" };
-  const previous = await previousReading(targetRoomId, period);
+  const previous = await submissionMinimum(targetRoomId, period);
   const ocr = await callOcr(file.path);
   await cleanupExpiredUploads(Date.now(), uploadContext);
   const expiresAt = new Date(Date.now() + uploadTokenTtlMs);
@@ -220,7 +236,7 @@ async function tenantPreview(tenantId, requested, file, roomId, actorId) {
   return { period, uploadToken, expiresAt: uploadToken ? expiresAt.toISOString() : null, ocrStatus: ocr.status, ocrValue: ocr.rawValue,
     suggestedReading: ocr.numericValue, previousReading: previous.value, canSubmit: ocr.status === "RECOGNIZED" && Number.isSafeInteger(ocr.numericValue) && ocr.numericValue >= previous.value, warnings };
 }
-async function submit(tenantId, payload, actorId, uploadContext) {
+async function submit(tenantId, payload, actorId, uploadContext = getUploadContext()) {
   if (Object.hasOwn(payload, "readingValue")) throw tenantError(400, "TENANT_MANUAL_READING_FORBIDDEN", "Khách thuê chỉ được gửi chỉ số qua ảnh/OCR");
   if (!payload.uploadToken) throw tenantError(400, "OCR_UPLOAD_REQUIRED", "Vui lòng nhận dạng ảnh trước khi gửi");
   // Verify actor before querying the contract; period/contract/room are checked again below.
@@ -231,7 +247,7 @@ async function submit(tenantId, payload, actorId, uploadContext) {
   if (payload.period != null && payload.period !== preview.period) throw tenantError(409, "TENANT_READING_PERIOD_MISMATCH", "Kỳ không khớp preview");
   const value = Number(preview.ocrValue);
   if (preview.ocrStatus !== "RECOGNIZED" || !/^\d+$/.test(preview.ocrValue || "") || !Number.isSafeInteger(value)) throw tenantError(400, "OCR_RECOGNITION_REQUIRED", "Hiện chưa gửi được chỉ số, vui lòng liên hệ Chủ trọ");
-  if (!fs.existsSync(preview.filePath)) throw tenantError(422, "UPLOAD_TOKEN_EXPIRED", "Ảnh preview đã hết hạn");
+  if (!uploadContext.exists(preview.filePath)) throw tenantError(422, "UPLOAD_TOKEN_EXPIRED", "Ảnh preview đã hết hạn");
   try {
     return await sequelize.transaction(async (transaction) => {
       // Serialize two first submissions as well as replacements without a new table/index.
@@ -259,7 +275,7 @@ async function submit(tenantId, payload, actorId, uploadContext) {
   }
 }
 
-async function submitForLandlord(payload, actorId, uploadContext) {
+async function submitForLandlord(payload, actorId, uploadContext = getUploadContext()) {
   const parsed = parsePeriod(payload.period);
   const preview = resolvePreview(null, payload.period, payload.uploadToken, actorId, uploadContext);
   if (!preview?.roomId) throw { status: 422, code: "UPLOAD_TOKEN_EXPIRED", message: "Preview upload không hợp lệ hoặc đã hết hạn" };
@@ -271,7 +287,7 @@ async function submitForLandlord(payload, actorId, uploadContext) {
   if (!contract) throw { status: 404, code: "ACTIVE_CONTRACT_NOT_FOUND", message: "Phòng chưa có hợp đồng hiệu lực" };
   return sequelize.transaction(async (transaction) => {
     await assertOwned(owner, "room", preview.roomId, { transaction });
-    const previous = await previousReading(contract.ma_phong, payload.period, transaction);
+    const previous = await submissionMinimum(contract.ma_phong, payload.period, transaction);
     if (value < previous) throw { status: 400, code: "READING_BELOW_PREVIOUS", message: "Chỉ số điện không được nhỏ hơn kỳ trước", details: { previousReading: previous } };
     const existing = await ChiSoDien.findOne({ where: { ma_phong: contract.ma_phong, ...parsed }, transaction, lock: transaction.LOCK.UPDATE });
     if (existing?.trang_thai_xac_nhan === "DA_XAC_NHAN") throw { status: 409, code: "READING_ALREADY_CONFIRMED", message: "Kỳ này đã được xác nhận" };
@@ -282,4 +298,4 @@ async function submitForLandlord(payload, actorId, uploadContext) {
   });
 }
 
-module.exports = { parsePeriod, toDto, include, getContext, createPreview, findReading, submit, submitForLandlord, tenantContract, requirePreviousReading, previousReading, signUploadPayload, verifyUploadToken, cleanupExpiredUploads, callOcr, tenantSelection, tenantPrevious };
+module.exports = { parsePeriod, toDto, include, getContext, createPreview, findReading, submit, submitForLandlord, tenantContract, requirePreviousReading, previousReading, periodBaseline, submissionMinimum, signUploadPayload, verifyUploadToken, cleanupExpiredUploads, callOcr, tenantSelection, tenantPrevious };

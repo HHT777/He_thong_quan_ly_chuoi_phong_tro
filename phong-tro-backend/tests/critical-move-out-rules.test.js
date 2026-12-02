@@ -11,6 +11,7 @@ const moveOutSource = fs.readFileSync(
   path.resolve(__dirname, "../src/services/moveOut.service.js"),
   "utf8",
 );
+const { requireApprovedMoveOutDate } = require("../src/services/moveOut.service");
 const moveOutRequestSource = fs.readFileSync(
   path.resolve(__dirname, "../src/services/moveOutRequest.service.js"),
   "utf8",
@@ -86,6 +87,13 @@ test("CT-002 settlement leaves the approved move-out request in its valid state"
     settlement,
     /contract\.update\(\{\s*trang_thai:\s*"DA_THANH_LY"/,
   );
+});
+
+test("UC-15 settlement requires an approved date that has arrived", () => {
+  const now = new Date("2026-11-01T02:00:00+07:00");
+  assert.throws(() => requireApprovedMoveOutDate({ ngay_tra_da_duyet: null }, now), { code: "MOVE_OUT_APPROVED_DATE_REQUIRED" });
+  assert.throws(() => requireApprovedMoveOutDate({ ngay_tra_da_duyet: "2026-11-02" }, now), { code: "MOVE_OUT_DATE_NOT_REACHED" });
+  assert.equal(requireApprovedMoveOutDate({ ngay_tra_da_duyet: "2026-11-01" }, now), "2026-11-01");
 });
 
 test("FR-186 frontend exposes owner revoke with a reason and no tenant withdraw route", () => {

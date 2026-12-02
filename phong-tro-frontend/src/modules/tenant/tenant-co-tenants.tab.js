@@ -7,7 +7,7 @@ import "./tenant-requests.css";
 export default {
   id: "tenant-co-tenants", route: "/tenant/co-tenants", title: "Người ở cùng", tabLabel: "Người ở cùng", group: "tenant-requests", order: 41, roles: ["KHACH_THUE"],
   async render(context) {
-    context.main.innerHTML = shellPage("Người ở cùng", "Gửi đề xuất, kiểm tra lại hồ sơ và theo dõi quyết định của Chủ trọ.");
+    context.main.innerHTML = shellPage("Người ở cùng", "");
     const root = context.main.querySelector("[data-content]");
     root.innerHTML = `<div class="tenant-requests"><div class="renewal-toolbar"><button type="button" class="btn btn--secondary" data-refresh>${icons.refresh()} Cập nhật trạng thái</button></div><p class="renewal-notice" data-message role="status" aria-live="polite"></p><div data-form></div><div data-history></div></div>`;
     const slot = root.querySelector("[data-form]"), history = root.querySelector("[data-history]"), refresh = root.querySelector("[data-refresh]"), message = root.querySelector("[data-message]");

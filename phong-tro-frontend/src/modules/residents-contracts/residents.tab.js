@@ -2,51 +2,10 @@ import { listTab } from "../../shared/components/tab-factory.js";
 import { loadBuildingScope } from "./building-scope.js";
 import { openCoTenantsBox } from "./co-tenants.tab.js";
 import { escapeHtml } from "../../shared/components/view.js";
+import { residentRoster } from "./resident-roster.js";
 import "./residents.css";
 
 const ACTIVE_CONTRACTS = new Set(["DANG_HIEU_LUC", "SAP_HET_HAN"]);
-
-function residentRoster(tenants = [], scope = {}) {
-  const rows = [];
-  for (const tenant of tenants) {
-    const activeContracts = (tenant.hopDongs || []).filter((contract) => ACTIVE_CONTRACTS.has(contract.trang_thai));
-    if (!activeContracts.length) {
-      rows.push({ ...tenant, vai_tro_cu_tru: "Chưa gắn hợp đồng hiệu lực", ma_phong: null, ten_can: "—", so_phong: "—" });
-      continue;
-    }
-
-    for (const contract of activeContracts) {
-      const linkedContract = scope.contractById?.get(String(contract.ma_hop_dong)) || contract;
-      const room = scope.roomById?.get(String(linkedContract.ma_phong || contract.ma_phong)) || contract.phongTro || {};
-      const building = scope.buildingById?.get(String(room.ma_can)) || room.canTro;
-      const buildingName = building?.name || building?.ten_can || contract.phongTro?.canTro?.ten_can || "—";
-      const roomName = room.so_phong || contract.phongTro?.so_phong || "—";
-      const base = {
-        ma_khach_thue: tenant.ma_khach_thue,
-        ma_tai_khoan: tenant.ma_tai_khoan,
-        ma_phong: room.ma_phong || contract.ma_phong,
-        ten_can: buildingName,
-        so_phong: roomName,
-      };
-      rows.push({ ...base, ...tenant, ma_phong: base.ma_phong, ten_can: base.ten_can, so_phong: base.so_phong, hopDongs: [contract], vai_tro_cu_tru: "Người đứng tên hợp đồng", isCoTenant: false });
-      for (const member of contract.thanhVienPhongs || linkedContract.thanhVienPhongs || []) {
-        if (member.trang_thai_cu_tru !== "DANG_O") continue;
-        rows.push({
-          ...member,
-          ma_khach_thue: null,
-          ma_tai_khoan: null,
-          ma_phong: base.ma_phong,
-          ten_can: base.ten_can,
-          so_phong: base.so_phong,
-          hopDongs: [contract],
-          vai_tro_cu_tru: "Người ở cùng",
-          isCoTenant: true,
-        });
-      }
-    }
-  }
-  return rows;
-}
 
 function openResidentDetails(row) {
   const overlay = document.createElement("div");
@@ -74,9 +33,9 @@ function openResidentDetails(row) {
   document.body.appendChild(overlay);
 }
 
-export default listTab({ id: "residents", route: "/residents-contracts/residents", title: "Cư dân", tabLabel: "Cư dân", group: "residents-contracts", order: 30, roles: ["CHU_TRO"] }, {
+const residentsTab = listTab({ id: "residents", route: "/residents-contracts/residents", title: "Cư dân", tabLabel: "Cư dân", group: "residents-contracts", order: 30, roles: ["CHU_TRO"] }, {
   title: "Cư dân",
-  description: "Danh sách người đứng tên hợp đồng và người ở cùng trong các phòng đang thuê.",
+  description: "",
   endpoint: "/management/khach-thue",
   transform: residentRoster,
   buildingScope: loadBuildingScope,
@@ -93,7 +52,36 @@ export default listTab({ id: "residents", route: "/residents-contracts/residents
     { label: "Căn", key: "ten_can" },
     { label: "Phòng", key: "so_phong" },
   ],
-  create: { label: "Thêm cư dân", fields: [{ name: "ho_ten", label: "Họ tên", required: true }, { name: "so_dien_thoai", label: "Số điện thoại", required: true }, { name: "cccd_giay_to", label: "CCCD/Giấy tờ", required: true }] },
+  create: {
+    label: "Thêm người ở cùng", endpoint: "/v1/co-tenants",
+    fields: (scope) => [
+      { name: "roomId", label: "Căn · Phòng", options: [{ value: "", label: "Chọn phòng" }, ...scope.rooms.filter((room) => scope.matchesRoom(room.ma_phong)).map((room) => ({ value: room.ma_phong, label: `${room.canTro?.ten_can || "Căn trọ"} · ${room.so_phong}` }))], required: true },
+      { name: "name", label: "Họ tên", required: true }, { name: "phone", label: "Số điện thoại", required: true },
+      { name: "identityNumber", label: "CCCD/Giấy tờ", required: true }, { name: "birthDate", label: "Ngày sinh", type: "date", required: true },
+      { name: "gender", label: "Giới tính", required: true }, { name: "permanentAddress", label: "Địa chỉ thường trú", required: true },
+      { name: "relationship", label: "Quan hệ", required: true }, { name: "startDate", label: "Ngày bắt đầu ở", type: "date", required: true },
+    ],
+    onOpen: async ({ context, form }) => {
+      const scope = await loadBuildingScope(context.api, { contracts: true });
+      const room = form.elements.namedItem("roomId");
+      const notice = document.createElement("p");
+      notice.setAttribute("role", "status");
+      form.insertBefore(notice, form.querySelector(".modal-footer"));
+      const update = () => {
+        const active = [...scope.contractById.values()].some((contract) => String(contract.ma_phong) === room.value && ACTIVE_CONTRACTS.has(contract.trang_thai));
+        notice.replaceChildren();
+        if (room.value && !active) {
+          notice.append("Hãy lập hợp đồng trước. ");
+          const link = document.createElement("button"); link.type = "button"; link.textContent = "Tạo hợp đồng";
+          link.addEventListener("click", () => { window.location.hash = "#/residents-contracts/contracts"; });
+          notice.append(link);
+        }
+        form.querySelector('button[type="submit"]').disabled = Boolean(room.value && !active);
+      };
+      room.addEventListener("change", update); update();
+    },
+    onCreated: () => { sessionStorage.removeItem("qlpt:residents-contracts-building"); sessionStorage.removeItem("qlpt:residents-contracts-room"); },
+  },
   rowActions: [
     { id: "details", label: "Xem chi tiết", openDetail: true },
     {
@@ -127,3 +115,15 @@ export default listTab({ id: "residents", route: "/residents-contracts/residents
     },
   ],
 });
+
+export default {
+  ...residentsTab,
+  async render(context) {
+    const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+    const requestId = params.get("coTenantRequestId");
+    if (requestId) window.history.replaceState(window.history.state, "", "#/residents-contracts/residents");
+
+    await residentsTab.render(context);
+    if (requestId) await openCoTenantsBox(context, () => residentsTab.render(context), { requestId });
+  },
+};

@@ -19,7 +19,7 @@ const today = () => businessDate(FIXED_NOW);
 async function prepareMoveOut(landlord, fresh) {
   const created = await request("/api/v1/requests", {
     method: "POST", headers: headers(fresh.tenantToken), body: JSON.stringify({
-      type: "TRA_PHONG", contractId: fresh.contract.ma_hop_dong, content: "Quyết toán C.2", date: today(),
+      type: "TRA_PHONG", content: "Quyết toán C.2", date: today(),
       earlyReturnReason: "Hai bên thống nhất trả sớm",
     }),
   });
@@ -47,14 +47,40 @@ function baseSettlement(overrides = {}) {
   };
 }
 
+async function recordRepairPendingSettlement(landlord, rental, actorId) {
+  const incident = await SuCo.create({
+    loai_su_co: "HONG_THIET_BI", muc_do_uu_tien: "THAP", mo_ta: "Hỏng khóa",
+    trang_thai: "DANG_XU_LY", ma_nguoi_gui: actorId, ma_phong: rental.room.ma_phong, ngay_gui: FIXED_NOW,
+  });
+  const completed = await request(`/api/v1/incidents/${incident.ma_su_co}`, {
+    method: "PATCH", headers: headers(landlord), body: JSON.stringify({
+      status: "DA_XU_LY", responsible: "KHACH_THUE", cost: 65000, note: "Đã sửa khóa",
+      responsibleTenantId: rental.tenant.ma_khach_thue, responsibilityBasis: "Biên bản kiểm tra",
+    }),
+  });
+  assert.equal(completed.response.status, 200, JSON.stringify(completed.body));
+  const charge = await ChiPhiSuCoKhachThue.findOne({ where: { ma_su_co: incident.ma_su_co } });
+  assert.equal(charge.trang_thai, "CHO_KHAU_TRU");
+  assert.equal(Number(charge.so_tien), 65000);
+  return charge;
+}
+
 test("FR-187/188 Vietnam business day controls settlement, meter month and refund at UTC month boundary", async () => {
   const instant = FIXED_NOW; // 2026-11-01 02:00 in Vietnam.
   const landlord = await login(integration.landlord);
   const fresh = await createFreshRental(landlord, "settlement-vietnam-boundary");
   const requestId = await prepareMoveOut(landlord, fresh);
-  // Legacy approved requests may lack a stored date; exercise the settlement fallback clock.
+  // A legacy approved request without its approved date must not be settled.
   await YeuCauTraPhong.update({ ngay_tra_da_duyet: null }, { where: { ma_yeu_cau: requestId } });
   const actor = await TaiKhoan.findOne({ where: { ten_dang_nhap: integration.landlord.username } });
+  const missingDateContext = await request(`/api/v1/move-outs/${fresh.contract.ma_hop_dong}/context`, { headers: headers(landlord) });
+  assert.equal(missingDateContext.response.status, 409);
+  await assert.rejects(
+    moveOutService.settle(fresh.contract.ma_hop_dong, baseSettlement({ deduction: 1 }), actor.ma_tai_khoan, { now: instant }),
+    { status: 409, code: "MOVE_OUT_APPROVED_DATE_REQUIRED" },
+  );
+  assert.equal(await BienBanTraPhong.count({ where: { ma_hop_dong: fresh.contract.ma_hop_dong } }), 0);
+  await YeuCauTraPhong.update({ ngay_tra_da_duyet: today() }, { where: { ma_yeu_cau: requestId } });
   const settled = await moveOutService.settle(fresh.contract.ma_hop_dong, baseSettlement({ deduction: 1 }), actor.ma_tai_khoan, { now: instant });
   assert.equal(settled.report.ngay_quyet_toan, "2026-11-01");
   assert.equal(settled.report.ngay_kiem_tra, "2026-11-01");
@@ -80,15 +106,17 @@ test("FR-096/187/188 settlement context, detailed deductions, debt offset and pa
   const context = await request(`/api/v1/move-outs/${fresh.contract.ma_hop_dong}/context`, { headers: headers(landlord) });
   assert.equal(context.response.status, 200, JSON.stringify(context.body));
   assert.equal(context.body.data.contract.ma_hop_dong, fresh.contract.ma_hop_dong);
+  const beforeList = await request("/api/v1/move-outs", { headers: headers(landlord) });
+  assert.equal(beforeList.response.status, 200, JSON.stringify(beforeList.body));
+  assert.ok(beforeList.body.data.some((row) => row.ma_hop_dong === fresh.contract.ma_hop_dong));
   assert.equal(context.body.data.latestElectricityReading.loai_chi_so, "DAU_HOP_DONG");
   const forbidden = await request(`/api/v1/move-outs/${fresh.contract.ma_hop_dong}/context`, { headers: headers(fresh.tenantToken) });
   assert.equal(forbidden.response.status, 403);
 
   const asset = await TaiSan.create({ ten_tai_san: "Quạt", so_luong: 1, tinh_trang: "Tốt", ma_phong: fresh.room.ma_phong });
   const violation = await ViPhamHopDong.create({ noi_dung: "Vi phạm nội quy", dieu_khoan_lien_quan: "Điều 4", muc_phat: 30000, ma_hop_dong: fresh.contract.ma_hop_dong });
-  const incident = await SuCo.create({ loai_su_co: "HONG_THIET_BI", muc_do_uu_tien: "THAP", mo_ta: "Hỏng khóa", trang_thai: "DANG_XU_LY", ma_nguoi_gui: actor.ma_tai_khoan, ma_phong: fresh.room.ma_phong });
-  const incidentCharge = await ChiPhiSuCoKhachThue.create({ ma_su_co: incident.ma_su_co, ma_hop_dong: fresh.contract.ma_hop_dong, so_tien: 40000, can_cu_trach_nhiem: "Khách làm hỏng" });
-  const oldBill = await ThanhToan.create({ ma_hop_dong: fresh.contract.ma_hop_dong, thang: 9, nam: 2026, loai_thanh_toan: "DINH_KY", da_gui: true, ngay_gui: FIXED_NOW, tong_phai_tra: 50000, tong_da_thanh_toan: 0, so_tien_con_no: 50000, trang_thai: "CHUA_THANH_TOAN" });
+  const incidentCharge = await recordRepairPendingSettlement(landlord, fresh, actor.ma_tai_khoan);
+  const oldBill = await ThanhToan.create({ ma_hop_dong: fresh.contract.ma_hop_dong, thang: 9, nam: 2026, loai_thanh_toan: "DINH_KY", tong_phai_tra: 50000, tong_da_thanh_toan: 0, so_tien_con_no: 50000, trang_thai: "CHUA_THANH_TOAN" });
   await ChiTietThanhToan.create({ ma_thanh_toan: oldBill.ma_thanh_toan, loai_khoan: "PHI_PHAT_SINH", so_tien: 50000, dien_giai: "Nợ cũ" });
 
   const settled = await request(`/api/v1/move-outs/${fresh.contract.ma_hop_dong}/settle`, {
@@ -100,6 +128,9 @@ test("FR-096/187/188 settlement context, detailed deductions, debt offset and pa
     })),
   });
   assert.equal(settled.response.status, 200, JSON.stringify(settled.body));
+  const afterList = await request("/api/v1/move-outs", { headers: headers(landlord) });
+  assert.equal(afterList.response.status, 200, JSON.stringify(afterList.body));
+  assert.equal(afterList.body.data.some((row) => row.ma_hop_dong === fresh.contract.ma_hop_dong), false);
   assert.ok(Number(settled.body.data.refund) > 0);
   assert.ok(Number(settled.body.data.snapshot.water) > 0);
   assert.ok(Number(settled.body.data.snapshot.proratedRent) > 0);
@@ -109,6 +140,21 @@ test("FR-096/187/188 settlement context, detailed deductions, debt offset and pa
   assert.equal(lines.filter((row) => row.ma_tai_san === asset.ma_tai_san).length, 1);
   assert.equal(lines.filter((row) => row.ma_vi_pham === violation.ma_vi_pham).length, 1);
   assert.equal(lines.filter((row) => row.ma_chi_phi_su_co === incidentCharge.ma_chi_phi_su_co).length, 1);
+  assert.equal(Number(lines.find((row) => row.ma_chi_phi_su_co === incidentCharge.ma_chi_phi_su_co).so_tien), 65000);
+  assert.equal((await incidentCharge.reload()).trang_thai, "DA_KHAU_TRU");
+  const late = await SuCo.create({
+    ma_phong: fresh.room.ma_phong, ma_nguoi_gui: actor.ma_tai_khoan, ngay_gui: FIXED_NOW,
+    loai_su_co: "NUOC", muc_do_uu_tien: "THAP", mo_ta: "Báo cáo chưa xử lý", trang_thai: "DANG_XU_LY",
+  });
+  const lateCompletion = await request(`/api/v1/incidents/${late.ma_su_co}`, {
+    method: "PATCH", headers: headers(landlord), body: JSON.stringify({
+      status: "DA_XU_LY", responsible: "KHACH_THUE", cost: 65000, note: "Đã sửa",
+      responsibleTenantId: fresh.tenant.ma_khach_thue, responsibilityBasis: "Biên bản",
+    }),
+  });
+  assert.equal(lateCompletion.response.status, 422);
+  assert.equal(lateCompletion.body.error.code, "RESPONSIBLE_CONTRACT_NOT_FOUND");
+  assert.equal(await ChiPhiSuCoKhachThue.count({ where: { ma_su_co: late.ma_su_co } }), 0);
   const offset = await GiaoDichThanhToan.findOne({ where: { ma_thanh_toan: oldBill.ma_thanh_toan, nguon_thanh_toan: "KHAU_TRU_COC" } });
   assert.equal(Number(offset.so_tien), 50000);
   assert.equal(await KhoanThu.count({ where: { ma_giao_dich_thanh_toan: offset.ma_giao_dich } }), 0);
@@ -147,7 +193,7 @@ test("FR-189 zero/negative settlement is idempotent and post-liquidation debt re
   await prepareMoveOut(landlord, zeroRental);
   const date = new Date(`${today()}T00:00:00Z`);
   const days = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
-  const currentBill = await ThanhToan.create({ ma_hop_dong: zeroRental.contract.ma_hop_dong, thang: date.getUTCMonth() + 1, nam: date.getUTCFullYear(), loai_thanh_toan: "DINH_KY", da_gui: true, ngay_gui: FIXED_NOW, tong_phai_tra: 2500000, tong_da_thanh_toan: 2500000, so_tien_con_no: 0, trang_thai: "DA_THANH_TOAN" });
+  const currentBill = await ThanhToan.create({ ma_hop_dong: zeroRental.contract.ma_hop_dong, thang: date.getUTCMonth() + 1, nam: date.getUTCFullYear(), loai_thanh_toan: "DINH_KY", tong_phai_tra: 2500000, tong_da_thanh_toan: 2500000, so_tien_con_no: 0, trang_thai: "DA_THANH_TOAN" });
   await ChiTietThanhToan.create({ ma_thanh_toan: currentBill.ma_thanh_toan, loai_khoan: "TIEN_PHONG", so_tien: 2500000, dien_giai: "Tiền phòng trả trước" });
   const water = Math.round(100000 * date.getUTCDate() / days * 100) / 100;
   const rent = Math.round(2500000 * date.getUTCDate() / days * 100) / 100;
@@ -165,7 +211,9 @@ test("FR-189 zero/negative settlement is idempotent and post-liquidation debt re
 
   const negativeRental = await createFreshRental(landlord, "settlement-negative");
   await prepareMoveOut(landlord, negativeRental);
-  const negativeOther = Math.round((2500000 - rent - water + 400000) * 100) / 100;
+  const actor = await TaiKhoan.findOne({ where: { ten_dang_nhap: integration.landlord.username } });
+  const incidentCharge = await recordRepairPendingSettlement(landlord, negativeRental, actor.ma_tai_khoan);
+  const negativeOther = Math.round((2500000 - rent - water - 65000 + 400000) * 100) / 100;
   const negative = await request(`/api/v1/move-outs/${negativeRental.contract.ma_hop_dong}/settle`, {
     method: "POST", headers: headers(landlord), body: JSON.stringify(baseSettlement({ deduction: negativeOther })),
   });
@@ -175,6 +223,9 @@ test("FR-189 zero/negative settlement is idempotent and post-liquidation debt re
     method: "POST", headers: headers(landlord), body: JSON.stringify(baseSettlement({ deduction: negativeOther })),
   });
   assert.equal(repeated.response.status, 409);
+  assert.equal(await KhoanKhauTru.count({ where: { ma_chi_phi_su_co: incidentCharge.ma_chi_phi_su_co } }), 1);
+  assert.equal((await incidentCharge.reload()).trang_thai, "DA_KHAU_TRU");
+  assert.equal(Number(negative.body.data.refund), 0);
   const postBills = await ThanhToan.findAll({ where: { ma_hop_dong: negativeRental.contract.ma_hop_dong, loai_thanh_toan: "SAU_THANH_LY" } });
   assert.equal(postBills.length, 1);
   assert.equal((await TaiKhoan.findByPk(negativeRental.account.ma_tai_khoan)).trang_thai, "DA_KHOA");

@@ -36,9 +36,12 @@ test("finance cards, history filter and toolbar opt into padding while preservin
   assert.match(source, /<div class="content-card-stack" data-bills>/);
   assert.match(source, /input class="form-control" type="month" name="period" aria-label="Kỳ xem lịch sử"/);
   assert.match(source, /class="btn btn--secondary" data-all-periods>Tất cả kỳ/);
-  assert.match(source, /class="btn btn--secondary">Xem kỳ/);
+  assert.match(source, /class="tenant-finance-period-form" data-period-form/);
+  assert.match(source, /class="tenant-finance-period-form__actions"/);
+  assert.match(source, /class="btn btn--primary">Xem kỳ/);
+  assert.match(source, /import "\.\/tenant-finance\.css"/);
   assert.match(source, /refreshButton.className = "btn btn--secondary content-card-action"/);
-  assert.match(source, /loadSummary\("\/v1\/me\/billing-summary"\)/);
+  assert.match(source, /loadSummary\("\/v1\/me\/billing-summary", \{ force \}\)/);
   for (const path of ["tenant/tenant-finance.tab.js", "tenant/rental-info.tab.js", "residents-contracts/requests.tab.js"]) assert.match(read(`modules/${path}`), /import "\.\.\/\.\.\/shared\/components\/content-card\.css"/);
 });
 

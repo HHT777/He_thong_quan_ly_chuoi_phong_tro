@@ -20,3 +20,11 @@
 # Local archives and logs
 *.zip
 *.log
+/repo2/
+/ql_chuoi_phong_tro*.sql
+
+
+# Local database backups
+/*backup*.sql
+/*dump*.sql
+/tmp/

@@ -28,11 +28,11 @@ const fixture = (values = {}) => ({ contractId: "own", buildingName: "Căn A", r
 test("KT09 styled form uses static single contract or multiple select, server banner and disabled controls", () => {
   const draft = { contractId: "own", packageMonths: "", content: "<img src=x>" };
   const single = formMarkup([fixture()], draft);
-  assert.doesNotMatch(single, /name="contractId"|<input/); assert.match(single, /31\/03\/2027/); assert.match(single, /Chọn gói để xem ngày dự kiến/);
+  assert.doesNotMatch(single, /name="contractId"|<input/); assert.match(single, /31\/03\/2027/); assert.match(single, /Ngày dự kiến theo gói<\/dt><dd>—/);
   assert.match(single, /class="form-control"/); assert.match(single, /&lt;img/); assert.doesNotMatch(single, /<img/);
   assert.match(formMarkup([fixture(), fixture({ contractId: "second" })], draft), /select class="form-control" id="renewal-contract"/);
   const blocked = formMarkup([fixture({ eligible: false, reasonCode: "CONTRACT_NOT_EXPIRING" })], draft);
-  assert.match(blocked, /renewal-notice--blocked/); assert.match(blocked, /Chưa đến thời gian/); assert.match(blocked, /đang bị vô hiệu hóa/);
+  assert.match(blocked, /renewal-notice--blocked/); assert.match(blocked, /Chưa đến thời gian/); assert.doesNotMatch(blocked, /đang bị vô hiệu hóa/);
   assert.match(blocked, /textarea[^>]+disabled/); assert.match(blocked, /select[^>]+id="renewal-package"[^>]+disabled/); assert.match(blocked, /data-submit disabled/);
   assert.match(blocked, /31\/03\/2027/); assert.match(formMarkup([], draft), /Chưa có hợp đồng/);
 });

@@ -8,7 +8,7 @@ const draft = { contractId: "own", expectedMoveOutDate: "2026-11-28", content: "
 test("KT10 form uses server bounds, selected own contract, early reason and shared styled controls", () => {
   const html = formMarkup(context.contracts, draft, context);
   assert.match(html, /29\/11\/2026/); assert.match(html, /31\/03\/2027/); assert.match(html, /min="2026-10-30" max="2027-03-31"/);
-  assert.match(html, /name="earlyReturnReason"[^>]*required/); assert.match(html, /chờ Chủ trọ quyết định/); assert.doesNotMatch(html, /<select\b|thanh lý<\/button|type="number"/);
+  assert.match(html, /name="earlyReturnReason"[^>]*required/); assert.doesNotMatch(html, /theo dữ liệu server|\(server\)/); assert.doesNotMatch(html, /<select\b|thanh lý<\/button|type="number"/);
   assert.match(formMarkup([...context.contracts, { ...context.contracts[0], contractId: "second" }], draft, context), /select class="form-control" id="move-out-contract"/);
   assert.match(formMarkup([], draft, context), /Chưa có hợp đồng/);
   assert.equal(needsException("2026-11-29", context), false); assert.equal(needsException("2026-11-28", context), true);
@@ -36,7 +36,7 @@ test("KT10 payload never invents minimum dates tenant identity or settlement act
   const source = readFileSync(new URL("../src/modules/tenant/tenant-move-out.panel.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(source, /setDate|setMonth|Date\.now|\/settle|deposit-refunds|tenantId|roomId/);
   const owner = readFileSync(new URL("../src/modules/residents-contracts/requests.tab.js", import.meta.url), "utf8");
-  assert.match(owner, /approvedMoveOutDate: raw.approvedMoveOutDate/); assert.match(owner, /earlyReturnReason: raw.earlyReturnReason/); assert.match(owner, /không thanh lý/); assert.match(owner, /LEGACY|legacyPackageMissing/);
+  assert.match(owner, /request\.ly_do_xu_ly/); // Giao diện Chủ trọ gốc hiển thị ghi chú xử lý, không dùng presenter cũ của repo2.
 });
 class Element {
   constructor(html = "") { this._html = html; this.children = new Map(); this.value = ""; this.textContent = ""; this.attributes = {}; }

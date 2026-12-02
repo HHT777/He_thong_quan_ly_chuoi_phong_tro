@@ -99,6 +99,17 @@ const ChiSoDien = sequelize.define("ChiSoDien", {
   nguoi_ghi_nhan_id: ref("nguoiGhiNhanId"), nguoi_xac_nhan_id: ref("nguoiXacNhanId", true), ngay_xac_nhan: { type: DataTypes.DATE, field: "ngayXacNhan", allowNull: true }, ma_phong: ref("maPhong"),
   da_xoa: { type: DataTypes.BOOLEAN, field: "daXoa", allowNull: false, defaultValue: false }, ly_do_xoa: { type: DataTypes.STRING(1000), field: "lyDoXoa", allowNull: true }, ngay_xoa: { type: DataTypes.DATE, field: "ngayXoa", allowNull: true }, nguoi_xoa_id: ref("nguoiXoaId", true),
 }, opts("ChiSoDien"));
+const ThayDongHoDien = sequelize.define("ThayDongHoDien", {
+  ma_thay_dong_ho: id("maThayDongHo"), ma_phong: ref("maPhong"),
+  nam: { type: DataTypes.INTEGER, allowNull: false }, thang: { type: DataTypes.INTEGER, allowNull: false },
+  ngay_thay: { type: DataTypes.DATEONLY, field: "ngayThay", allowNull: false },
+  chi_so_cuoi_cu: money("chiSoCuoiCu", true), san_luong_cu_uoc_tinh: money("sanLuongCuUocTinh", true),
+  chi_so_dau_moi: money("chiSoDauMoi"), ly_do: { type: DataTypes.STRING(1000), field: "lyDo", allowNull: false },
+  anh_dong_ho_cu_url: { type: DataTypes.STRING(500), field: "anhDongHoCuUrl", allowNull: true },
+  anh_dong_ho_moi_url: { type: DataTypes.STRING(500), field: "anhDongHoMoiUrl", allowNull: true },
+  nguoi_tao_id: ref("nguoiTaoId"),
+  thoi_diem_tao: { type: DataTypes.DATE, field: "thoiDiemTao", allowNull: false, defaultValue: DataTypes.NOW },
+}, opts("ThayDongHoDien"));
 const LichSuChinhSuaChiSoDien = sequelize.define("LichSuChinhSuaChiSoDien", {
   ma_lich_su: id("maLichSu"), chi_so_cu: money("chiSoCu"), chi_so_moi: money("chiSoMoi"), ly_do: { type: DataTypes.STRING(1000), field: "lyDo", allowNull: false }, thoi_diem_sua: { type: DataTypes.DATE, field: "thoiDiemSua", allowNull: false, defaultValue: DataTypes.NOW }, nguoi_sua_id: ref("nguoiSuaId"), ma_chi_so: ref("maChiSo"),
 }, opts("LichSuChinhSuaChiSoDien"));
@@ -131,7 +142,7 @@ const ThanhToan = sequelize.define("ThanhToan", {
 const SuCo = sequelize.define("SuCo", {
   ma_su_co: id("maSuCo"), loai_su_co: { type: DataTypes.STRING(50), field: "loaiSuCo", allowNull: false }, muc_do_uu_tien: { type: DataTypes.STRING(255), field: "mucDoUuTien", allowNull: false },
   mo_ta: { type: DataTypes.STRING(1000), field: "moTa", allowNull: true }, hinh_anh_url: { type: DataTypes.STRING(500), field: "hinhAnhUrl", allowNull: true },
-  trang_thai: { type: DataTypes.STRING(30), field: "trangThai", allowNull: false, defaultValue: "CHO_TIEP_NHAN", validate: { isIn: [["CHO_TIEP_NHAN", "DANG_XU_LY", "DA_XU_LY", "DA_HUY"]] } }, ngay_gui: { type: DataTypes.DATE, field: "ngayGui", allowNull: false, defaultValue: DataTypes.NOW },
+  trang_thai: { type: DataTypes.STRING(30), field: "trangThai", allowNull: false, defaultValue: "CHO_TIEP_NHAN" }, ngay_gui: { type: DataTypes.DATE, field: "ngayGui", allowNull: false, defaultValue: DataTypes.NOW },
   ngay_chinh_sua: { type: DataTypes.DATE, field: "ngayChinhSua", allowNull: true }, ngay_tiep_nhan: { type: DataTypes.DATE, field: "ngayTiepNhan", allowNull: true },
   ket_qua_xu_ly: { type: DataTypes.STRING(1000), field: "ketQuaXuLy", allowNull: true }, thiet_bi_thay_the: { type: DataTypes.STRING(255), field: "thietBiThayThe", allowNull: true },
   chi_phi_sua_chua: money("chiPhiSuaChua", true), doi_tuong_chiu_phi: { type: DataTypes.STRING(255), field: "doiTuongChiuPhi", allowNull: true },
@@ -140,7 +151,7 @@ const SuCo = sequelize.define("SuCo", {
   nguoi_tiep_nhan_id: ref("nguoiTiepNhanId", true), nguoi_xoa_id: ref("nguoiXoaId", true), ma_nguoi_gui: ref("maNguoiGui"), ma_phong: ref("maPhong"),
   ma_su_co_truoc: ref("maSuCoTruoc", true),
 }, opts("SuCo"));
-const YeuCauGiaHan = sequelize.define("YeuCauGiaHan", { ma_yeu_cau: id("maYeuCau"), ngay_ket_thuc_de_xuat: { type: DataTypes.DATEONLY, field: "ngayKetThucDeXuat", allowNull: false }, goi_gia_han_thang: { type: DataTypes.TINYINT.UNSIGNED, field: "goiGiaHanThang", allowNull: true, validate: { isIn: [[6, 12]] } }, ma_hop_dong: ref("maHopDong") }, opts("YeuCauGiaHan"));
+const YeuCauGiaHan = sequelize.define("YeuCauGiaHan", { ma_yeu_cau: id("maYeuCau"), goi_gia_han_thang: { type: DataTypes.TINYINT.UNSIGNED, field: "goiGiaHanThang", allowNull: true }, ngay_ket_thuc_de_xuat: { type: DataTypes.DATEONLY, field: "ngayKetThucDeXuat", allowNull: false }, ma_hop_dong: ref("maHopDong") }, opts("YeuCauGiaHan"));
 const YeuCauTraPhong = sequelize.define("YeuCauTraPhong", {
   ma_yeu_cau: id("maYeuCau"), ma_hop_dong: ref("maHopDong"), ngay_tra_du_kien: { type: DataTypes.DATEONLY, field: "ngayTraDuKien", allowNull: true },
   ngay_tra_da_duyet: { type: DataTypes.DATEONLY, field: "ngayTraDaDuyet", allowNull: true }, ly_do_tra_som: { type: DataTypes.STRING(1000), field: "lyDoTraSom", allowNull: true },
@@ -152,7 +163,14 @@ const DeXuatBanCungPhong = sequelize.define("DeXuatBanCungPhong", {
 }, opts("DeXuatBanCungPhong"));
 const GiaoDichThanhToan = sequelize.define("GiaoDichThanhToan", {
   ma_giao_dich: id("maGiaoDich"), so_tien: money("soTien", true), thoi_diem_ghi_nhan: { type: DataTypes.DATE, field: "thoiDiemGhiNhan", allowNull: false, defaultValue: DataTypes.NOW },
-  minh_chung_url: { type: DataTypes.STRING(500), field: "minhChungUrl", allowNull: true }, trang_thai_xac_nhan: { type: DataTypes.STRING(30), field: "trangThaiXacNhan", allowNull: false },
+  minh_chung_url: {
+    type: DataTypes.STRING(500), field: "minhChungUrl", allowNull: true,
+    get() {
+      return this.getDataValue("minh_chung_url")
+        ? `/v1/payments/${encodeURIComponent(this.getDataValue("ma_giao_dich"))}/evidence` : null;
+    },
+  },
+  trang_thai_xac_nhan: { type: DataTypes.STRING(30), field: "trangThaiXacNhan", allowNull: false },
   thoi_diem_xac_nhan: { type: DataTypes.DATE, field: "thoiDiemXacNhan", allowNull: true }, ly_do_huy: { type: DataTypes.STRING(1000), field: "lyDoHuy", allowNull: true },
   ngay_huy: { type: DataTypes.DATE, field: "ngayHuy", allowNull: true }, nguoi_huy_id: ref("nguoiHuyId", true), ma_thanh_toan: ref("maThanhToan"),
   nguon_thanh_toan: { type: DataTypes.STRING(30), field: "nguonThanhToan", allowNull: false, defaultValue: "THU_TIEN" },
@@ -184,7 +202,7 @@ const KhoanChi = sequelize.define("KhoanChi", {
 const ThongBao = sequelize.define("ThongBao", {
   ma_thong_bao: id("maThongBao"), loai_thong_bao: { type: DataTypes.STRING(50), field: "loaiThongBao", allowNull: false },
   noi_dung: { type: DataTypes.STRING(1000), field: "noiDung", allowNull: false }, thoi_diem_tao: { type: DataTypes.DATE, field: "thoiDiemTao", allowNull: false, defaultValue: DataTypes.NOW },
-  da_doc: { type: DataTypes.BOOLEAN, field: "daDoc", allowNull: false, defaultValue: false }, ma_su_co: ref("maSuCo", true), ma_tai_khoan: ref("maTaiKhoan"),
+  da_doc: { type: DataTypes.BOOLEAN, field: "daDoc", allowNull: false, defaultValue: false }, da_an: { type: DataTypes.BOOLEAN, field: "daAn", allowNull: false, defaultValue: false }, ma_su_co: ref("maSuCo", true), ma_tai_khoan: ref("maTaiKhoan"),
   khoa_su_kien: { type: DataTypes.STRING(150), field: "khoaSuKien", allowNull: true },
 }, opts("ThongBao"));
 const SuCoTaiSan = sequelize.define("SuCoTaiSan", { ma_su_co: { ...ref("maSuCo"), primaryKey: true }, ma_tai_san: { ...ref("maTaiSan"), primaryKey: true } }, opts("SuCoTaiSan"));
@@ -261,4 +279,4 @@ const ChiPhiSuCoKhachThue = sequelize.define("ChiPhiSuCoKhachThue", {
   ngay_ghi_nhan: { type: DataTypes.DATE, field: "ngayGhiNhan", allowNull: false, defaultValue: DataTypes.NOW }, ngay_khau_tru: { type: DataTypes.DATE, field: "ngayKhauTru", allowNull: true },
 }, opts("ChiPhiSuCoKhachThue"));
 
-module.exports = { TaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu };
+module.exports = { TaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu };

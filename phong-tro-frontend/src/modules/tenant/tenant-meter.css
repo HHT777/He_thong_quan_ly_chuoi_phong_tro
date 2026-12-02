@@ -1,3 +1,12 @@
+.tenant-meter-page > .module-page__heading {
+  display: none;
+}
+
+#module-root:has(.tenant-meter-page) {
+  padding-top: 20px;
+  padding-bottom: 24px;
+}
+
 .tenant-meter .meter-capture__controls { min-width: 0; }
 
 .tenant-meter [data-file-name] {

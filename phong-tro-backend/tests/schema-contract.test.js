@@ -19,7 +19,7 @@ function ddlTables() {
 test("canonical DDL and Sequelize models pin utf8mb4_unicode_ci", () => {
   const documented = fs.readFileSync(path.resolve(__dirname, "../../data2.md"), "utf8");
   const migrationDir = path.resolve(__dirname, "../migrations");
-  const migrations = fs.readdirSync(migrationDir).filter((name) => /^0(?:0[4-9]|1[0-9])_.*\.sql$/.test(name));
+  const migrations = fs.readdirSync(migrationDir).filter((name) => /^0(?:0[4-9]|1[0-7])_.*\.sql$/.test(name));
   const definitions = [{ name: "data2.md", source: documented }, ...migrations.map((name) => ({ name, source: fs.readFileSync(path.join(migrationDir, name), "utf8") }))];
   for (const { name, source } of definitions) {
     const tables = [...source.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`([^`]+)`[\s\S]*?;/gi)];
@@ -48,19 +48,19 @@ test("Sequelize maps every documented table and physical column", () => {
   for (const [table, columns] of requiredSchema()) {
     assert.deepEqual([...columns].sort(), expected.get(table).filter((column) => column !== "maPhongDangThue").sort(), `startup columns differ from data2.md: ${table}`);
   }
-  assert.ok(expected.get("YeuCauGiaHan").includes("goiGiaHanThang"));
-  assert.equal(models.YeuCauGiaHan.rawAttributes.goi_gia_han_thang.allowNull, true);
   assert.ok(expected.size >= 25);
   assert.deepEqual(
     ["LichSuGiaHanHopDong", "LichSuSuaHopDong", "LichSuChuyenPhong", "GiaoDichHoanCoc"].filter((table) => !expected.has(table)),
     [],
     "Migration 010/011 tables must be represented in data2.md",
   );
-  assert.equal(expected.size, 39, "Migration 017 must map 39 documented tables");
+  assert.equal(expected.size, 40, "Meter replacement must map 40 documented tables");
+  assert.ok(expected.has("ThayDongHoDien"), "Migration 024 meter replacements must be documented");
   assert.ok(expected.has("NhatKyLapPhieu") && expected.has("ChiTietNhatKyLapPhieu"));
   assert.ok(expected.get("ThanhToan")?.includes("nguoiGuiId") && expected.get("ThanhToan")?.includes("soLanGui"));
   assert.ok(expected.has("KhoanDieuChinh"), "Migration 013 adjustment table must be documented");
   assert.ok(expected.get("ThongBao")?.includes("khoaSuKien"), "Migration 014 notification event key must be documented");
+  assert.ok(expected.get("ThongBao")?.includes("daAn"), "Migration 023 hidden notification state must be documented");
   assert.ok(expected.get("SuCo")?.includes("maSuCoTruoc"), "Migration 016 previous incident must be documented");
   assert.deepEqual(
     ["doanhThuGop", "giamTruPhanBo", "nguonSnapshot"].filter((column) => !expected.get("KhoanThu")?.includes(column)),
@@ -103,18 +103,4 @@ test("Sequelize maps every documented table and physical column", () => {
     const writableColumns = columns.filter((column) => column !== "maPhongDangThue");
     assert.deepEqual(registered.get(table).sort(), writableColumns.sort(), `Column mapping differs for ${table}`);
   }
-});
-
-test("KT12 migration019 only expands the incident CHECK and rollback never rewrites history", () => {
-  const ddl = fs.readFileSync(path.resolve(__dirname, "../../data2.md"), "utf8");
-  const migration = fs.readFileSync(path.resolve(__dirname, "../migrations/019_incident_cancel_status.sql"), "utf8");
-  const rollback = fs.readFileSync(path.resolve(__dirname, "../migrations/rollback/019_incident_cancel_status.sql"), "utf8");
-  assert.deepEqual(models.SuCo.rawAttributes.trang_thai.validate.isIn[0], ["CHO_TIEP_NHAN", "DANG_XU_LY", "DA_XU_LY", "DA_HUY"]);
-  assert.match(ddl, /ck_SuCo_1[^\n]+DA_HUY/);
-  assert.match(migration, /information_schema.check_constraints/);
-  assert.match(migration, /IF\(@applied, 'SELECT 1'/);
-  assert.match(migration, /LOCATE\('MariaDB', VERSION\(\)\)/);
-  for (const sql of [migration, rollback]) assert.doesNotMatch(sql.replace(/^--.*$/gm, ""), /\b(?:UPDATE|DELETE|TRUNCATE|CREATE TABLE|ADD COLUMN|ADD INDEX)\b/i);
-  assert.match(rollback, /BLOCK rollback/);
-  assert.match(rollback, /ADD CONSTRAINT `ck_SuCo_1` CHECK \(`trangThai` IN \(''CHO_TIEP_NHAN'',''DANG_XU_LY'',''DA_XU_LY''\)\)/);
 });

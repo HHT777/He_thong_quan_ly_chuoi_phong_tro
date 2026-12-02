@@ -22,7 +22,7 @@ app.locals.schemaReady = false;
 
 // Middleware
 app.use(cors());
-app.use(morgan(":method :status :response-time ms"));
+app.use(morgan("combined"));
 app.use(express.json());
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
 app.use(installApiResponse);

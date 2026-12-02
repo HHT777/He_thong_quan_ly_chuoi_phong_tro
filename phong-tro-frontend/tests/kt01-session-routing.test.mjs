@@ -28,10 +28,13 @@ test("KT-01 router replaces forbidden hash without adding a back-button loop and
   const router = readFileSync(new URL("../src/core/router.js", import.meta.url), "utf8");
   const shell = readFileSync(new URL("../src/layout/app-shell.js", import.meta.url), "utf8");
   const entry = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
-  assert.match(router, /if \(!routeAllowed\(route, context\.user\)\)[\s\S]*history\.replaceState\(null, "",/);
+  assert.match(router, /const target = routeAllowed\(route, context\.user\) \? route : defaultRoute\(context\.user\)/);
+  assert.match(router, /history\.replaceState\(null, "",/);
   assert.match(router, /return Boolean\(findTab\(clean\(route\), currentUser\)\)/);
-  assert.match(shell, /mountNotificationBell\(\{ root, api, navigate: go, signal: shellEvents.signal \}\)/);
-  assert.match(readFileSync(new URL("../src/layout/notification-bell.mjs", import.meta.url), "utf8"), /navigate\("\/notifications\/inbox"\)/);
+  const bell = readFileSync(new URL("../src/layout/notification-bell.mjs", import.meta.url), "utf8");
+  assert.match(shell, /mountNotificationBell\(/);
+  assert.match(bell, /api\.get\("\/v1\/notifications\/unread-count"\)/);
+  assert.match(bell, /navigate\("\/notifications\/inbox"\)/);
   assert.doesNotMatch(shell, /\/tenant\/notifications/);
   assert.match(shell, /href="#\$\{defaultRoute\(currentUser\)\}"/);
   assert.ok(entry.indexOf("await validateSession()") < entry.indexOf("mountShell(root, currentUser)"));
@@ -104,7 +107,7 @@ test("KT-01 validates stored session against profile and cleans both keys on pro
 test("KT-01 stale request 401 cannot log out a newer session, while 403 keeps the current form session", async (t) => {
   values.clear();
   values.set(TOKEN_KEY, "old-token");
-  values.set("trohub_user", JSON.stringify({ vai_tro: "CHU_TRO" }));
+  values.set("trohub_user", JSON.stringify({ vai_tro: "KHACH_THUE" }));
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });
   globalThis.fetch = async () => {
@@ -129,7 +132,7 @@ test("KT-01 HTML and blob requests share 401 session cleanup", async (t) => {
   t.after(() => window.removeEventListener("isk19:session-expired", onExpired));
   for (const [method, path] of [["getHtml", "/hop-dong/1/print"], ["getBlob", "/v1/reports/cashflow.xlsx"]]) {
     values.set(TOKEN_KEY, "current-token");
-    values.set("trohub_user", JSON.stringify({ ma_tai_khoan: 5 }));
+    values.set("trohub_user", JSON.stringify({ ma_tai_khoan: 5, vai_tro: "KHACH_THUE" }));
     await assert.rejects(api[method](path), /Expired/);
     assert.equal(values.has(TOKEN_KEY), false);
     assert.equal(values.has("trohub_user"), false);
