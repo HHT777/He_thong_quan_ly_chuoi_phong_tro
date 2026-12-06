@@ -13,7 +13,7 @@ test("first-period bill rounds every charge to VND and keeps the total equal to 
     "./meterReading.service": {},
     "./meterReplacement.service": {},
     "./billingAdjustmentDefinition.service": { applicable: async () => [{ ma_khoan_dieu_chinh: "fee-1", loai_khoan: "PHI_PHAT_SINH", so_tien: 1000.49, ten_ly_do: "Phụ thu" }] },
-    "./occupancy.service": { countBillableOccupants: async () => 2, calculateWaterCharge: (price, count, ratio) => Math.round(Number(price) * count * ratio * 100) / 100 },
+    "./occupancy.service": { waterBreakdown: async () => ({ occupants: 2, unitPrice: 80000, total: Math.round(80000 * 2 * 2 / 31) }) },
     "../utils/billingPeriod.util": require("../src/utils/billingPeriod.util"),
     "../domain/billing.constants": require("../src/domain/billing.constants"),
     "../utils/billLine.util": require("../src/utils/billLine.util"),

@@ -196,7 +196,7 @@ async function resolveBuildingId(resourceType, id, transaction) {
     }
     case "meterReading": {
       const row = await ChiSoDien.findByPk(id, {
-        attributes: ["ma_chi_so", "ma_phong"],
+        attributes: ["ma_chi_so", "ma_phong", "nam", "thang", "da_xoa"],
         include: [{ model: PhongTro, as: "phongTro", attributes: ["ma_can"] }],
         transaction,
       });

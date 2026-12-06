@@ -25,4 +25,18 @@ function calculateWaterCharge(unitPrice, occupantCount, ratio = 1) {
   return Math.round(price * count * periodRatio * 100) / 100;
 }
 
-module.exports = { countBillableOccupants, calculateWaterCharge };
+async function waterBreakdown(contract, period) {
+  const { parsePeriod, daysInMonth, firstPeriodRatio } = require("../utils/billingPeriod.util");
+  const { year, month } = parsePeriod(period);
+  const monthDays = daysInMonth(year, month);
+  const [occupants, rates] = await Promise.all([
+    countBillableOccupants(contract.ma_hop_dong, { atDate: `${period}-${monthDays}` }),
+    require("./utilityRates.service").forPeriod(contract, period),
+  ]);
+  const ratio = firstPeriodRatio(contract.ngay_bat_dau, period);
+  const unitPrice = rates.don_gia_nuoc;
+  return { occupants, unitPrice, ratio, monthDays, billableDays: Math.round(ratio * monthDays),
+    total: Math.round(calculateWaterCharge(unitPrice, occupants, ratio)) };
+}
+
+module.exports = { countBillableOccupants, calculateWaterCharge, waterBreakdown };

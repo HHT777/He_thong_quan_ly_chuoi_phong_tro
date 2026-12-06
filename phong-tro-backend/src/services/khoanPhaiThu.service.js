@@ -52,6 +52,10 @@ class KhoanPhaiThuService {
         : await HopDong.findOne({ where: { ma_phong: data.ma_phong, ma_khach_thue: data.ma_khach_thue, trang_thai: { [Op.ne]: "DA_THANH_LY" } }, transaction, lock: transaction.LOCK.UPDATE });
       if (!contract) throw notFoundError();
       if (actorId) await assertOwned({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId }, "contract", contract.ma_hop_dong, { transaction });
+      if (data.waterUnitPrice !== undefined) {
+        const rates = await require("./utilityRates.service").forPeriod(contract, data.ky, transaction);
+        if (rates.don_gia_nuoc !== data.waterUnitPrice) throw { status: 409, code: "UTILITY_RATES_CHANGED", message: "Đơn giá nước đã thay đổi. Vui lòng xem trước phiếu lại." };
+      }
       if (await ThanhToan.findOne({ where: { ma_hop_dong: contract.ma_hop_dong, thang, nam, loai_thanh_toan: "DINH_KY" }, transaction })) throw { status: 409, code: "BILL_ALREADY_EXISTS", message: "Khoản phải thu của hợp đồng trong kỳ đã tồn tại" };
       if (data.meterSnapshot) {
         const snapshot = data.meterSnapshot;
@@ -62,9 +66,7 @@ class KhoanPhaiThuService {
           || !reading || reading.da_xoa || reading.trang_thai_xac_nhan !== "DA_XAC_NHAN"
           || Number(reading.chi_so_moi) !== snapshot.endReading || Number(reading.don_gia_ap_dung) !== snapshot.unitPrice)
           throw { status: 409, code: "METER_PREVIEW_STALE", message: "Chỉ số hoặc lần thay đồng hồ đã đổi; vui lòng xem lại phiếu trước khi lập" };
-        const actualPrevious = currentReplacement
-          ? await require("./meterReading.service").periodBaseline(contract.ma_phong, snapshot.period, transaction)
-          : await require("./meterReading.service").previousReading(contract.ma_phong, snapshot.period, transaction, reading.ngay_ghi_nhan);
+        const actualPrevious = await require("./meterReading.service").periodBaseline(contract.ma_phong, snapshot.period, transaction);
         const use = require("./meterReplacement.service").consumption(currentReplacement, actualPrevious, reading.chi_so_moi);
         if (actualPrevious !== snapshot.previous || Math.round(use.totalKwh * Number(reading.don_gia_ap_dung)) !== Number(data.tien_dien))
           throw { status: 409, code: "METER_PREVIEW_STALE", message: "Tiền điện đã đổi; vui lòng xem lại phiếu trước khi lập" };

@@ -10,6 +10,7 @@ const TYPE_LABELS = {
   PHIEU_THU: "Phiếu thu",
   CONG_NO: "Công nợ",
   THANH_TOAN: "Thanh toán",
+  CHI_SO_DIEN: "Chỉ số điện",
   THONG_BAO_CHU_TRO: "Thông báo",
   SU_CO: "Sự cố",
   SU_CO_MOI: "Sự cố",
@@ -47,6 +48,12 @@ function contractLabels(contracts = []) {
 }
 
 export function notificationTarget(row, contracts, role) {
+  if (row.loai_thong_bao === "CHI_SO_DIEN" && role === "CHU_TRO") {
+    const target = row.target;
+    return target?.verified === true && target.resourceType === "meterReading"
+      && /^\/operations\/meter-readings\?buildingId=[0-9a-f-]{36}&roomId=[0-9a-f-]{36}&period=\d{4}-(0[1-9]|1[0-2])$/i.test(target.route || "")
+      ? target.route : null;
+  }
   if (row.loai_thong_bao === "YEU_CAU_DAT_LAI_MAT_KHAU" && role === "CHU_TRO") {
     const target = row.target;
     return target?.verified === true && target.resourceType === "tenantAccount"

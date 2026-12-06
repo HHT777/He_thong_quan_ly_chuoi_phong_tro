@@ -1,7 +1,10 @@
 import { groupTabs, allowedTabs } from "../core/module-registry.js";
 import { defaultRoute, go } from "../core/router.js";
 import { logout } from "../core/session.js";
-import { escapeHtml } from "../shared/components/view.js";
+import { escapeHtml, openFormModal } from "../shared/components/view.js";
+import { showToast } from "../shared/components/toast.js";
+import { integerVnd } from "../core/idempotency.js";
+import { loadBuildingScope } from "../modules/residents-contracts/building-scope.js";
 import { icons } from "../shared/components/icons.js";
 import { api } from "../core/api.js";
 import { mountNotificationBell } from "./notification-bell.mjs";
@@ -203,6 +206,7 @@ export function mountShell(root, currentUser) {
               <button class="navbar-create-btn" id="createMenuBtn" type="button" aria-expanded="false" aria-controls="createMenu">${icons.plus(17)}<span>Tạo mới</span></button>
               <div class="navbar-create-menu" id="createMenu" hidden>
                 ${createShortcuts.map((item) => `<button type="button" class="navbar-create-item" data-create-route="${escapeHtml(item.tab.route)}">${escapeHtml(item.label)}</button>`).join("")}
+                <button type="button" class="navbar-create-item" data-utility-rates>Cập nhật đơn giá điện nước</button>
               </div>
             </div>` : ""}
           </div>
@@ -327,6 +331,48 @@ export function mountShell(root, currentUser) {
 
   const createButton = root.querySelector("#createMenuBtn");
   const createMenu = root.querySelector("#createMenu");
+  createMenu?.querySelector("[data-utility-rates]")?.addEventListener("click", async () => {
+    createMenu.hidden = true;
+    createButton.setAttribute("aria-expanded", "false");
+    try {
+      const { buildings, roomById } = await loadBuildingScope(api);
+      openFormModal({
+        title: "Cập nhật đơn giá điện nước",
+        fields: [
+          { name: "buildingId", label: "Căn trọ", required: true, options: [{ value: "", label: "Chọn căn" }, ...buildings.map(({ id, name }) => ({ value: id, label: name }))] },
+          { name: "roomId", label: "Phòng", options: [{ value: "", label: "Tất cả phòng trong căn" }] },
+          { name: "don_gia_dien", label: "Đơn giá điện (đ/kWh)", type: "number", min: 0, step: 1 },
+          { name: "don_gia_nuoc", label: "Đơn giá nước (đ/người/tháng)", type: "number", min: 0, step: 1 },
+          { name: "reason", label: "Lý do cập nhật", required: true },
+        ],
+        onOpen({ form }) {
+          const building = form.elements.buildingId;
+          const room = form.elements.roomId;
+          building.addEventListener("change", () => {
+            room.innerHTML = '<option value="">Tất cả phòng trong căn</option>' + [...roomById.values()]
+              .filter((entry) => String(entry.ma_can) === building.value)
+              .map((entry) => `<option value="${escapeHtml(entry.ma_phong)}">${escapeHtml(entry.so_phong)}</option>`).join("");
+          });
+        },
+        async submit(raw) {
+          const { buildingId, roomId, reason } = raw;
+          const payload = { buildingId, roomId, reason };
+          if (raw.don_gia_dien?.trim()) payload.don_gia_dien = integerVnd(raw.don_gia_dien, "Đơn giá điện");
+          if (raw.don_gia_nuoc?.trim()) payload.don_gia_nuoc = integerVnd(raw.don_gia_nuoc, "Đơn giá nước");
+          if (payload.don_gia_dien == null && payload.don_gia_nuoc == null) throw new Error("Chưa nhập đơn giá điện hoặc nước.");
+          const { data } = await api.post("/v1/utility-rates", payload).catch((error) => {
+            if (error.status === 404 && error.code !== "RESOURCE_NOT_FOUND") {
+              throw new Error("Máy chủ chưa hỗ trợ cập nhật đơn giá điện nước.");
+            }
+            throw error;
+          });
+          showToast(data.updated ? `Đã cập nhật ${data.updated} hợp đồng, áp dụng từ kỳ ${data.effectivePeriod}.` : "Không có hợp đồng phù hợp cần cập nhật.");
+        },
+      });
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  });
   createButton?.addEventListener("click", () => {
     createMenu.hidden = !createMenu.hidden;
     createButton.setAttribute("aria-expanded", String(!createMenu.hidden));

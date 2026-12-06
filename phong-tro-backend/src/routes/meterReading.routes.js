@@ -106,6 +106,9 @@ router.post("/meter-replacements", authorize("dienNuoc.write"), replacementUploa
 router.get("/meter-replacements", authorize("dienNuoc.read"), controller.listReplacements.bind(controller));
 router.get("/meter-replacements/:id/images/:kind", authorize("dienNuoc.read"), controller.replacementImage.bind(controller));
 router.get("/meter-readings", authorize("dienNuoc.read"), controller.list.bind(controller));
+router.get("/meter-readings/:readingId/history", authorize("dienNuoc.read"), controller.history.bind(controller));
+router.get("/meter-readings/:readingId/water", authorize("dienNuoc.read"), controller.water.bind(controller));
+router.post("/utility-rates", authorize("dienNuoc.write"), controller.updateUtilityRates.bind(controller));
 router.get("/meter-readings/:readingId", authorize("dienNuoc.read"), controller.detail.bind(controller));
 router.patch("/meter-readings/:readingId", authorize("dienNuoc.write"), controller.update.bind(controller));
 router.delete("/meter-readings/:readingId", authorize("dienNuoc.write"), controller.remove.bind(controller));

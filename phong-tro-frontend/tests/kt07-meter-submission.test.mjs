@@ -7,11 +7,11 @@ test("KT-07 context exposes one server period or empty state, escapes room names
   assert.match(html, /&lt;img/); assert.doesNotMatch(html, /<img|type="number"|deadline/); assert.match(html, /kỳ gửi muộn/);
   assert.match(contextMarkup({ room: {}, submissionWindowOpen: false }), /Chưa có kỳ nào cần gửi/);
 });
-test("KT-07 preview never offers manual fallback for unavailable OCR or a below-previous reading", () => {
+test("KT-07 preview offers correction after recognition and requires recognition first", () => {
   assert.ok(previewMarkup({ ocrStatus: "MANUAL_REQUIRED" }).includes(unavailable));
   assert.doesNotMatch(previewMarkup({ ocrStatus: "MANUAL_REQUIRED" }), /<input|nhập tay/);
   assert.match(previewMarkup({ ocrStatus: "RECOGNIZED", ocrValue: '<script>x</script>', canSubmit: false }), /&lt;script/);
-  assert.match(previewMarkup({ ocrStatus: "RECOGNIZED", ocrValue: "100", canSubmit: false }), /nhỏ hơn kỳ trước/);
+  assert.match(previewMarkup({ ocrStatus: "RECOGNIZED", ocrValue: "100", canSubmit: false }), /data-reading-value/);
   assert.match(previewMarkup({ ocrStatus: "RECOGNIZED", ocrValue: "00123", canSubmit: true }), /tối đa 5 số đầu[\s\S]*<output>00123<\/output>/);
 });
 test("KT-07 image validation follows server MIME and byte policy", () => {
@@ -19,11 +19,11 @@ test("KT-07 image validation follows server MIME and byte policy", () => {
   assert.doesNotThrow(() => validateImage({ type: "image/png", size: 1024 }, policy));
   for (const file of [null, { type: "image/gif", size: 10 }, { type: "image/png", size: 1025 }, { type: "image/png", size: 0 }]) assert.throws(() => validateImage(file, policy));
 });
-test("KT-07 tab submits only image token and server period, uses shared API and guards concurrent clicks", () => {
+test("KT-07 tab submits the image token and server period, uses shared API and guards concurrent clicks", () => {
   const source = readFileSync(new URL("../src/modules/tenant/tenant-meter.tab.js", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /readingValue|type="number"|name="period"|renderFormPage|\bfetch\(/);
+  assert.doesNotMatch(source, /name="period"|renderFormPage|\bfetch\(/);
   assert.match(source, /postForm\("\/v1\/me\/meter-reading-ocr-previews"/);
-  assert.match(source, /uploadToken: preview.uploadToken/); assert.match(source, /if \(busy \|\| !preview\?\.canSubmit\) return/);
+  assert.match(source, /uploadToken: preview.uploadToken/); assert.match(source, /if \(busy \|\| readingValue == null\) return/);
   assert.match(source, /error.status !== 401/); assert.match(source, /URL.revokeObjectURL/);
 });
 
@@ -108,7 +108,7 @@ test("KT-07 preview fills both frame dimensions with contain, ellipsizes filenam
   assert.doesNotMatch(css, /object-fit:\s*cover/);
   assert.match(css, /background: var\(--bg-subtle\)/); assert.match(css, /border-radius: var\(--radius-md\)/);
   assert.match(css, /text-overflow: ellipsis/); assert.match(css, /white-space: nowrap/); assert.match(css, /margin: var\(--space-3\)/);
-  assert.match(css, /@media \(max-width: 640px\)/); assert.match(css, /height: clamp\(280px, 60vh, 480px\)/);
+  assert.match(css, /@container \(max-width: 640px\)/); assert.match(css, /height: clamp\(280px, 60vh, 480px\)/);
   const html = captureMarkup(initial()); assert.ok(html.indexOf("meter-capture__controls") < html.indexOf("tenant-meter-preview"));
   assert.doesNotMatch(html, /type="number"/); assert.match(html, /data-enlarge.*Phóng to ảnh công tơ/);
 });
@@ -144,10 +144,15 @@ test("KT-07 UI recognizes and submits signed preview once, shows pending badge a
   assert.equal(h.calls.preview.length, 1); assert.equal(h.element("choose").disabled, true); assert.equal(h.element("preview")["aria-busy"], "true");
   assert.match(h.element("preview-result").textContent, /Đang nhận dạng/); release(recognized()); await pending;
   assert.match(h.element("preview-result").innerHTML, /Nhận dạng thành công/); assert.equal(h.element("submit").disabled, false);
+  const reading = h.element("preview-result").querySelector("[data-reading-value]");
+  reading.value = "150.5"; reading.oninput();
+  assert.equal(h.element("submit").disabled, true);
+  reading.value = "145"; reading.oninput();
+  assert.equal(h.element("submit").disabled, false);
   let finish; h.api.post = async (...args) => { h.calls.submit.push(args); return new Promise((resolve) => { finish = resolve; }); };
   const sending = h.element("submit").click(); await h.element("submit").click();
   assert.equal(h.calls.submit.length, 1); assert.equal(h.element("submit")["aria-busy"], "true");
-  assert.deepEqual(h.calls.submit[0][1], { period: "2026-10", uploadToken: "signed-preview" });
+  assert.deepEqual(h.calls.submit[0][1], { period: "2026-10", uploadToken: "signed-preview", readingValue: 145 });
   finish({ data: { status: "CHO_XAC_NHAN" } }); await sending;
   assert.match(h.element("context").innerHTML, /Chờ xác nhận/); assert.match(h.element("message").textContent, /Đã gửi chỉ số/);
   assert.equal(h.element("submit").disabled, true); assert.equal(h.element("choose").disabled, false); assert.deepEqual(h.revoked, ["blob:meter-1"]);

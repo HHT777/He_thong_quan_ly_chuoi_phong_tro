@@ -15,10 +15,20 @@ const safeHistory = (item) => {
   const before = parse(row.truoc_json);
   const afterEnvelope = parse(row.sau_json);
   const after = parse(afterEnvelope.contract || afterEnvelope);
-  const type = item.type === "CHANGE" ? ({ CREATE: "Tạo hợp đồng", UPDATE: "Sửa hợp đồng", LIQUIDATE: "Thanh lý" }[afterEnvelope.action] || "Sửa hợp đồng") : ({ RENEWAL: "Gia hạn", ROOM_TRANSFER: "Chuyển phòng" }[item.type] || "Lịch sử");
-  const keys = ["ngay_bat_dau", "ngay_ket_thuc", "gia_thue", "trang_thai", "don_gia_dien", "don_gia_nuoc"];
-  const detail = item.type === "CHANGE" ? keys.filter((key) => before[key] !== after[key] && (before[key] != null || after[key] != null)).map((key) => `${key}: ${before[key] ?? "—"} → ${after[key] ?? "—"}`).join(" · ") : item.type === "RENEWAL" ? `${row.ngay_ket_thuc_cu} → ${row.ngay_ket_thuc_moi} (${row.so_thang} tháng)` : `Phòng cũ → phòng mới (${row.ngay_chuyen})`;
-  return { type, date: date(item.occurredAt), detail };
+  const type = item.type === "CHANGE" ? ({ CREATE: "Tạo hợp đồng", UPDATE: "Sửa hợp đồng", UTILITY_RATES: "Cập nhật đơn giá điện nước", LIQUIDATE: "Thanh lý" }[afterEnvelope.action] || "Sửa hợp đồng") : ({ RENEWAL: "Gia hạn", ROOM_TRANSFER: "Chuyển phòng" }[item.type] || "Lịch sử");
+  const fields = {
+    ngay_bat_dau: ["Ngày bắt đầu", date], ngay_ket_thuc: ["Ngày kết thúc", date],
+    gia_thue: ["Giá thuê", money], trang_thai: ["Trạng thái", statusLabel],
+    don_gia_dien: ["Đơn giá điện", (v) => `${money(v)}/kWh`],
+    don_gia_nuoc: ["Đơn giá nước", (v) => `${money(v)}/người/tháng`],
+  };
+  const details = item.type === "CHANGE" ? Object.entries(fields)
+    .filter(([key]) => String(before[key] ?? "") !== String(after[key] ?? ""))
+    .map(([key, [label, format]]) => `${label}: ${after[key] == null ? "—" : format(after[key])}${before[key] == null ? "" : ` (trước: ${format(before[key])})`}`)
+    : [item.type === "RENEWAL" ? `Ngày kết thúc mới: ${date(row.ngay_ket_thuc_moi)} (trước: ${date(row.ngay_ket_thuc_cu)}, gia hạn ${row.so_thang} tháng)` : `Chuyển phòng ngày ${date(row.ngay_chuyen)}`];
+  if (after.effectivePeriod) details.push(`Áp dụng từ kỳ ${after.effectivePeriod}`);
+  if (row.ly_do) details.push(`Lý do: ${row.ly_do}`);
+  return { type, date: date(item.occurredAt), details };
 };
 const numericContractValues = (raw) => ({
   ...raw,
@@ -92,7 +102,7 @@ async function openContractDetail(context, row) {
       const result = await context.api.get(`/hop-dong/${encodeURIComponent(row.ma_hop_dong)}/history`);
       if (!overlay.isConnected) return;
       const entries = (result.data || []).map(safeHistory);
-      history.innerHTML = entries.map((item) => `<div class="contract-history-item"><strong>${escapeHtml(item.type)}</strong><time>${escapeHtml(item.date)}</time><p>${escapeHtml(item.detail)}</p></div>`).join("") || "Chưa có lịch sử.";
+      history.innerHTML = entries.map((item) => `<div class="contract-history-item"><strong>${escapeHtml(item.type)}</strong><time>${escapeHtml(item.date)}</time>${item.details.map((detail) => `<p>${escapeHtml(detail)}</p>`).join("")}</div>`).join("") || "Chưa có lịch sử.";
     } catch (error) {
       if (overlay.isConnected) history.textContent = `Không tải được lịch sử: ${error.message}`;
     }

@@ -197,6 +197,13 @@ class HopDongService {
       const hopDong = await HopDong.findByPk(maHopDong, { transaction, lock: transaction.LOCK.UPDATE });
       await assertOwned(ownerUser(actorId), "contract", maHopDong, { transaction });
       if (!hopDong) throw { status: 404, message: "Hợp đồng không tồn tại" };
+      for (const field of ["don_gia_dien", "don_gia_nuoc"]) {
+        if (patch[field] === undefined) continue;
+        if (Number(patch[field]) !== Number(hopDong[field])) {
+          throw { status: 422, code: "USE_UTILITY_RATE_UPDATE", message: "Dùng chức năng Cập nhật đơn giá điện nước để chọn phạm vi và lưu mốc áp dụng." };
+        }
+        delete patch[field];
+      }
       const before = hopDong.get({ plain: true });
       await hopDong.update(patch, { transaction });
       await lifecycle.recordChange({ contract: hopDong, before, after: hopDong, reason, actorId, transaction, action: patch.trang_thai === "DA_THANH_LY" ? "LIQUIDATED" : "UPDATED" });

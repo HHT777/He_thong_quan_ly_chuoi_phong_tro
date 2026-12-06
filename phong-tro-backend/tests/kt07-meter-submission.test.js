@@ -45,7 +45,7 @@ test("KT-07 no eligible period closes context without a fabricated deadline", as
 test("KT-07 manual input is rejected before a transaction or any database read", async (t) => {
   t.mock.method(models.HopDong, "findOne", async () => assert.fail("manual payload must not read DB"));
   t.mock.method(sequelize, "transaction", async () => assert.fail("manual payload must not start transaction"));
-  await assert.rejects(service.submit("tenant-a", { readingValue: 150, period: "2026-10" }, "actor-a"), { status: 400, code: "TENANT_MANUAL_READING_FORBIDDEN" });
+  await assert.rejects(service.submit("tenant-a", { readingValue: 150, period: "2026-10" }, "actor-a"), { status: 400, code: "OCR_UPLOAD_REQUIRED" });
 });
 test("KT-07 token must bind actor tenant contract room period and recognized OCR number", async (t) => {
   fixture(t); t.mock.method(fs, "existsSync", () => true);

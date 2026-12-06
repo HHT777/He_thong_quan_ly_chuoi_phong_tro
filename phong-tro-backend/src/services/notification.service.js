@@ -45,6 +45,20 @@ async function ownerInboxItem(user, row) {
 }
 async function dto(user, row) {
   let target = null;
+  if (user.vai_tro === "CHU_TRO" && row.loai_thong_bao === "CHI_SO_DIEN") {
+    const readingId = /^TENANT_METER:([0-9a-f-]{36}):/i.exec(row.khoa_su_kien || "")?.[1];
+    if (readingId) {
+      try {
+        const reading = await assertOwned(user, "meterReading", readingId);
+        const buildingId = reading.phongTro?.ma_can;
+        if (!reading.da_xoa && buildingId) {
+          const period = `${reading.nam}-${String(reading.thang).padStart(2, "0")}`;
+          const params = new URLSearchParams({ buildingId, roomId: reading.ma_phong, period });
+          target = { route: `/operations/meter-readings?${params}`, resourceType: "meterReading", verified: true };
+        }
+      } catch (error) { if (![403, 404].includes(error.status)) throw error; }
+    }
+  }
   const incidentTypes = ["SU_CO", "SU_CO_MOI", "KET_QUA_SU_CO"];
   const eventIncidentId = incidentTypes.includes(row.loai_thong_bao)
     ? /^(?:SU_CO|SU_CO_MOI|KET_QUA_SU_CO):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(String(row.khoa_su_kien || ""))?.[1]

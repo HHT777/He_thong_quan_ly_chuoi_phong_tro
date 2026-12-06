@@ -60,11 +60,17 @@ function parsePeriod(period) {
   if (!match) throw { status: 400, code: "INVALID_PERIOD", message: "Kỳ phải có định dạng YYYY-MM" };
   return { nam: Number(match[1]), thang: Number(match[2]) };
 }
+function reviewVersion(row) {
+  const values = [row.ma_chi_so, Number(row.chi_so_moi), row.anh_cong_to_url, row.ngay_ghi_nhan];
+  return "meter-" + crypto.createHash("sha256").update(JSON.stringify(values)).digest("hex");
+}
+
 function toDto(row) {
   const plain = row.get ? row.get({ plain: true }) : row;
   const room = plain.phongTro || {};
   return {
     id: plain.ma_chi_so,
+    version: reviewVersion(plain),
     period: `${plain.nam}-${String(plain.thang).padStart(2, "0")}`,
     room: { id: room.ma_phong || plain.ma_phong, code: room.so_phong || null, buildingId: room.ma_can || null, buildingName: room.canTro?.ten_can || null },
     previousReading: plain.previousReading ?? null,
@@ -116,17 +122,21 @@ async function previousReading(roomId, period, transaction, beforeDate) {
   });
   return requirePreviousReading(row, period, roomId);
 }
-async function periodBaseline(roomId, period, transaction) {
+async function periodBaseline(roomId, period, transaction, { includeOpening = true } = {}) {
   const { nam, thang } = parsePeriod(period);
   const row = await ChiSoDien.findOne({ where: { ma_phong: roomId, da_xoa: false, trang_thai_xac_nhan: "DA_XAC_NHAN",
     [Op.or]: [{ nam: { [Op.lt]: nam } }, { nam, thang: { [Op.lt]: thang } },
-      { nam, thang, loai_chi_so: "DAU_HOP_DONG" }] },
+      ...(includeOpening ? [{ nam, thang, loai_chi_so: "DAU_HOP_DONG" }] : [])] },
   order: [["nam", "DESC"], ["thang", "DESC"], ["ngay_ghi_nhan", "DESC"], ["ma_chi_so", "DESC"]], transaction });
   return requirePreviousReading(row, period, roomId);
 }
 async function submissionMinimum(roomId, period, transaction) {
   const replacement = await meterReplacement.find(roomId, period, transaction);
   return replacement ? Number(replacement.chi_so_dau_moi) : previousReading(roomId, period, transaction);
+}
+async function editingMinimum(roomId, period, transaction) {
+  const replacement = await meterReplacement.find(roomId, period, transaction);
+  return replacement ? Number(replacement.chi_so_dau_moi) : periodBaseline(roomId, period, transaction);
 }
 const tenantError = (status, code, message) => Object.assign(new Error(message), { status, code });
 const monthKey = (period) => { const { nam, thang } = parsePeriod(period); return nam * 12 + thang - 1; };
@@ -237,7 +247,6 @@ async function tenantPreview(tenantId, requested, file, roomId, actorId) {
     suggestedReading: ocr.numericValue, previousReading: previous.value, canSubmit: ocr.status === "RECOGNIZED" && Number.isSafeInteger(ocr.numericValue) && ocr.numericValue >= previous.value, warnings };
 }
 async function submit(tenantId, payload, actorId, uploadContext = getUploadContext()) {
-  if (Object.hasOwn(payload, "readingValue")) throw tenantError(400, "TENANT_MANUAL_READING_FORBIDDEN", "Khách thuê chỉ được gửi chỉ số qua ảnh/OCR");
   if (!payload.uploadToken) throw tenantError(400, "OCR_UPLOAD_REQUIRED", "Vui lòng nhận dạng ảnh trước khi gửi");
   // Verify actor before querying the contract; period/contract/room are checked again below.
   const encoded = String(payload.uploadToken).split(".")[0];
@@ -245,8 +254,12 @@ async function submit(tenantId, payload, actorId, uploadContext = getUploadConte
   try { tokenPeriod = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")).period; } catch (_) { throw tenantError(422, "UPLOAD_TOKEN_EXPIRED", "Preview không hợp lệ"); }
   const preview = verifyUploadToken(payload.uploadToken, actorId, tenantId, tokenPeriod, Date.now(), uploadContext);
   if (payload.period != null && payload.period !== preview.period) throw tenantError(409, "TENANT_READING_PERIOD_MISMATCH", "Kỳ không khớp preview");
-  const value = Number(preview.ocrValue);
-  if (preview.ocrStatus !== "RECOGNIZED" || !/^\d+$/.test(preview.ocrValue || "") || !Number.isSafeInteger(value)) throw tenantError(400, "OCR_RECOGNITION_REQUIRED", "Hiện chưa gửi được chỉ số, vui lòng liên hệ Chủ trọ");
+  const ocrValue = Number(preview.ocrValue);
+  if (preview.ocrStatus !== "RECOGNIZED" || !/^\d+$/.test(preview.ocrValue || "") || !Number.isSafeInteger(ocrValue)) throw tenantError(400, "OCR_RECOGNITION_REQUIRED", "Hiện chưa gửi được chỉ số, vui lòng liên hệ Chủ trọ");
+  const value = Object.hasOwn(payload, "readingValue") ? payload.readingValue : ocrValue;
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw tenantError(422, "INVALID_READING", "Chỉ số điện phải là số nguyên không âm.");
+  }
   if (!uploadContext.exists(preview.filePath)) throw tenantError(422, "UPLOAD_TOKEN_EXPIRED", "Ảnh preview đã hết hạn");
   try {
     return await sequelize.transaction(async (transaction) => {
@@ -260,10 +273,11 @@ async function submit(tenantId, payload, actorId, uploadContext = getUploadConte
       const existing = await ChiSoDien.findOne({ where: { ma_phong: contract.ma_phong, ...parsed, loai_chi_so: "DINH_KY" }, transaction, lock: transaction.LOCK.UPDATE });
       if (existing?.trang_thai_xac_nhan === "DA_XAC_NHAN") throw tenantError(409, "READING_ALREADY_CONFIRMED", "Kỳ này đã được xác nhận");
       if (existing && existing.anh_cong_to_url === preview.filePath && Number(existing.chi_so_moi) === value) return { ...toDto(await existing.reload({ include, transaction })), previousReading: previous.value };
+      const rates = await require("./utilityRates.service").forPeriod(contract, period, transaction);
       const values = { ...parsed, ma_phong: contract.ma_phong, loai_chi_so: "DINH_KY", khoa_nghiep_vu: `DINH_KY:${period}`, chi_so_moi: value,
-        anh_cong_to_url: preview.filePath, don_gia_ap_dung: contract.don_gia_dien, trang_thai_xac_nhan: "CHO_XAC_NHAN", ngay_ghi_nhan: new Date(), nguoi_ghi_nhan_id: actorId, da_xoa: false };
+        anh_cong_to_url: preview.filePath, don_gia_ap_dung: rates.don_gia_dien, trang_thai_xac_nhan: "CHO_XAC_NHAN", ngay_ghi_nhan: new Date(), nguoi_ghi_nhan_id: actorId, da_xoa: false };
       const row = existing ? await existing.update(values, { transaction }) : await ChiSoDien.create(values, { transaction });
-      await writeAuditLog({ transaction, actorId, action: "TENANT_METER_READING_SUBMITTED", entityType: "ChiSoDien", entityId: row.ma_chi_so, after: { period, value } });
+      await writeAuditLog({ transaction, actorId, action: "TENANT_METER_READING_SUBMITTED", entityType: "ChiSoDien", entityId: row.ma_chi_so, after: { period, value, ocrValue } });
       const recipient = await getLandlordAccountForRoom(contract.ma_phong, transaction);
       if (recipient) await require("./notification.service").createIdempotent({ ma_tai_khoan: recipient, loai_thong_bao: "CHI_SO_DIEN", noi_dung: `Có chỉ số điện kỳ ${period} cần kiểm tra`,
         khoa_su_kien: `TENANT_METER:${row.ma_chi_so}:${path.basename(preview.filePath)}`, da_doc: false, thoi_diem_tao: new Date() }, { transaction });
@@ -283,19 +297,21 @@ async function submitForLandlord(payload, actorId, uploadContext = getUploadCont
   await assertOwned(owner, "room", preview.roomId);
   const value = Number(payload.readingValue);
   if (!Number.isInteger(value) || value < 0) throw { status: 422, code: "INVALID_READING", message: "Chỉ số điện phải là số nguyên không âm" };
-  const contract = await HopDong.findOne({ where: { ma_phong: preview.roomId, trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN"] } }, order: [["ngay_bat_dau", "DESC"]] });
-  if (!contract) throw { status: 404, code: "ACTIVE_CONTRACT_NOT_FOUND", message: "Phòng chưa có hợp đồng hiệu lực" };
   return sequelize.transaction(async (transaction) => {
+    const contract = await HopDong.findOne({ where: { ma_phong: preview.roomId, trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN"] } },
+      order: [["ngay_bat_dau", "DESC"]], transaction, lock: transaction.LOCK.UPDATE });
+    if (!contract) throw { status: 404, code: "ACTIVE_CONTRACT_NOT_FOUND", message: "Phòng chưa có hợp đồng hiệu lực" };
     await assertOwned(owner, "room", preview.roomId, { transaction });
     const previous = await submissionMinimum(contract.ma_phong, payload.period, transaction);
     if (value < previous) throw { status: 400, code: "READING_BELOW_PREVIOUS", message: "Chỉ số điện không được nhỏ hơn kỳ trước", details: { previousReading: previous } };
-    const existing = await ChiSoDien.findOne({ where: { ma_phong: contract.ma_phong, ...parsed }, transaction, lock: transaction.LOCK.UPDATE });
+    const existing = await ChiSoDien.findOne({ where: { ma_phong: contract.ma_phong, ...parsed, loai_chi_so: "DINH_KY" }, transaction, lock: transaction.LOCK.UPDATE });
     if (existing?.trang_thai_xac_nhan === "DA_XAC_NHAN") throw { status: 409, code: "READING_ALREADY_CONFIRMED", message: "Kỳ này đã được xác nhận" };
-    const values = { ...parsed, ma_phong: contract.ma_phong, loai_chi_so: "DINH_KY", khoa_nghiep_vu: `DINH_KY:${parsed.nam}-${String(parsed.thang).padStart(2, "0")}`, chi_so_moi: value, anh_cong_to_url: preview.filePath || existing?.anh_cong_to_url || null, don_gia_ap_dung: contract.don_gia_dien, trang_thai_xac_nhan: "DA_XAC_NHAN", ngay_ghi_nhan: new Date(), nguoi_ghi_nhan_id: actorId, nguoi_xac_nhan_id: actorId, ngay_xac_nhan: new Date(), da_xoa: false };
+    const rates = await require("./utilityRates.service").forPeriod(contract, payload.period, transaction);
+    const values = { ...parsed, ma_phong: contract.ma_phong, loai_chi_so: "DINH_KY", khoa_nghiep_vu: `DINH_KY:${parsed.nam}-${String(parsed.thang).padStart(2, "0")}`, chi_so_moi: value, anh_cong_to_url: preview.filePath || existing?.anh_cong_to_url || null, don_gia_ap_dung: rates.don_gia_dien, trang_thai_xac_nhan: "DA_XAC_NHAN", ngay_ghi_nhan: new Date(), nguoi_ghi_nhan_id: actorId, nguoi_xac_nhan_id: actorId, ngay_xac_nhan: new Date(), da_xoa: false };
     const row = existing ? await existing.update(values, { transaction }) : await ChiSoDien.create(values, { transaction });
     await writeAuditLog({ transaction, actorId, action: "METER_READING_MANUAL_CREATED", entityType: "ChiSoDien", entityId: row.ma_chi_so, after: { value, period: payload.period, source: "LANDLORD_OCR" } });
     const result = toDto(await row.reload({ include, transaction })); result.previousReading = previous; return result;
   });
 }
 
-module.exports = { parsePeriod, toDto, include, getContext, createPreview, findReading, submit, submitForLandlord, tenantContract, requirePreviousReading, previousReading, periodBaseline, submissionMinimum, signUploadPayload, verifyUploadToken, cleanupExpiredUploads, callOcr, tenantSelection, tenantPrevious };
+module.exports = { parsePeriod, toDto, reviewVersion, include, getContext, createPreview, findReading, submit, submitForLandlord, tenantContract, requirePreviousReading, previousReading, periodBaseline, submissionMinimum, editingMinimum, signUploadPayload, verifyUploadToken, cleanupExpiredUploads, callOcr, tenantSelection, tenantPrevious };

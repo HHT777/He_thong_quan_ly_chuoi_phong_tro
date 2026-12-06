@@ -5,7 +5,7 @@ const billService = require("./khoanPhaiThu.service");
 const meterReadingService = require("./meterReading.service");
 const meterReplacementService = require("./meterReplacement.service");
 const adjustmentDefinitionService = require("./billingAdjustmentDefinition.service");
-const { countBillableOccupants, calculateWaterCharge } = require("./occupancy.service");
+const { waterBreakdown, calculateWaterCharge } = require("./occupancy.service");
 const { firstPeriodRatio, prorateMonthlyAmount, parsePeriod, daysInMonth } = require("../utils/billingPeriod.util");
 const { BILL_LINE_TYPES } = require("../domain/billing.constants");
 const { sumSignedLineAmounts } = require("../utils/billLine.util");
@@ -22,11 +22,9 @@ async function buildPreview(contract, period) {
   });
   if (!firstPeriod && !meter) throw Object.assign(new Error("Phòng chưa có chỉ số điện kỳ trước đã xác nhận"), { status: 422, code: "MISSING_CONFIRMED_METER" });
   const replacement = firstPeriod ? null : await meterReplacementService.find(contract.ma_phong, meterPeriod);
-  const [previous, occupantCount, definitions] = await Promise.all([
-    firstPeriod ? Promise.resolve(0) : replacement
-      ? meterReadingService.periodBaseline(contract.ma_phong, meterPeriod)
-      : meterReadingService.previousReading(contract.ma_phong, meterPeriod, undefined, meter.ngay_ghi_nhan),
-    countBillableOccupants(contract.ma_hop_dong, { atDate: `${period}-${String(daysInMonth(year, month)).padStart(2, "0")}` }),
+  const [previous, waterDetails, definitions] = await Promise.all([
+    firstPeriod ? Promise.resolve(0) : meterReadingService.periodBaseline(contract.ma_phong, meterPeriod),
+    waterBreakdown(contract, period),
     adjustmentDefinitionService.applicable(contract.ma_hop_dong, period),
   ]);
   const electricUse = firstPeriod ? { totalKwh: 0 } : meterReplacementService.consumption(replacement, previous, meter.chi_so_moi);
@@ -34,7 +32,7 @@ async function buildPreview(contract, period) {
   if (!Number.isFinite(electricity) || electricity < 0) throw Object.assign(new Error("Sản lượng điện của kỳ không hợp lệ"), { status: 422, code: "INVALID_ELECTRICITY_AMOUNT" });
   const ratio = firstPeriodRatio(contract.ngay_bat_dau, period);
   const rent = prorateMonthlyAmount(contract.gia_thue, ratio);
-  const water = Math.round(calculateWaterCharge(contract.don_gia_nuoc, occupantCount, ratio));
+  const { occupants: occupantCount, unitPrice: waterUnitPrice, total: water } = waterDetails;
   const serviceFee = prorateMonthlyAmount(contract.phi_dich_vu, ratio);
   const adjustments = definitions.map((row) => ({ id: row.ma_khoan_dieu_chinh, type: row.loai_khoan, amount: Math.round(Number(row.so_tien)), description: row.ten_ly_do }));
   const periodDays = ratio < 1 ? `; ${Math.round(ratio * daysInMonth(year, month))}/${daysInMonth(year, month)} ngày` : "";
@@ -43,7 +41,7 @@ async function buildPreview(contract, period) {
     electricity: firstPeriod ? "Kỳ đầu hợp đồng: 0 đ" : replacement
       ? `${electricUse.oldKwh} kWh đồng hồ cũ + ${electricUse.newKwh} kWh đồng hồ mới = ${electricUse.totalKwh} kWh × ${Number(meter.don_gia_ap_dung).toLocaleString("vi-VN")} đ/kWh`
       : `${electricUse.totalKwh} kWh × ${Number(meter.don_gia_ap_dung).toLocaleString("vi-VN")} đ/kWh`,
-    water: `${occupantCount} người × ${Number(contract.don_gia_nuoc).toLocaleString("vi-VN")} đ/người${periodDays}`,
+    water: `${occupantCount} người × ${waterUnitPrice.toLocaleString("vi-VN")} đ/người${periodDays}`,
     serviceFee: `Theo hợp đồng ${Number(contract.phi_dich_vu).toLocaleString("vi-VN")} đ/tháng${periodDays}`,
   };
   const lines = [
@@ -61,7 +59,7 @@ async function buildPreview(contract, period) {
     contractId: contract.ma_hop_dong, roomId: contract.ma_phong, period, ratio, occupantCount,
     meterSnapshot: firstPeriod ? null : { period: meterPeriod, readingId: meter.ma_chi_so, replacementId: replacement?.ma_thay_dong_ho || null,
       previous, endReading: Number(meter.chi_so_moi), unitPrice: Number(meter.don_gia_ap_dung) },
-    components: { rent, electricity, water, serviceFee }, adjustments, lineDescriptions, lines, total: sumSignedLineAmounts(lines),
+    waterUnitPrice, components: { rent, electricity, water, serviceFee }, adjustments, lineDescriptions, lines, total: sumSignedLineAmounts(lines),
   };
 }
 
@@ -114,6 +112,7 @@ async function generate(period, actorId, contractIds, buildingIds) {
         tien_nuoc: item.components.water, phi_dich_vu: item.components.serviceFee,
         phi_phat_sinh: 0, khoan_giam_tru: 0, adjustments: item.adjustments, lineDescriptions: item.lineDescriptions,
         meterSnapshot: item.meterSnapshot,
+        waterUnitPrice: item.waterUnitPrice,
         tong_phai_thanh_toan: item.total,
       }, actorId));
     } catch (error) {

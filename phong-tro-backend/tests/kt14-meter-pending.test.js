@@ -5,6 +5,35 @@ const sequelize = require("../src/config/database");
 const controller = require("../src/controllers/meterReading.controller");
 const meterService = require("../src/services/meterReading.service");
 const replacement = require("../src/services/meterReplacement.service");
+const utilityRates = require("../src/services/utilityRates.service");
+
+test("utility rate updates preserve the previous month's prices even after multiple edits for the same effective month", async (t) => {
+  const oldRates = { don_gia_dien: 3500, don_gia_nuoc: 80000 };
+  const contract = { ma_hop_dong: "contract", don_gia_dien: 4100, don_gia_nuoc: 100000 };
+  t.mock.method(models.LichSuSuaHopDong, "findAll", async () => [
+    { truoc_json: { don_gia_dien: 4000, don_gia_nuoc: 90000 }, sau_json: { action: "UTILITY_RATES", contract: { effectivePeriod: "2027-01", priorPeriodRates: oldRates } } },
+    { truoc_json: oldRates, sau_json: { action: "UTILITY_RATES", contract: { effectivePeriod: "2027-01", priorPeriodRates: oldRates } } },
+  ]);
+  assert.deepEqual(await utilityRates.forPeriod(contract, "2026-12"), oldRates);
+  assert.deepEqual(await utilityRates.forPeriod(contract, "2027-01"), { don_gia_dien: 4100, don_gia_nuoc: 100000 });
+});
+
+test("water-only update preserves electricity and does not check for electrical readings", async (t) => {
+  t.mock.method(sequelize, "transaction", async (callback) => callback({ LOCK: { UPDATE: "UPDATE" } }));
+  t.mock.method(models.ChuTro, "findOne", async () => ({ ma_chu_tro: "owner" }));
+  t.mock.method(models.CanTro, "findByPk", async () => ({ ma_can: "building", ma_chu_tro: "owner" }));
+  t.mock.method(models.PhongTro, "findAll", async () => [{ ma_phong: "room" }]);
+  t.mock.method(models.LichSuSuaHopDong, "findAll", async () => []);
+  t.mock.method(models.LichSuSuaHopDong, "create", async () => ({}));
+  t.mock.method(models.AuditLog, "create", async () => ({}));
+  t.mock.method(models.ThanhToan, "findOne", async () => null);
+  t.mock.method(models.ChiSoDien, "findOne", async () => assert.fail("water-only update should not check the electrical reading"));
+  const contract = { ma_hop_dong: "contract", ma_phong: "room", don_gia_dien: 3500, don_gia_nuoc: 80000,
+    async update(patch) { assert.deepEqual(patch, { don_gia_nuoc: 100000 }); Object.assign(this, patch); } };
+  t.mock.method(models.HopDong, "findAll", async () => [contract]);
+  assert.equal((await utilityRates.update(user, { buildingId: "building", don_gia_nuoc: 100000, reason: "New price" })).updated, 1);
+  assert.equal(contract.don_gia_dien, 3500);
+});
 
 const user = { vai_tro: "CHU_TRO", ma_tai_khoan: "owner-account" };
 
@@ -12,16 +41,21 @@ function setup(t, lockedStatus = "DA_XAC_NHAN") {
   t.mock.method(sequelize, "transaction", async (callback) => callback({ LOCK: { UPDATE: "UPDATE" } }));
   t.mock.method(models.ChuTro, "findOne", async () => ({ ma_chu_tro: "owner" }));
   t.mock.method(models.CanTro, "findAll", async () => [{ ma_can: "building" }]);
-  t.mock.method(meterService, "previousReading", async () => 0);
-  t.mock.method(models.LichSuChinhSuaChiSoDien, "create", async () => assert.fail("confirmed reading must not create edit history"));
+  t.mock.method(meterService, "editingMinimum", async () => 10);
+  const changes = [];
+  t.mock.method(models.LichSuChinhSuaChiSoDien, "create", async (value) => { changes.push(value); });
+  t.mock.method(models.AuditLog, "create", async () => ({}));
   let writes = 0;
+  let value = 15;
   t.mock.method(models.ChiSoDien, "findByPk", async (id, options) => {
     if (id !== "reading") return null;
-    if (!options?.lock) return { ma_chi_so: id, ma_phong: "room", phongTro: { ma_can: "building" } };
-    return { ma_chi_so: id, ma_phong: "room", trang_thai_xac_nhan: lockedStatus,
-      da_xoa: lockedStatus === "DELETED", update() { writes += 1; assert.fail("confirmed or deleted reading must not be written"); } };
+    if (!options?.lock) return { ma_chi_so: id, ma_phong: "room", nam: 2026, thang: 10, chi_so_moi: value, phongTro: { ma_can: "building" } };
+    return { ma_chi_so: id, ma_phong: "room", nam: 2026, thang: 10, chi_so_moi: value, trang_thai_xac_nhan: lockedStatus,
+      da_xoa: lockedStatus === "DELETED", update(next) { writes += 1; if (lockedStatus === "DELETED") assert.fail("deleted reading must not be written"); value = next.chi_so_moi; } };
   });
-  return () => writes;
+  const count = () => writes;
+  count.changes = changes;
+  return count;
 }
 
 async function invoke(method, body) {
@@ -34,11 +68,14 @@ async function invoke(method, body) {
   return result;
 }
 
-test("pending meter edit and delete reject a reading confirmed after the initial lookup", async (t) => {
+test("confirmed meter reading can be corrected with before/after history but cannot be deleted", async (t) => {
   const writes = setup(t);
-  assert.equal((await invoke("update", { readingValue: 20, reason: "Ảnh mờ" })).code, "READING_ALREADY_CONFIRMED");
+  const updated = await invoke("update", { readingValue: 20, reason: "Ảnh mờ" });
+  assert.equal(updated.readingValue, 20);
+  assert.deepEqual(writes.changes.map(({ chi_so_cu, chi_so_moi, ly_do, nguoi_sua_id }) => ({ chi_so_cu, chi_so_moi, ly_do, nguoi_sua_id })),
+    [{ chi_so_cu: 15, chi_so_moi: 20, ly_do: "Ảnh mờ", nguoi_sua_id: "owner-account" }]);
   assert.equal((await invoke("remove", { reason: "Gửi nhầm" })).code, "CONFIRMED_READING_CANNOT_BE_DELETED");
-  assert.equal(writes(), 0);
+  assert.equal(writes(), 1);
 });
 
 test("deleted meter reading cannot be edited, deleted again or confirmed", async (t) => {
@@ -47,6 +84,38 @@ test("deleted meter reading cannot be edited, deleted again or confirmed", async
   assert.equal((await invoke("remove", { reason: "Gửi nhầm" })).code, "RESOURCE_NOT_FOUND");
   assert.equal((await invoke("confirm", {})).code, "RESOURCE_NOT_FOUND");
   assert.equal(writes(), 0);
+});
+
+test("owner records a room reading without an OCR image and still checks the previous reading", async (t) => {
+  t.mock.method(sequelize, "transaction", async (callback) => callback({ LOCK: { UPDATE: "UPDATE" } }));
+  t.mock.method(models.ChuTro, "findOne", async () => ({ ma_chu_tro: "owner" }));
+  t.mock.method(models.CanTro, "findAll", async () => [{ ma_can: "building" }]);
+  t.mock.method(models.PhongTro, "findByPk", async () => ({ ma_phong: "room", ma_can: "building" }));
+  t.mock.method(models.HopDong, "findOne", async () => ({ ma_phong: "room", ma_khach_thue: "tenant", don_gia_dien: 3500 }));
+  t.mock.method(models.LichSuSuaHopDong, "findAll", async () => []);
+  t.mock.method(models.ChiSoDien, "findOne", async () => null);
+  t.mock.method(meterService, "editingMinimum", async () => 1300);
+  t.mock.method(models.AuditLog, "create", async () => ({}));
+  const saved = [];
+  t.mock.method(models.ChiSoDien, "create", async (values) => { saved.push(values); return { ma_chi_so: "new-reading" }; });
+  t.mock.method(models.ChiSoDien, "findByPk", async () => ({ ma_chi_so: "new-reading", ma_phong: "room", nam: 2026, thang: 11, chi_so_moi: 1345, trang_thai_xac_nhan: "DA_XAC_NHAN", don_gia_ap_dung: 3500, phongTro: { ma_phong: "room", ma_can: "building" } }));
+  const created = await invoke("manual", { roomId: "room", period: "2026-11", readingValue: 1345 });
+  assert.equal(created.readingValue, 1345);
+  assert.equal(saved[0].anh_cong_to_url, null);
+  assert.equal(saved[0].khoa_nghiep_vu, "DINH_KY:2026-11");
+  assert.equal(saved[0].ma_phong, "room");
+  assert.equal((await invoke("manual", { roomId: "room", period: "2026-11", readingValue: 1299 })).code, "READING_BELOW_PREVIOUS");
+  assert.equal(saved.length, 1);
+});
+
+test("owner can read the corrected value, reason and editor from meter history", async (t) => {
+  setup(t);
+  t.mock.method(models.LichSuChinhSuaChiSoDien, "findAll", async ({ where }) => {
+    assert.equal(where.ma_chi_so, "reading");
+    return [{ chi_so_cu: "1350.00", chi_so_moi: "1345.00", ly_do: "Đọc nhầm số cuối", nguoi_sua_id: "owner-account", thoi_diem_sua: "2026-10-13T00:00:00Z" }];
+  });
+  t.mock.method(models.TaiKhoan, "findByPk", async () => ({ ten_dang_nhap: "chutro" }));
+  assert.deepEqual(await invoke("history", {}), [{ previousValue: 1350, newValue: 1345, reason: "Đọc nhầm số cuối", changedAt: "2026-10-13T00:00:00Z", changedBy: "chutro" }]);
 });
 
 test("replacement consumption adds the old and new meter segments", () => {

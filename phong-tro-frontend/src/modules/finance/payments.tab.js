@@ -120,6 +120,12 @@ function openPaymentDrawer(row, { confirm, cancel, api }) {
   overlay.querySelector("[data-close]").focus();
 }
 
+function parseReceivedAmount(value) {
+  const text = String(value ?? "").trim();
+  const digits = /^\d{1,3}(\.\d{3})+$/.test(text) ? text.replaceAll(".", "") : text;
+  return integerVnd(digits, "Số tiền", { positive: true });
+}
+
 function openRecordForm(api, refresh, buildings) {
   return allPages(api, "/khoan-phai-thu?issuance=SENT").then((all) => {
     const bills = all.filter((bill) => bill.da_gui && Number(bill.so_tien_con_no) > 0);
@@ -135,14 +141,19 @@ function openRecordForm(api, refresh, buildings) {
       { name: "so_tien", label: "Số tiền nhận (đ)", required: true },
       { name: "phuong_thuc", label: "Phương thức", options: [{ value: "Tiền mặt", label: "Tiền mặt" }, { value: "Chuyển khoản", label: "Chuyển khoản" }], required: true },
       { name: "ghi_chu", label: "Ghi chú" },
-    ], initial: { buildingId, roomId, ma_khoan_phai_thu: first?.ma_thanh_toan, ngay_thanh_toan: currentDate(), so_tien: first ? Math.round(Number(first.so_tien_con_no)).toLocaleString("vi-VN") : "", phuong_thuc: "Tiền mặt" },
+    ], initial: { buildingId, roomId, ma_khoan_phai_thu: first?.ma_thanh_toan, ngay_thanh_toan: currentDate(), phuong_thuc: "Tiền mặt" },
     onOpen: ({ form }) => {
       const building = form.elements.namedItem("buildingId"); const room = form.elements.namedItem("roomId"); const bill = form.elements.namedItem("ma_khoan_phai_thu"); const amount = form.elements.namedItem("so_tien");
+      const fillAmount = () => {
+        const chosen = bills.find((item) => item.ma_thanh_toan === bill.value);
+        amount.value = chosen ? String(Math.round(Number(chosen.so_tien_con_no))) : "";
+      };
       const updateBills = () => {
         const options = bills.filter((item) => item.hopDong?.phongTro?.ma_phong === room.value);
+        const current = bill.value;
         bill.replaceChildren(new Option("Chọn phiếu", ""), ...options.map((item) => new Option(`Kỳ ${String(item.thang).padStart(2, "0")}/${item.nam} · còn nợ ${paymentMoney(item.so_tien_con_no)}`, item.ma_thanh_toan)));
-        bill.value = options.some((item) => item.ma_thanh_toan === bill.value) ? bill.value : options[0]?.ma_thanh_toan || "";
-        amount.value = options[0] ? Math.round(Number(options[0].so_tien_con_no)).toLocaleString("vi-VN") : "";
+        bill.value = options.some((item) => item.ma_thanh_toan === current) ? current : options[0]?.ma_thanh_toan || "";
+        fillAmount();
       };
       const updateRooms = () => {
         const options = [...new Map(bills.filter((item) => item.hopDong?.phongTro?.ma_can === building.value).map((item) => [item.hopDong.phongTro.ma_phong, item.hopDong.phongTro])).values()];
@@ -151,23 +162,22 @@ function openRecordForm(api, refresh, buildings) {
         updateBills();
       };
       building.addEventListener("change", updateRooms); room.addEventListener("change", updateBills);
-      bill.addEventListener("change", () => { const chosen = bills.find((item) => item.ma_thanh_toan === bill.value); if (chosen) amount.value = Math.round(Number(chosen.so_tien_con_no)).toLocaleString("vi-VN"); });
+      bill.addEventListener("change", fillAmount);
       amount.setAttribute("inputmode", "numeric");
-      amount.addEventListener("input", () => { const digits = amount.value.replace(/\D/g, ""); amount.value = digits ? Number(digits).toLocaleString("vi-VN") : ""; });
       updateRooms();
     },
     validate: (raw) => {
       const errors = {};
       const selected = bills.find((bill) => bill.ma_thanh_toan === raw.ma_khoan_phai_thu);
       if (!selected || selected.hopDong?.phongTro?.ma_can !== raw.buildingId || selected.hopDong?.phongTro?.ma_phong !== raw.roomId) errors.ma_khoan_phai_thu = "Chọn phiếu hợp lệ.";
-      try { const amount = integerVnd(raw.so_tien.replace(/\./g, ""), "Số tiền", { positive: true }); if (selected && amount > Number(selected.so_tien_con_no)) errors.so_tien = "Số tiền vượt số còn nợ."; }
+      try { const amount = parseReceivedAmount(raw.so_tien); if (selected && amount > Number(selected.so_tien_con_no)) errors.so_tien = "Số tiền vượt số còn nợ."; }
       catch (error) { errors.so_tien = error.message; }
       return { errors };
     },
     onError: (error) => error.status === 409 ? { so_tien: error.message } : { form: error.message },
     submit: async (raw) => {
       const note = raw.ghi_chu?.trim();
-      const payload = { ma_khoan_phai_thu: raw.ma_khoan_phai_thu, ngay_thanh_toan: raw.ngay_thanh_toan, so_tien: integerVnd(raw.so_tien.replace(/\./g, ""), "Số tiền", { positive: true }), phuong_thuc: raw.phuong_thuc, ghi_chu: note ? `${raw.phuong_thuc} · ${note}` : undefined };
+      const payload = { ma_khoan_phai_thu: raw.ma_khoan_phai_thu, ngay_thanh_toan: raw.ngay_thanh_toan, so_tien: parseReceivedAmount(raw.so_tien), phuong_thuc: raw.phuong_thuc, ghi_chu: note ? `${raw.phuong_thuc} · ${note}` : undefined };
       const scope = `payment:create:${raw.ma_khoan_phai_thu}`;
       await api.post("/khoan-phai-thu/payment/create", payload, { "Idempotency-Key": keys.keyFor(scope, payload) });
       keys.complete(scope); await refresh();

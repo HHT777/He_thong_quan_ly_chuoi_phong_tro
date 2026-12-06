@@ -48,11 +48,19 @@ export default {
       const input = workspace.querySelector("[data-image]"), choose = workspace.querySelector("[data-choose]"), recognize = workspace.querySelector("[data-preview]"), submit = workspace.querySelector("[data-submit]"), message = workspace.querySelector("[data-message]");
       const result = workspace.querySelector("[data-preview-result]"), photo = workspace.querySelector("[data-photo]"), empty = workspace.querySelector("[data-photo-empty]"), filename = workspace.querySelector("[data-file-name]");
       const enlarge = workspace.querySelector("[data-enlarge]");
+      const reviewedReading = () => {
+        if (preview?.ocrStatus !== "RECOGNIZED" || !preview.uploadToken) return null;
+        const value = result.querySelector("[data-reading-value]")?.value?.trim() || "";
+        const minimum = preview.previousReading ?? state.previousReading?.value ?? 0;
+        const valid = /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) >= minimum;
+        return valid ? Number(value) : null;
+      };
       enlarge.onclick = () => { if (imageUrl) { closePreview?.(); closePreview = openImagePreview(imageUrl, enlarge); } };
       const clearPhoto = () => { revoke(); enlarge.disabled = true; enlarge.hidden = true; photo.removeAttribute("src"); photo.hidden = true; photo.style.display = "none"; empty.hidden = false; empty.style.display = ""; };
       const lock = (value, action) => {
         busy = value; if (!alive()) return;
-        input.disabled = value; choose.disabled = value; recognize.disabled = value || !imageUrl; submit.disabled = value || !preview?.canSubmit; reload.disabled = value;
+        input.disabled = value; choose.disabled = value; recognize.disabled = value || !imageUrl; submit.disabled = value || reviewedReading() == null; reload.disabled = value;
+        if (preview?.ocrStatus === "RECOGNIZED") result.querySelector("[data-reading-value]").disabled = value;
         recognize.textContent = value && action === "preview" ? "Đang nhận dạng..." : "Nhận dạng ảnh";
         submit.textContent = value && action === "submit" ? "Đang gửi..." : "Gửi chỉ số từ ảnh";
         recognize.setAttribute("aria-busy", String(value && action === "preview")); submit.setAttribute("aria-busy", String(value && action === "submit"));
@@ -77,15 +85,32 @@ export default {
           if (!alive() || current !== version) return;
           preview = response.data; result.innerHTML = previewMarkup(preview);
           message.textContent = preview.ocrStatus === "RECOGNIZED" ? "" : unavailable;
+          if (preview.ocrStatus === "RECOGNIZED") {
+            const field = result.querySelector("[data-reading-value]");
+            const error = result.querySelector("[data-reading-error]");
+            field.value = String(preview.ocrValue ?? "");
+            field.oninput = () => {
+              const valid = reviewedReading() != null;
+              const minimum = preview.previousReading ?? state.previousReading?.value ?? 0;
+              submit.disabled = busy || !valid;
+              field.setAttribute("aria-invalid", String(!valid));
+              error.textContent = valid ? "" : `Nhập số nguyên không nhỏ hơn chỉ số trước (${minimum} kWh).`;
+            };
+            field.oninput();
+          }
         } catch (error) {
           if (error.status !== 401 && alive()) { result.textContent = "Nhận dạng ảnh chưa thành công."; message.textContent = error.message || unavailable; }
         } finally { lock(false); }
       };
       submit.onclick = async () => {
-        if (busy || !preview?.canSubmit) return;
+        const readingValue = reviewedReading();
+        if (busy || readingValue == null) return;
         lock(true, "submit"); message.textContent = "Đang gửi chỉ số...";
         try {
-          const response = await context.api.post("/v1/me/meter-readings", { period: state.period, uploadToken: preview.uploadToken }, { "Idempotency-Key": crypto.randomUUID() });
+          const response = await context.api.post("/v1/me/meter-readings", {
+            period: state.period, uploadToken: preview.uploadToken,
+            ...(readingValue === Number(preview.ocrValue) ? {} : { readingValue }),
+          }, { "Idempotency-Key": crypto.randomUUID() });
           if (!alive()) return;
           state = { ...state, current: response.data };
           workspace.querySelector("[data-context]").innerHTML = contextMarkup(state);
