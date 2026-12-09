@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 test("BR-44 every cash receipt writer persists the snapshot in its transaction", () => {
-  for (const file of ["thanhToan.service.js", "paymentConfirmation.service.js"]) {
+  for (const file of ["thanhToan.service.js", "paymentLifecycle.service.js"]) {
     const source = fs.readFileSync(path.resolve(__dirname, "../src/services", file), "utf8");
     assert.match(source, /await recordConfirmedCash\(\{[\s\S]*?\}, transaction\)/, file);
   }

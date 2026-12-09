@@ -106,8 +106,9 @@ test("TEN-PAY-03/06/13 evidence eligibility matches the shared API, and amount i
     assert.equal(canSubmitEvidence(row), false);
     assert.doesNotMatch(billDetailMarkup(row), /data-open-proof/);
   }
-  assert.equal(evidenceAmount("650", "650.00"), 650);
-  for (const value of ["", "-1", "0", "1.2", "2e2", "651", "9007199254740992"]) assert.throws(() => evidenceAmount(value, "650.00"));
+  assert.equal(evidenceAmount("650"), 650);
+  assert.equal(evidenceAmount("651"), 651);
+  for (const value of ["", "-1", "0", "1.2", "2e2", "9007199254740992"]) assert.throws(() => evidenceAmount(value));
 });
 
 test("TEN-PAY-09/10/11/16 retains three history statuses while withholding owner-only fields", () => {

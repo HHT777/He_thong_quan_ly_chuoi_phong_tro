@@ -59,9 +59,8 @@ test("CT-015 payment tab records payments and confirms pending evidence", () => 
   assert.match(tab, /\/khoan-phai-thu\/payment\/create/);
   assert.match(model, /CHO_XAC_NHAN/);
   assert.match(tab, /\/payment\/\$\{encodeURIComponent\(row\.ma_giao_dich\)\}\/confirm/);
-  assert.match(service, /async function confirm/);
-  assert.match(service, /sequelize\.transaction/);
-  assert.match(service, /recordConfirmedCash/);
+  assert.match(service, /paymentLifecycle\.service/);
+  assert.match(lifecycle, /async function confirm[\s\S]*?sequelize\.transaction[\s\S]*?recordConfirmedCash/);
   assert.match(lifecycle, /KhoanThu\.create/);
   assert.match(lifecycle, /billService\.updateBillStatus/);
 });

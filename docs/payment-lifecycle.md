@@ -23,7 +23,7 @@ tổng phải thu = tiền đã xác nhận + cọc đã khấu trừ + còn n�
 
 - Tính tiền đã xác nhận từ giao dịch `THU_TIEN` đang `DA_XAC_NHAN`. Tính cọc từ giao dịch `KHAU_TRU_COC` đang `DA_XAC_NHAN`. Hai nhóm cùng làm giảm công nợ của phiếu.
 - Ghi giao dịch, biên nhận, số dư và audit trong cùng transaction. DB giới hạn mỗi giao dịch thu tiền có tối đa một `KhoanThu`. Hủy làm đảo biên nhận và tính lại nợ cùng transaction.
-- Khi xác nhận minh chứng, đọc lại nợ dưới khóa. Áp dụng tới số nợ đang có và lưu phần dư chờ đối soát. Nếu số nợ bằng 0, ghi nhận toàn bộ tiền thực nhận vào khoản dư chờ xử lý. Khoản dư chưa áp dụng không tính doanh thu. Chủ trọ có thể bù vào phiếu sau, hoàn hoặc từ chối và lưu audit cho quyết định.
+- Khi xác nhận minh chứng, đọc lại nợ dưới khóa. Áp dụng tới số nợ đang có và lưu phần dư chờ đối soát. Nếu số nợ bằng 0, ghi nhận toàn bộ tiền thực nhận vào khoản dư chờ xử lý. Khoản dư chưa áp dụng vẫn nằm trong sổ tiền thừa. Chủ trọ có thể bù toàn bộ vào một phiếu kỳ sau đã gửi của cùng khách, ghi nhận tiền đã hoàn hoặc từ chối và lưu audit cho quyết định. Đảo một giao dịch bù sẽ đưa khoản tiền đó về hàng chờ đối soát.
 - Số tiền nhập sai khi chủ trọ ghi thu thủ công tiếp tục bị từ chối. Nợ sau thanh lý được ghi thu thủ công và được tách khỏi thao tác đánh dấu đã đóng hàng loạt.
 
 ## Đường ghi thu hiện có
@@ -40,3 +40,9 @@ tổng phải thu = tiền đã xác nhận + cọc đã khấu trừ + còn n�
 | Giữ tiền khi hủy giữ phòng | `reservation.service.js` | `reservation.service.js` | Là khoản thu giữ phòng riêng, không liên kết phiếu định kỳ hay giao dịch thanh toán. |
 
 Lifecycle là nơi thực hiện chuyển trạng thái và thao tác sổ. Các entry point hiện có tiếp tục xử lý quyền, kiểm tra đầu vào và trả về dữ liệu theo hợp đồng của từng API. Báo cáo đối soát đọc theo mã phiếu và mã giao dịch trong phạm vi căn mà chủ trọ quản lý.
+
+## Cấu hình và triển khai
+
+- Database MySQL đang dùng cần chạy các migration `025_payment_receipt_unique.sql`, `026_payment_replacement.sql` và `027_payment_surplus.sql` theo thứ tự trước khi khởi động bản backend này. Seed cho schema mới đã phản ánh cả ba thay đổi.
+- `PAYMENT_PENDING_REMINDER_HOURS` mặc định là `72`. Sau mốc đó, màn hình Đối soát gắn cờ minh chứng. Tác vụ mỗi giờ gửi một thông báo theo giao dịch cho chủ trọ và dùng khóa sự kiện để chống lặp.
+- Màn hình nằm trong **Tài chính → Đối soát**. Khách vẫn gửi được minh chứng cho số tiền thực tế đã chuyển và được báo trước khi số tiền vượt nợ.

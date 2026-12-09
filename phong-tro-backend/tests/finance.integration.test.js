@@ -25,7 +25,8 @@ test("UC-20/22/11/12/23 real finance flow: bill, multiple payments, debt and ove
     headers: { Authorization: `Bearer ${landlord}` },
   });
   assert.equal(listed.response.status, 200, JSON.stringify(listed.body));
-  const bill = listed.body.data.find((item) => Number(item.so_tien_con_no) > 1);
+  const collectible = listed.body.data.filter((item) => item.da_gui && item.loai_thanh_toan === "DINH_KY");
+  const bill = collectible.find((item) => Number(item.so_tien_con_no) > 1);
   assert.ok(bill, "seed must contain an outstanding bill");
   const total = Number(bill.so_tien_con_no);
   const firstAmount = Math.max(1, Math.floor(total / 2));
@@ -59,7 +60,7 @@ test("UC-20/22/11/12/23 real finance flow: bill, multiple payments, debt and ove
   });
   assert.equal(conflictingAmount.response.status, 409);
 
-  const otherBill = listed.body.data.find((item) => item.ma_thanh_toan !== bill.ma_thanh_toan && Number(item.so_tien_con_no) > 0);
+  const otherBill = collectible.find((item) => item.ma_thanh_toan !== bill.ma_thanh_toan && Number(item.so_tien_con_no) > 0);
   assert.ok(otherBill, "seed must contain another outstanding bill");
   const conflictingBill = await request("/api/khoan-phai-thu/payment/create", {
     method: "POST",

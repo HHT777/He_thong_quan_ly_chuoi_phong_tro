@@ -151,12 +151,14 @@ test("KT-05 billing scopes, stored money, hidden drafts, read-only snapshots and
     const list = await read(ownerA, `${root}?ky=${ky}&page=1&limit=20`);
     assert.equal(list.response.status, 200, JSON.stringify(list.body));
     assert.equal(list.body.pagination.total, 2);
-    assert.deepEqual(ids(list), [foreign.ma_thanh_toan, current.ma_thanh_toan]);
+    const ordered = [foreign.ma_thanh_toan, current.ma_thanh_toan].sort().reverse();
+    assert.deepEqual(ids(list), ordered);
     const first = await read(ownerA, `${root}?ky=${ky}&page=1&limit=1`);
     const second = await read(ownerA, `${root}?ky=${ky}&page=2&limit=1`);
     assert.equal(first.response.status, 200); assert.equal(second.response.status, 200);
-    assert.deepEqual(ids(first), [foreign.ma_thanh_toan]); assert.deepEqual(ids(second), [current.ma_thanh_toan]);
-    assert.equal(second.body.data[0].chiTiets.length, 3); assert.equal(second.body.data[0].giaoDichs.length, 5);
+    assert.deepEqual(ids(first), [ordered[0]]); assert.deepEqual(ids(second), [ordered[1]]);
+    const currentPage = ordered[0] === current.ma_thanh_toan ? first : second;
+    assert.equal(currentPage.body.data[0].chiTiets.length, 3); assert.equal(currentPage.body.data[0].giaoDichs.length, 5);
     const scoped = await read(ownerA, `${root}?ky=${ky}&ma_can=${a.building.ma_can}&limit=20`);
     assert.equal(scoped.response.status, 200); assert.deepEqual(ids(scoped), [current.ma_thanh_toan]);
     const draftList = await read(ownerA, `${root}?issuance=DRAFT&limit=20`);

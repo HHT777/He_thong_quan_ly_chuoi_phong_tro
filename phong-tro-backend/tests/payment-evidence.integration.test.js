@@ -247,6 +247,19 @@ test("Phase 1 ages pending evidence without expiry and handles an entirely unapp
   assert.equal(refusal.body.data.trang_thai_xac_nhan, "TU_CHOI");
   assert.equal((await confirm(owner, otherId)).response.status, 409);
   await balance(otherBill, 0, 1000);
+
+  const afterMoveOut = await ThanhToan.create({ ma_hop_dong: rental.contract.ma_hop_dong, nam: 2026, thang: 6,
+    loai_thanh_toan: "SAU_THANH_LY", tong_phai_tra: 600, tong_da_thanh_toan: 0, so_tien_con_no: 600,
+    trang_thai: "CHUA_THANH_TOAN", da_gui: false });
+  const markPost = await post(owner, `/api/v1/bills/${afterMoveOut.ma_thanh_toan}/mark-paid`, {}, randomUUID());
+  assert.equal(code(markPost), "POST_LIQUIDATION_NOT_SUPPORTED");
+  const manualPost = await post(owner, "/api/khoan-phai-thu/payment/create", {
+    ma_khoan_phai_thu: afterMoveOut.ma_thanh_toan, so_tien: 250, phuong_thuc: "TIEN_MAT", ngay_thanh_toan: new Date().toISOString(),
+  }, randomUUID());
+  assert.equal(manualPost.response.status, 201, JSON.stringify(manualPost.body));
+  await balance(afterMoveOut, 250, 350);
+  assert.equal((await cancel(owner, manualPost.body.data.ma_giao_dich, "Đảo ghi nhận nợ thanh lý")).response.status, 200);
+  await balance(afterMoveOut, 0, 600);
 });
 
 test("FIX-06 TEN-PAY-12–18 tenant reads pending, confirmed and cancelled amounts after owner actions", async () => {

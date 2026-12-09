@@ -32,10 +32,8 @@ function dimensions(buffer, mime) {
   return [];
 }
 
-export function evidenceAmount(value, remaining) {
-  const amount = integerVnd(value, "Số tiền", { positive: true });
-  if (amount > Number(remaining)) throw new Error("Số tiền vượt số còn phải thanh toán.");
-  return amount;
+export function evidenceAmount(value) {
+  return integerVnd(value, "Số tiền", { positive: true });
 }
 
 async function openPreview(file) {
@@ -70,6 +68,7 @@ async function evidenceScope(accountId, billId, amount, bytes) {
 export const evidenceFormMarkup = `<form class="tenant-proof-form" data-proof-form hidden novalidate>
   <label>Số tiền nộp minh chứng (đ)<input class="form-control" name="amount" inputmode="numeric" required aria-describedby="tenant-proof-amount-error"></label>
   <small role="alert" id="tenant-proof-amount-error" data-proof-error="amount"></small>
+  <p data-proof-surplus role="status" hidden>Phần vượt số nợ sẽ chờ chủ trọ đối soát.</p>
   <label>Ảnh minh chứng JPEG hoặc PNG, tối đa 10 MiB<input class="form-control" name="file" type="file" accept="image/jpeg,image/png" required aria-describedby="tenant-proof-file-error"></label>
   <small role="alert" id="tenant-proof-file-error" data-proof-error="file"></small>
   <img class="tenant-proof-image" data-proof-preview alt="Ảnh minh chứng đã chọn" hidden>
@@ -87,6 +86,7 @@ export function bindEvidenceForm(slot, bill, context, onSuccess) {
   const cancel = form.querySelector("[data-cancel-proof]");
   const preview = form.querySelector("[data-proof-preview]");
   const message = form.querySelector("[data-proof-message]");
+  const surplusHint = form.querySelector("[data-proof-surplus]");
   let generation = 0;
   let current;
   let imageUrl;
@@ -129,11 +129,18 @@ export function bindEvidenceForm(slot, bill, context, onSuccess) {
     fieldError("amount");
     fieldError("file");
     message.textContent = "";
+    if (surplusHint) surplusHint.hidden = true;
     form.hidden = true;
     launch.hidden = false;
     launch.focus();
   };
-  amountInput.oninput = () => fieldError("amount");
+  amountInput.oninput = () => {
+    fieldError("amount");
+    if (surplusHint) {
+      try { surplusHint.hidden = evidenceAmount(amountInput.value) <= Number(bill.so_tien_con_no); }
+      catch { surplusHint.hidden = true; }
+    }
+  };
   fileInput.onchange = () => {
     fieldError("file");
     const file = fileInput.files[0];
@@ -146,7 +153,7 @@ export function bindEvidenceForm(slot, bill, context, onSuccess) {
     fieldError("amount");
     message.textContent = "";
     let amount;
-    try { amount = evidenceAmount(amountInput.value, bill.so_tien_con_no); }
+    try { amount = evidenceAmount(amountInput.value); }
     catch (error) { fieldError("amount", error.message); }
     const file = fileInput.files[0];
     if (!file) fieldError("file", "Vui lòng chọn ảnh minh chứng.");
