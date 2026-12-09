@@ -2,7 +2,7 @@
 
 ## Phase 0 — Chuẩn bị
 
-- Trạng thái: hoàn tất rà soát và ghi baseline, chờ duyệt để bắt đầu Phase 1.
+- Trạng thái: hoàn tất. Người dùng đã duyệt để bắt đầu Phase 1.
 - Nhánh: `feat/phase-0-baseline`. Commit nền: `851714f`.
 - Phạm vi đã đọc: `confirm.md` và `CODEX_TASK.md`. Các quyết định D1–D8 trong `CODEX_TASK.md` là yêu cầu triển khai.
 - File thay đổi: `PROGRESS.md` và checklist Phase 0 trong `CODEX_TASK.md`.
@@ -59,7 +59,47 @@ Rủi ro còn lại là các lỗi baseline và việc chưa thể kiểm chứn
 
 ## Phase 1 — Công nợ và đối soát
 
-- Trạng thái: đang thực hiện trên `feat/phase-1-payment-lifecycle` từ `feat/phase-0-baseline`. Người dùng đã duyệt Phase 0 và chốt D9–D11.
+- Trạng thái: hoàn tất Phase 1 trên `feat/phase-1-payment-lifecycle`, chờ duyệt. Nhánh xuất phát từ `feat/phase-0-baseline`. Người dùng đã duyệt Phase 0 và chốt D9–D11.
 - Chuẩn bị: cập nhật `CODEX_TASK.md`, lập `docs/baseline-failures.md` và tiếp tục dùng `writeAuditLog()`.
 - MySQL test: container riêng `qlpt-phase1-mysql-test`, image `mysql:8.0.46`, mạng `none`, không công bố cổng. Container runner dùng chung namespace mạng của MySQL test, kết nối `127.0.0.1:3307` tới schema `phongtro_test`, với mã nguồn mount chỉ đọc. Runner giữ schema test sau lần chạy để kiểm tra migration.
 - Lần chạy integration đầu đã seed được schema và API `/ready` trả 200. Hai file KT12/KT13 tham chiếu helper kiểm tra đích DB không còn tồn tại. Hook KT13 làm hỏng cả suite vì runner dùng chung tiến trình. Đã đổi về `approvedTestTarget()` và tách tiến trình theo file, vẫn chạy tuần tự. File test cũ còn giữ kết nối được cho phép thoát sau khi hoàn thành các test và hook. Đây là sửa hạ tầng cần thiết để đo baseline thực tế.
+
+### Việc đã làm theo từng bước
+
+| Bước | Kết quả | File chính |
+|---|---|---|
+| 1.1 | Ghi sơ đồ trạng thái, phương trình đối soát, quy tắc tiền thừa và bảng đường ghi tiền. | `docs/payment-lifecycle.md` |
+| 1.2 | Kiểm tra schema thực tế. `KhoanThu.maGiaoDichThanhToan` đã có unique và truy vấn `GROUP BY … HAVING COUNT(*) > 1` trả về 0 nhóm. Migration 025 giữ index đã có, tạo index nếu thiếu. | `migrations/025_payment_receipt_unique.sql` và rollback |
+| 1.3 | Ghi thu trực tiếp, xác nhận minh chứng và đánh dấu đã đóng đơn/lô cùng dùng `recordConfirmedCash()`. Xác nhận, từ chối, hủy và tạo bản thay thế nằm trong `paymentLifecycle.service.js`. Khóa phiếu trước giao dịch khi chuyển trạng thái. Hủy đảo biên nhận và tính lại nợ trong cùng transaction, giao dịch gốc giữ `DA_HUY`. | `paymentLifecycle.service.js`, `paymentConfirmation.service.js`, `thanhToan.service.js`, migration 026 và rollback |
+| 1.4 | Minh chứng có thể ghi đúng tiền đã chuyển. Xác nhận chỉ áp dụng đến nợ lúc giữ khóa, lưu phần dư để bù, ghi nhận tiền đã hoàn hoặc từ chối. Tách phần dư khỏi doanh thu cho đến khi bù. Đảo giao dịch bù trả tiền dư về hàng chờ và giữ audit. Chủ trọ nhập nhầm vẫn bị chặn khi ghi thu thủ công. | `paymentEvidence.service.js`, `paymentLifecycle.service.js`, `schema.js`, migration 027 và rollback |
+| 1.5 | Đối soát theo mã phiếu và giao dịch, kèm lọc lệch số, chờ quá lâu, hủy, tiền thừa. Giới hạn dữ liệu bằng quyền sở hữu căn. Thêm nhắc minh chứng theo ngưỡng cấu hình và cập nhật manifest riêng cho bốn route mới. | `paymentReconciliation.service.js`, `mvp.routes.js`, `cron.jobs.js`, `notification.service.js`, `.env.example`, `docs/AUTHZ_MATRIX.md` |
+| 1.6 | Thêm **Tài chính → Đối soát**, phân biệt phiếu thu và biên nhận, hiển thị tình trạng và mở thao tác thay thế, từ chối, xử lý tiền thừa. Khách được báo phần vượt nợ khi gửi minh chứng. | `reconciliation.tab.js`, `payments.tab.js`, `tenant-payment-evidence.js` |
+| 1.7 | Bổ sung kiểm tra phương trình số dư, đồng thời trên MySQL, rollback khi ghi biên nhận lỗi, từ chối, thay thế, nợ sau thanh lý và bù/đảo tiền thừa. Ổn định fixture hai test tài chính phát hiện khi so lại với baseline. | `payment-evidence.integration.test.js`, `finance.integration.test.js`, `kt05-tenant-billing.integration.test.js`, các test hợp đồng UI và schema liên quan |
+
+### Migration trên MySQL 8.0.46
+
+- Schema seed cũ có sẵn `uq_KhoanThu_maGiaoDichThanhToan`, `NON_UNIQUE=0`. Không có dữ liệu trùng trong `phongtro_test` tại thời điểm kiểm tra.
+- Trên schema riêng thiếu unique, 025 tạo được index và rollback giữ khóa ngoại. Trên fixture có hai khoản thu cùng `payment1`, up in ra nhóm trùng, trả lỗi MySQL `1062` và để nguyên cả hai dòng.
+- Trên `phongtro_phase1_ddl_test` khởi tạo bằng seed trước Phase 1, đã chạy 025–027 theo chuỗi `up → up → down → down → up`. Sau down, index seed gốc còn nguyên. Sau up, các index cho giao dịch thay thế và sổ tiền thừa xuất hiện. 027 giữ sổ nếu đã có bản ghi nghiệp vụ. Chỉ các schema trong container test được dùng để chạy DDL.
+
+### Đường ghi thu và phạm vi kiểm thử
+
+- Đã gom phần ghi biên nhận, snapshot và cập nhật số dư cho các đường thu tiền phiếu định kỳ, nợ sau thanh lý ghi thu trực tiếp, xác nhận ảnh, đánh dấu đã đóng đơn/lô, giao dịch thay thế và bù tiền thừa. `moveOut.service.js` vẫn ghi khấu trừ cọc trong transaction quyết toán và gọi phép tính công nợ chung. Tiền giữ phòng không hoàn là khoản thu ngoài phiếu, do `reservation.service.js` giữ.
+- Baseline integration cố định dùng snapshot `567b4b1` và schema mới. Các lỗi tồn tại trước Phase 1 gồm fixture tài khoản dùng chung bị đổi mật khẩu, fixture theo ngày và assertion ở các luồng khác. Đã so danh sách tên test lỗi của lần chạy lại với baseline. Hai danh sách integration trùng nhau.
+- Kiểm thử bắt buộc chạy với MySQL thật trong container cô lập. Chèn lỗi ghi biên nhận trong transaction để kiểm tra rollback. Hai request xác nhận đi qua API và DB thật, chỉ một request thành công và đúng một `KhoanThu`.
+
+| Lệnh kiểm tra | Baseline | Phase 1 |
+|---|---|---|
+| Backend `npm run test:unit` | 300/307 đạt, 7 lỗi | 301/308 đạt, cùng 7 lỗi |
+| Frontend toàn bộ `tests/*.test.mjs` với `--test-isolation=none` | 191/197 đạt, 5 lỗi, 1 bỏ qua | 191/197 đạt, cùng 5 lỗi và 1 bỏ qua |
+| Frontend `npm run build` | Đạt | Đạt |
+| Backend `node scripts/run-test-suite.js integration` trên MySQL 8.0.46 | 47/113 đạt, 66 lỗi | 48/114 đạt, cùng 66 lỗi |
+| Backend `node scripts/run-test-suite.js integration payment-evidence` trên DB mới, gồm ca bổ sung ghi thu và đảo nợ sau thanh lý | Không đo riêng | 4/4 đạt. Kiểm tra bất biến sau tích hợp trả 0 vi phạm. |
+
+Log integration cục bộ nằm trong `tmp/phase1-frozen-baseline.log`, `tmp/phase1-release-integration.log` và `tmp/phase1-payment-debt-verified.log`. Danh sách 7 lỗi unit backend và 5 lỗi frontend nằm trong `docs/baseline-failures.md`.
+
+### Điểm cần biết khi duyệt
+
+- Cách bù hiện áp dụng toàn bộ khoản dư vào một phiếu kỳ sau đã gửi của cùng khách và còn đủ số nợ. Nếu cần chia khoản dư qua nhiều phiếu, cần chốt thêm quy tắc phân bổ.
+- “Ghi nhận đã hoàn” lưu quyết định và audit sau khi chủ trọ hoàn tiền ngoài hệ thống. Luồng chuyển hoàn tiền tự động thuộc tích hợp thanh toán.
+- Database MySQL đang dùng cần áp dụng 025–027 trước khi chạy backend mới. Chưa triển khai Phase 2.

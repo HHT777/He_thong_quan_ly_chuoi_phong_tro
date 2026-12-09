@@ -138,14 +138,14 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 
 ### Phase 1 — Công nợ và đối soát (P0)
 
-- [ ] Vẽ state machine giao dịch vào `docs/payment-lifecycle.md`
-- [ ] Migration: unique `KhoanThu` theo `giao_dich_id`
-- [ ] Service xác nhận / từ chối / hủy giao dịch trong một transaction
-- [ ] Hủy giao dịch đảo `KhoanThu` và mở lại nợ
-- [ ] Xử lý trả một phần, trả thừa (cảnh báo), gửi lại phiếu, nợ quá hạn, nợ sau thanh lý
-- [ ] Đổi nhãn UI: "Phiếu thu" vs "Biên nhận"
-- [ ] Màn hình/endpoint đối soát theo mã phiếu + mã giao dịch
-- [ ] **Test**: đẳng thức đối soát đúng sau mỗi kịch bản; hai xác nhận đồng thời không tạo hai `KhoanThu`; hủy rồi xác nhận lại
+- [x] Vẽ state machine giao dịch vào `docs/payment-lifecycle.md`
+- [x] Migration: unique `KhoanThu` theo `giao_dich_id`
+- [x] Service xác nhận / từ chối / hủy giao dịch trong một transaction
+- [x] Hủy giao dịch đảo `KhoanThu` và mở lại nợ
+- [x] Xử lý trả một phần, trả thừa (cảnh báo), gửi lại phiếu, nợ quá hạn, nợ sau thanh lý
+- [x] Đổi nhãn UI: "Phiếu thu" vs "Biên nhận"
+- [x] Màn hình/endpoint đối soát theo mã phiếu + mã giao dịch
+- [x] **Test**: đẳng thức đối soát đúng sau các kịch bản thanh toán; hai xác nhận đồng thời chỉ tạo một `KhoanThu`; hủy rồi xác nhận bằng giao dịch thay thế
 
 ### Phase 2 — Trả phòng và khóa tài khoản (P0)
 
