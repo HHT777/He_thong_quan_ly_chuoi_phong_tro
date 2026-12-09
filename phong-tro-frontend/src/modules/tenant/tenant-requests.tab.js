@@ -91,7 +91,7 @@ export default {
     };
     refresh.onclick = load;
     await load();
-    const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+    const params = new URLSearchParams(window.location?.hash?.split("?")[1] || "");
     if (params.get("tab") === "move-out") {
       await showTab(1);
       const requestedId = params.get("requestId");

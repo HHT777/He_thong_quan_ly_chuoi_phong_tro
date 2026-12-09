@@ -82,7 +82,7 @@ const reviewedExceptions = new Map([
   ["residents-contracts/co-tenants.tab.js:50", "Request selection emits static labels and pending.length is a count"],
   ["residents-contracts/co-tenants.tab.js:51", "Request selection emits static markup and labels"],
   ["residents-contracts/co-tenants.tab.js:84", "Missing fields condition emits only a static disabled attribute"],
-  ["residents-contracts/requests.tab.js:76", "Action menu uses numeric index and static action labels"],
+  ["residents-contracts/requests.tab.js:80", "Action menu uses numeric index and static action labels"],
   ["finance/bills-v2.js:32", "Dialog body is built by reviewed templates that escape data fields"],
   ["finance/bills-v2.js:69", "Period options escape period values and labels"],
   ["finance/bills-v2.js:125", "Bill rows escape names and use formatted numbers"],
