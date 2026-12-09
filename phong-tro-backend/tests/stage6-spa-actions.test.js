@@ -55,13 +55,15 @@ test("CT-015 payment tab records payments and confirms pending evidence", () => 
   const tab = frontend("modules/finance/payments.tab.js");
   const model = frontend("modules/finance/payments.model.mjs");
   const service = fs.readFileSync(path.resolve(__dirname, "../src/services/paymentConfirmation.service.js"), "utf8");
+  const lifecycle = fs.readFileSync(path.resolve(__dirname, "../src/services/paymentLifecycle.service.js"), "utf8");
   assert.match(tab, /\/khoan-phai-thu\/payment\/create/);
   assert.match(model, /CHO_XAC_NHAN/);
   assert.match(tab, /\/payment\/\$\{encodeURIComponent\(row\.ma_giao_dich\)\}\/confirm/);
   assert.match(service, /async function confirm/);
   assert.match(service, /sequelize\.transaction/);
-  assert.match(service, /KhoanThu\.create/);
-  assert.match(service, /billService\.updateBillStatus/);
+  assert.match(service, /recordConfirmedCash/);
+  assert.match(lifecycle, /KhoanThu\.create/);
+  assert.match(lifecycle, /billService\.updateBillStatus/);
 });
 
 test("CT-015 incident tab accepts and completes incidents through canonical states", () => {

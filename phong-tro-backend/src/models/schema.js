@@ -174,6 +174,7 @@ const GiaoDichThanhToan = sequelize.define("GiaoDichThanhToan", {
   thoi_diem_xac_nhan: { type: DataTypes.DATE, field: "thoiDiemXacNhan", allowNull: true }, ly_do_huy: { type: DataTypes.STRING(1000), field: "lyDoHuy", allowNull: true },
   ngay_huy: { type: DataTypes.DATE, field: "ngayHuy", allowNull: true }, nguoi_huy_id: ref("nguoiHuyId", true), ma_thanh_toan: ref("maThanhToan"),
   nguon_thanh_toan: { type: DataTypes.STRING(30), field: "nguonThanhToan", allowNull: false, defaultValue: "THU_TIEN" },
+  ma_giao_dich_goc: { ...ref("maGiaoDichGoc", true), unique: true },
 }, opts("GiaoDichThanhToan"));
 const KhoanDieuChinh = sequelize.define("KhoanDieuChinh", {
   ma_khoan_dieu_chinh: id("maKhoanDieuChinh"), ma_hop_dong: ref("maHopDong"),

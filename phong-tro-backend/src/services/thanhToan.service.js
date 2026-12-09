@@ -1,20 +1,11 @@
-const crypto = require("crypto");
 const { Op, fn, col } = require("sequelize");
 const sequelize = require("../config/database");
 const { ThanhToan, GiaoDichThanhToan, KhoanThu, HopDong, PhongTro, CanTro, KhachThue, ThongBao } = require("../models");
-const billService = require("./khoanPhaiThu.service");
 const { writeAuditLog } = require("./auditLog.service");
-const { buildSnapshot } = require("./receiptSnapshot.service");
+const { deterministicUuid, recordConfirmedCash } = require("./paymentLifecycle.service");
 const { assertOwned, getOwnedBuildingIds } = require("./ownership.service");
 const { notFoundError } = require("./ownership.service");
 const tenantBilling = require("./tenantBilling.service");
-
-function deterministicUuid(value) {
-  const hex = crypto.createHash("sha256").update(value).digest("hex").slice(0, 32).split("");
-  hex[12] = "4";
-  hex[16] = ((parseInt(hex[16], 16) & 3) | 8).toString(16);
-  return `${hex.slice(0, 8).join("")}-${hex.slice(8, 12).join("")}-${hex.slice(12, 16).join("")}-${hex.slice(16, 20).join("")}-${hex.slice(20).join("")}`;
-}
 
 class ThanhToanService {
   async createThanhToan(data, idempotencyKey, actorId) {
@@ -41,19 +32,9 @@ class ThanhToanService {
         if (bill.loai_thanh_toan === "DINH_KY" && !bill.da_gui) throw { status: 409, code: "BILL_NOT_SENT", message: "Phiếu Nháp chưa thể ghi nhận thu" };
         if (!Number.isFinite(amount) || amount <= 0) throw { status: 422, code: "INVALID_PAYMENT_AMOUNT", message: "Số tiền thanh toán phải lớn hơn 0" };
         if (amount > Number(bill.so_tien_con_no)) throw { status: 409, code: "PAYMENT_EXCEEDS_OUTSTANDING", message: "Số tiền thu không được vượt quá số còn thiếu", details: { remaining: Number(bill.so_tien_con_no) } };
-        const row = await GiaoDichThanhToan.create({
-          ma_giao_dich: paymentId, ma_thanh_toan: bill.ma_thanh_toan, so_tien: amount,
-          thoi_diem_ghi_nhan: data.ngay_thanh_toan || new Date(),
-          trang_thai_xac_nhan: "DA_XAC_NHAN", thoi_diem_xac_nhan: new Date(), nguon_thanh_toan: "THU_TIEN",
-        }, { transaction });
-        await KhoanThu.create({
-          loai_khoan_thu: "THANH_TOAN", so_tien: amount,
-          ngay_ghi_nhan: data.ngay_thanh_toan || new Date(), ghi_chu: data.ghi_chu || data.phuong_thuc || null,
-          trang_thai_ghi_nhan: "HIEU_LUC", ma_giao_dich_thanh_toan: row.ma_giao_dich,
-          ma_can: bill.hopDong.phongTro.ma_can,
-          ...await buildSnapshot(bill, amount, transaction),
-        }, { transaction });
-        await billService.updateBillStatus(bill.ma_thanh_toan, transaction);
+        const row = await recordConfirmedCash({ bill, paymentId, amount,
+          recordedAt: data.ngay_thanh_toan || new Date(), buildingId: bill.hopDong.phongTro.ma_can,
+          note: data.ghi_chu || data.phuong_thuc || null }, transaction);
         if (actorId) await writeAuditLog({
           transaction, actorId, action: "PAYMENT_RECORDED", entityType: "GiaoDichThanhToan", entityId: row.ma_giao_dich,
           after: { billId: bill.ma_thanh_toan, amount }, reason: data.ghi_chu || null,

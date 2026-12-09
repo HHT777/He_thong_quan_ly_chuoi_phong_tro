@@ -6,10 +6,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 test("BR-44 every cash receipt writer persists the snapshot in its transaction", () => {
-  for (const file of ["thanhToan.service.js", "paymentLifecycle.service.js", "paymentConfirmation.service.js"]) {
+  for (const file of ["thanhToan.service.js", "paymentConfirmation.service.js"]) {
     const source = fs.readFileSync(path.resolve(__dirname, "../src/services", file), "utf8");
-    assert.match(source, /\.\.\.await buildSnapshot\(bill, amount, transaction\)/, file);
+    assert.match(source, /await recordConfirmedCash\(\{[\s\S]*?\}, transaction\)/, file);
   }
+  const lifecycle = fs.readFileSync(path.resolve(__dirname, "../src/services/paymentLifecycle.service.js"), "utf8");
+  assert.match(lifecycle, /\.\.\.await buildSnapshot\(bill, amount, transaction\),\s*\}, \{ transaction \}\)/);
 });
 
 test("BR-44 snapshots 3,000,000 gross and 300,000 discount across two receipts", () => {

@@ -395,6 +395,9 @@ constraint `fk_GiaoDichThanhToan_nguoiHuyId` foreign key (`nguoiHuyId`) referenc
 `maThanhToan` varchar(36) not null,
 constraint `fk_GiaoDichThanhToan_maThanhToan` foreign key (`maThanhToan`) references `ThanhToan` (`maThanhToan`),
 `nguonThanhToan` varchar(30) not null default 'THU_TIEN',
+`maGiaoDichGoc` varchar(36) null,
+unique key `uq_GiaoDichThanhToan_goc` (`maGiaoDichGoc`),
+constraint `fk_GiaoDichThanhToan_goc` foreign key (`maGiaoDichGoc`) references `GiaoDichThanhToan` (`maGiaoDich`),
 primary key (`maGiaoDich`),
 key `ix_GiaoDichThanhToan_1` (`maThanhToan`, `trangThaiXacNhan`),
 constraint `ck_GiaoDichThanhToan_1` check (`soTien` >= 0),
@@ -402,6 +405,7 @@ constraint `ck_GiaoDichThanhToan_2` check (`trangThaiXacNhan` in ('CHO_XAC_NHAN'
 constraint `ck_GiaoDichThanhToan_3` check (`trangThaiXacNhan` not in ('DA_XAC_NHAN','DA_HUY') or (`soTien` is not null and `soTien` > 0 and `thoiDiemXacNhan` is not null)),
 constraint `ck_GiaoDichThanhToan_4` check (`trangThaiXacNhan` <> 'DA_HUY' or (`lyDoHuy` is not null and `ngayHuy` is not null and `nguoiHuyId` is not null))
 ) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
+
 
 create table `KhoanDieuChinh` (
 `maKhoanDieuChinh` varchar(36) not null,
