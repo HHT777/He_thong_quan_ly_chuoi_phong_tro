@@ -3,9 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { randomUUID } = require("node:crypto");
 const { Op } = require("sequelize");
-const { ThanhToan, GiaoDichThanhToan, KhoanThu, ThongBao, AuditLog, TaiKhoan, ChuTro } = require("../src/models");
+const { ThanhToan, GiaoDichThanhToan, KhoanThu, ThongBao, AuditLog, TaiKhoan, ChuTro, TienThuaThanhToan } = require("../src/models");
 const { getUploadContext } = require("../src/config/uploadFilesystem");
 const confirmation = require("../src/services/paymentConfirmation.service");
+const reconciliationService = require("../src/services/paymentReconciliation.service");
 const { integration, request, headers, login, createFreshRental } = require("./helpers/integration-api");
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
@@ -37,6 +38,8 @@ const balance = async (bill, paid, remaining) => {
   await bill.reload();
   assert.equal(Number(bill.tong_da_thanh_toan), paid);
   assert.equal(Number(bill.so_tien_con_no), remaining);
+  const settled = await GiaoDichThanhToan.sum("so_tien", { where: { ma_thanh_toan: bill.ma_thanh_toan, trang_thai_xac_nhan: "DA_XAC_NHAN" } });
+  assert.equal(Number(bill.tong_phai_tra), Number(settled || 0) + remaining);
 };
 
 test("FIX-05 PAY-01 through PAY-21 evidence, authorization, races, rollback and cancellation on MySQL", async (t) => {
@@ -69,7 +72,6 @@ test("FIX-05 PAY-01 through PAY-21 evidence, authorization, races, rollback and 
     [await submit(token, bill, "-1"), 422, "INVALID_PAYMENT_AMOUNT"],
     [await submit(token, draft, "1"), 409, "BILL_NOT_SENT"],
     [await submit(token, paid, "1"), 409, "BILL_NOT_PAYABLE"],
-    [await submit(token, bill, "1000001"), 409, "PAYMENT_EXCEEDS_OUTSTANDING"],
     [await submit(other.tenantToken, bill, "1"), 404, "RESOURCE_NOT_FOUND"],
   ]) {
     assert.equal(result.response.status, status, JSON.stringify(result.body));
@@ -128,19 +130,28 @@ test("FIX-05 PAY-01 through PAY-21 evidence, authorization, races, rollback and 
   const excess = await submit(token, bill, "500000");
   const idB = second.body.data.ma_giao_dich;
   assert.equal((await confirm(owner, idB)).response.status, 200);
-  assert.equal(code(await confirm(owner, excess.body.data.ma_giao_dich)), "PAYMENT_EXCEEDS_OUTSTANDING");
-  await balance(bill, 700000, 300000);
-  assert.equal(await revenue(), priorRevenue + 700000);
+  assert.equal((await confirm(owner, excess.body.data.ma_giao_dich)).response.status, 200);
+  await balance(bill, 1000000, 0);
+  assert.equal(await revenue(), priorRevenue + 1000000);
+  const surplusId = excess.body.data.ma_giao_dich;
+  const surplus = await TienThuaThanhToan.findOne({ where: { ma_giao_dich_nguon: surplusId } });
+  assert.equal(Number(surplus.so_tien), 200000);
+  assert.equal((await post(otherOwner, `/api/v1/payments/${surplusId}/surplus/resolve`, { action: "refund", reason: "Foreign" })).response.status, 404);
+  const reconciliation = `/api/v1/payments/reconciliation?paymentId=${surplusId}&status=SURPLUS`;
+  assert.equal((await request(reconciliation, { headers: headers(otherOwner) })).response.status, 404);
+  const reconciliationResponse = await request(reconciliation, { headers: headers(owner) });
+  assert.equal(reconciliationResponse.response.status, 200, JSON.stringify(reconciliationResponse.body));
+  assert.equal(Number(reconciliationResponse.body.data.rows[0].surplusAmount), 200000);
 
   assert.equal(code(await cancel(owner, id, " ")), "PAYMENT_CANCEL_REASON_REQUIRED");
   assert.equal((await cancel(owner, id, "Ghi nhận nhầm")).response.status, 200);
   assert.equal(code(await cancel(owner, id, "Lần hai")), "PAYMENT_ALREADY_CANCELLED");
   assert.equal(code(await confirm(owner, id)), "PAYMENT_CANCELLED");
-  await balance(bill, 300000, 700000);
-  assert.equal(await revenue(), priorRevenue + 300000);
+  await balance(bill, 600000, 400000);
+  assert.equal(await revenue(), priorRevenue + 600000);
   const debt = await request("/api/v1/debt", { headers: headers(owner) });
   assert.equal(debt.response.status, 200, JSON.stringify(debt.body));
-  assert.equal(Number(debt.body.data.find(row => row.ma_thanh_toan === bill.ma_thanh_toan)?.so_tien_con_no), 700000);
+  assert.equal(Number(debt.body.data.find(row => row.ma_thanh_toan === bill.ma_thanh_toan)?.so_tien_con_no), 400000);
   const rows = await GiaoDichThanhToan.findAll({ where: { ma_giao_dich: { [Op.in]: [id, idB] } } });
   const a = rows.find(row => row.ma_giao_dich === id);
   assert.equal(a.trang_thai_xac_nhan, "DA_HUY");
@@ -149,14 +160,26 @@ test("FIX-05 PAY-01 through PAY-21 evidence, authorization, races, rollback and 
   assert.equal(rows.find(row => row.ma_giao_dich === idB).trang_thai_xac_nhan, "DA_XAC_NHAN");
   const reference = a.getDataValue("minh_chung_url");
   assert.equal(fs.statSync(uploads.check(uploads.resolve(reference))).isFile(), true);
+  const replacement = await post(owner, `/api/v1/payments/${id}/replace`, { amount: 400000, reason: "Đã đối chiếu lại" });
+  assert.equal(replacement.response.status, 201, JSON.stringify(replacement.body));
+  assert.equal(replacement.body.data.ma_giao_dich_goc, id);
+  assert.equal((await a.reload()).trang_thai_xac_nhan, "DA_HUY");
+  await balance(bill, 1000000, 0);
 
   const raceBill = await createBill(renter, 4);
   const proofs = await Promise.all([submit(token, raceBill, "600000"), submit(token, raceBill, "600000")]);
   assert.ok(proofs.every(result => result.response.status === 201));
   const competing = await Promise.all(proofs.map(result => confirm(owner, result.body.data.ma_giao_dich)));
-  assert.deepEqual(competing.map(result => result.response.status).sort(), [200, 409]);
-  assert.equal(code(competing.find(result => result.response.status === 409)), "PAYMENT_EXCEEDS_OUTSTANDING");
-  await balance(raceBill, 600000, 400000);
+  assert.deepEqual(competing.map(result => result.response.status), [200, 200]);
+  await balance(raceBill, 1000000, 0);
+  const nextBill = await createBill(renter, 5);
+  const applied = await post(owner, `/api/v1/payments/${surplusId}/surplus/resolve`, { action: "apply", billId: nextBill.ma_thanh_toan, reason: "Bù kỳ sau" });
+  assert.equal(applied.response.status, 200, JSON.stringify(applied.body));
+  await balance(nextBill, 200000, 800000);
+  assert.equal((await cancel(owner, applied.body.data.ma_giao_dich_bu, "Đảo bù" )).response.status, 200);
+  await balance(nextBill, 0, 1000000);
+  assert.equal((await surplus.reload()).trang_thai, "CHO_DOI_SOAT");
+  assert.equal((await post(owner, `/api/v1/payments/${surplusId}/surplus/resolve`, { action: "refund", reason: "Đã hoàn tiền" })).response.status, 200);
 });
 
 test("FIX-05 PAY-22/23 selected debt collections preserve partial success and the third bill", async () => {
@@ -187,6 +210,43 @@ test("FIX-05 PAY-22/23 selected debt collections preserve partial success and th
   const report = await request(`/api/v1/reports/cashflow?buildingId=${renter.building.ma_can}&from=${day}&to=${day}`, { headers: headers(owner) });
   assert.equal(report.response.status, 200, JSON.stringify(report.body));
   assert.equal(report.body.data.totalRevenue, 700000);
+});
+
+test("Phase 1 ages pending evidence without expiry and handles an entirely unapplied receipt", async () => {
+  const username = `phase1${randomUUID().replaceAll("-", "").slice(0, 9)}`;
+  const password = "Phase1Fixture123!";
+  const account = await TaiKhoan.create({ ten_dang_nhap: username, mat_khau: password, vai_tro: "CHU_TRO", trang_thai: "HOAT_DONG", bat_buoc_doi_mat_khau: false });
+  await ChuTro.create({ ma_tai_khoan: account.ma_tai_khoan, ho_ten: "Phase 1 fixture", so_dien_thoai: "0987654397" });
+  const owner = await login({ username, password });
+  const rental = await createFreshRental(owner, "phase-one-surplus");
+  const bill = await createBill(rental, 4, { total: 1000 });
+  const submitted = await submit(rental.tenantToken, bill, "1200");
+  const paymentId = submitted.body.data.ma_giao_dich;
+  await GiaoDichThanhToan.update({ thoi_diem_ghi_nhan: new Date(Date.now() - 73 * 3600000) }, { where: { ma_giao_dich: paymentId } });
+  await reconciliationService.remindStalePayments();
+  await reconciliationService.remindStalePayments();
+  assert.equal(await ThongBao.count({ where: { khoa_su_kien: `PAYMENT_PENDING_LONG:${paymentId}` } }), 1);
+  const stale = await request(`/api/v1/payments/reconciliation?status=STALE&paymentId=${paymentId}`, { headers: headers(owner) });
+  assert.equal(stale.response.status, 200);
+  assert.equal(stale.body.data.rows[0].paymentStatus, "CHO_XAC_NHAN");
+  const manual = await post(owner, `/api/v1/bills/${bill.ma_thanh_toan}/mark-paid`, {}, randomUUID());
+  assert.equal(manual.response.status, 201);
+  const confirmed = await confirm(owner, paymentId);
+  assert.equal(confirmed.response.status, 200, JSON.stringify(confirmed.body));
+  assert.equal(Number(confirmed.body.data.so_tien), 0);
+  assert.equal(await KhoanThu.count({ where: { ma_giao_dich_thanh_toan: paymentId } }), 0);
+  await balance(bill, 1000, 0);
+  const rejected = await post(owner, `/api/v1/payments/${paymentId}/surplus/resolve`, { action: "reject", reason: "Sao kê không có khoản dư" });
+  assert.equal(rejected.response.status, 200);
+  assert.equal(rejected.body.data.trang_thai, "TU_CHOI");
+  const otherBill = await createBill(rental, 5, { total: 1000 });
+  const other = await submit(rental.tenantToken, otherBill, "300");
+  const otherId = other.body.data.ma_giao_dich;
+  const refusal = await post(owner, `/api/v1/payments/${otherId}/reject`, { reason: "Ảnh không khớp" });
+  assert.equal(refusal.response.status, 200);
+  assert.equal(refusal.body.data.trang_thai_xac_nhan, "TU_CHOI");
+  assert.equal((await confirm(owner, otherId)).response.status, 409);
+  await balance(otherBill, 0, 1000);
 });
 
 test("FIX-06 TEN-PAY-12–18 tenant reads pending, confirmed and cancelled amounts after owner actions", async () => {
