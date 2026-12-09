@@ -322,7 +322,7 @@ router.get("/requests", async (req, res, next) => {
     const where = { ma_yeu_cau: { [Op.in]: ids } };
     const [renewals, moveOuts, proposals] = await Promise.all([
       YeuCauGiaHan.findAll({ where, attributes: ["ma_yeu_cau", "ma_hop_dong"], raw: true }),
-      YeuCauTraPhong.findAll({ where, attributes: ["ma_yeu_cau", "ma_hop_dong"], raw: true }),
+      YeuCauTraPhong.findAll({ where, attributes: ["ma_yeu_cau", "ma_hop_dong", "ngay_tra_du_kien", "ngay_tra_da_duyet", "ly_do_tra_som"], raw: true }),
       DeXuatBanCungPhong.findAll({ where, attributes: ["ma_yeu_cau", "ma_phong"], raw: true }),
     ]);
     const contractIds = [...new Set([...renewals, ...moveOuts].map((row) => row.ma_hop_dong))];
@@ -344,7 +344,12 @@ router.get("/requests", async (req, res, next) => {
     const buildingIds = await getOwnedBuildingIds(req.user);
     const ownedRooms = await PhongTro.findAll({ where: { ma_can: { [Op.in]: buildingIds } }, attributes: ["ma_phong"], raw: true });
     const roomIds = new Set(ownedRooms.map((room) => room.ma_phong));
-    return data(res, attached.filter((row) => roomIds.has(row.ma_phong)));
+    const moveOutById = new Map(moveOuts.map((row) => [String(row.ma_yeu_cau), row]));
+    return data(res, attached.filter((row) => roomIds.has(row.ma_phong)).map((row) => {
+      const detail = moveOutById.get(String(row.ma_yeu_cau));
+      return detail ? { ...row, moveOut: { requestedDate: detail.ngay_tra_du_kien, approvedDate: detail.ngay_tra_da_duyet,
+        earlyReturnReason: detail.ly_do_tra_som, minimumNormalMoveOutDate: moveOutRequestService.addDays(row.ngay_gui, 30) } } : row;
+    }));
   } catch (e) { next(e); }
 });
 router.patch("/requests/:id", landlord, async (req, res, next) => {

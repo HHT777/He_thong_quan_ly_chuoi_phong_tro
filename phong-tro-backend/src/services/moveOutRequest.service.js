@@ -174,6 +174,12 @@ async function processOneDueRequest(requestId, today, actorId) {
         khoa_su_kien: `BAT_DAU_TRA_PHONG:${request.ma_yeu_cau}:${detail.ngay_tra_da_duyet}`,
       }, { transaction });
     }
+    const ownerId = await getLandlordAccountForRoom(contract.ma_phong, transaction);
+    if (ownerId) await require("./notification.service").createIdempotent({
+      loai_thong_bao: "BAT_DAU_TRA_PHONG", noi_dung: "Phòng đã đến ngày trả được duyệt. Mở quyết toán để thanh lý hợp đồng.",
+      thoi_diem_tao: new Date(), ma_tai_khoan: ownerId,
+      khoa_su_kien: `BAT_DAU_TRA_PHONG:${request.ma_yeu_cau}:${detail.ngay_tra_da_duyet}`,
+    }, { transaction });
     await writeAuditLog({
       transaction, actorId, action: "MOVE_OUT_DUE_STARTED", entityType: "YeuCau",
       entityId: request.ma_yeu_cau, after: { roomId: room.ma_phong, approvedMoveOutDate: detail.ngay_tra_da_duyet },

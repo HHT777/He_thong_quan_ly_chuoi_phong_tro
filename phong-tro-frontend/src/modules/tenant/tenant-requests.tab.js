@@ -91,5 +91,12 @@ export default {
     };
     refresh.onclick = load;
     await load();
+    const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+    if (params.get("tab") === "move-out") {
+      await showTab(1);
+      const requestedId = params.get("requestId");
+      const item = [...panels[1].querySelectorAll("[data-move-request-id]")].find((node) => node.dataset.moveRequestId === requestedId);
+      item?.scrollIntoView?.({ block: "center" });
+    }
   },
 };

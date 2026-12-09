@@ -76,7 +76,7 @@ async function render(context) {
     ]);
     const contractsById = new Map(contracts.map((contract) => [String(contract.ma_hop_dong), contract]));
     const rows = actionableMoveOutRequests(response.data);
-    if (!rows.length) { content.innerHTML = '<div class="empty-state moveout-empty"><h3>Không có yêu cầu trả phòng đã duyệt</h3><p>Các yêu cầu đã được duyệt sẽ xuất hiện tại đây để tiếp tục kiểm tra và quyết toán.</p></div>'; return; }
+    if (!rows.length) { content.innerHTML = '<div class="empty-state moveout-empty"><h3>Chưa có hợp đồng đủ điều kiện thanh lý</h3><p>Khách thuê cần gửi yêu cầu tại Yêu cầu → Trả phòng. Chủ trọ duyệt yêu cầu, sau đó đến ngày trả đã duyệt phòng sẽ chuyển sang xử lý trả phòng và xuất hiện tại đây.</p><a class="btn btn--secondary" href="#/residents-contracts/requests">Xem yêu cầu cư dân</a></div>'; return; }
     content.innerHTML = `<section class="moveout-requests panel"><header><div><span class="settlement-eyebrow">CẦN XỬ LÝ</span><h2>Yêu cầu trả phòng đã duyệt</h2></div><span class="moveout-count">${rows.length} yêu cầu</span></header><div class="moveout-request-list">${rows.map((row, index) => { const contract = contractsById.get(String(row.ma_hop_dong)); const room = contract?.phongTro?.so_phong ? `Phòng ${contract.phongTro.so_phong}` : "Không rõ phòng"; const tenant = contract?.khachThue?.ho_ten || "Khách thuê"; return `<article class="moveout-request"><div class="moveout-request__contract"><span>${escapeHtml(room)}</span><strong>${escapeHtml(tenant)}</strong></div><div><span>Nội dung</span><strong>${escapeHtml(row.noi_dung || "Đề nghị trả phòng")}</strong></div><div><span>Ngày gửi</span><strong>${escapeHtml(date(row.ngay_gui))}</strong></div><button class="btn btn--secondary" data-open-context="${index}">Mở quyết toán</button></article>`; }).join("")}</div></section><div class="moveout-workspace" data-workspace></div>`;
     const workspace = content.querySelector("[data-workspace]");
     content.querySelectorAll("[data-open-context]").forEach((button) => button.addEventListener("click", async () => {
@@ -119,6 +119,9 @@ async function render(context) {
       } catch (error) { workspace.textContent = error.message; showToast(error.message, "error"); }
       finally { button.disabled = false; }
     }));
+    const requestedId = new URLSearchParams(window.location.hash.split("?")[1] || "").get("requestId");
+    const requestedIndex = rows.findIndex((row) => String(row.ma_yeu_cau) === requestedId);
+    if (requestedIndex >= 0) content.querySelector(`[data-open-context="${requestedIndex}"]`)?.click();
   } catch (error) { content.innerHTML = `<div class="empty-state empty-state--error"><h4>Lỗi tải dữ liệu</h4><p>${escapeHtml(error.message)}</p></div>`; }
 }
 

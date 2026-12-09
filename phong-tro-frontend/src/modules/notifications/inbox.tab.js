@@ -19,6 +19,9 @@ const TYPE_LABELS = {
   CHUYEN_PHONG: "Chuyển phòng",
   THANH_LY_HOP_DONG: "Trả phòng",
   KET_QUA_YEU_CAU: "Yêu cầu",
+  YEU_CAU: "Yêu cầu",
+  BAT_DAU_TRA_PHONG: "Trả phòng & thanh lý",
+  RUT_DUYET_TRA_PHONG: "Trả phòng",
   YEU_CAU_DAT_LAI_MAT_KHAU: "Tài khoản",
 };
 
@@ -48,6 +51,11 @@ function contractLabels(contracts = []) {
 }
 
 export function notificationTarget(row, contracts, role) {
+  const moveOutRoute = row.target?.route;
+  if (role === "CHU_TRO" && row.target?.verified === true && /^[0-9a-f-]{36}$/i.test(moveOutRoute?.split("requestId=")[1] || "")) {
+    if (row.target.resourceType === "moveOutRequest" && row.loai_thong_bao === "YEU_CAU" && /^\/residents-contracts\/requests\?requestId=[0-9a-f-]{36}$/i.test(moveOutRoute)) return moveOutRoute;
+    if (row.target.resourceType === "moveOut" && row.loai_thong_bao === "BAT_DAU_TRA_PHONG" && /^\/operations\/move-outs\?requestId=[0-9a-f-]{36}$/i.test(moveOutRoute)) return moveOutRoute;
+  }
   if (row.loai_thong_bao === "CHI_SO_DIEN" && role === "CHU_TRO") {
     const target = row.target;
     return target?.verified === true && target.resourceType === "meterReading"

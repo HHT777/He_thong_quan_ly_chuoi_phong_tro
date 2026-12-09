@@ -4,7 +4,7 @@ function harness() {
   const matches=(r,w)=>Object.entries(w).every(([k,v])=>r[k]===v);
   const model={findAndCountAll:async o=>({rows:rows.filter(r=>matches(r,o.where)).slice(o.offset,o.offset+o.limit),count:rows.filter(r=>matches(r,o.where)).length}),count:async o=>rows.filter(r=>matches(r,o.where)).length,findOne:async o=>rows.find(r=>matches(r,o.where)),update:async (v,o)=>{const found=rows.filter(r=>matches(r,o.where));found.forEach(r=>Object.assign(r,v));return[found.length]}};
   const missing=()=>Object.assign(Error("Missing"),{status:404,code:"RESOURCE_NOT_FOUND"});
-  const own=async(u,t,id)=>{ownership++;if(t==="incident"){if(u.vai_tro==="CHU_TRO"&&id==="11111111-1111-4111-8111-111111111111")return{da_xoa:false};throw missing();}const r=rows.find(r=>r.ma_thong_bao===id&&r.ma_tai_khoan===u.ma_tai_khoan);if(!r)throw missing();return r;};
+  const own=async(u,t,id)=>{ownership++;if(t==="incident"){if(u.vai_tro==="CHU_TRO"&&id==="11111111-1111-4111-8111-111111111111")return{da_xoa:false};throw missing();}if(["request","contract"].includes(t)){if(id==="11111111-1111-4111-8111-111111111111")return{loai_yeu_cau:"TRA_PHONG"};throw missing();}const r=rows.find(r=>r.ma_thong_bao===id&&r.ma_tai_khoan===u.ma_tai_khoan);if(!r)throw missing();return r;};
   const module={exports:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../src/services/notification.service.js"),"utf8"),{module,exports:module.exports,require:n=>n==="../models"?{ThongBao:model}:n==="../config/database"?{transaction:async fn=>fn({})}:n==="./auditLog.service"?{writeAuditLog:async value=>audits.push(value)}:n==="./ownership.service"?{assertOwned:own,notFoundError:missing}:require(n)});
   return{s:module.exports,rows,user:{ma_tai_khoan:"TENANT",vai_tro:"KHACH_THUE"},owner:{ma_tai_khoan:"TENANT",vai_tro:"CHU_TRO"},audits,ownership:()=>ownership};
 }
@@ -31,6 +31,18 @@ test("KT13 owner incident notice resolves an owned incident from its event key a
  assert.equal((await h.s.list(owner)).data[0].target,null);
  h.rows[0].khoa_su_kien=`SU_CO_MOI:${id}`;h.rows[0].loai_thong_bao="TEST";
  assert.equal((await h.s.list(owner)).data[0].target,null);
+});
+test("move-out notices resolve only owned request and contract destinations",async()=>{
+ const h=harness(),id="11111111-1111-4111-8111-111111111111",notice=h.rows[0];
+ notice.loai_thong_bao="YEU_CAU";notice.khoa_su_kien=`YEU_CAU_MOI:${id}`;
+ assert.equal((await h.s.list(h.owner)).data[0].target.route,`/residents-contracts/requests?requestId=${id}`);
+ notice.loai_thong_bao="BAT_DAU_TRA_PHONG";notice.khoa_su_kien=`BAT_DAU_TRA_PHONG:${id}:2026-12-09`;
+ assert.equal((await h.s.list(h.owner)).data[0].target.route,`/operations/move-outs?requestId=${id}`);
+ assert.equal((await h.s.list(h.user)).data[0].target.route,`/tenant/requests?tab=move-out&requestId=${id}`);
+ notice.loai_thong_bao="THANH_LY_HOP_DONG";notice.khoa_su_kien=`THANH_LY_HOP_DONG:${id}`;
+ assert.equal((await h.s.list(h.user)).data[0].target.route,`/tenant/rental-info?contract=${id}`);
+ notice.khoa_su_kien="THANH_LY_HOP_DONG:22222222-2222-4222-8222-222222222222";
+ assert.equal((await h.s.list(h.user)).data[0].target,null);
 });
 test("KT13 only the recipient owner can hide a notice without releasing its event key",async()=>{
  const h=harness();

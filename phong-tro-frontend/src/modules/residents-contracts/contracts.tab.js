@@ -50,6 +50,7 @@ async function openContractDetail(context, row) {
       <button type="button" class="modal-close-btn" data-close aria-label="Đóng chi tiết hợp đồng">×</button></div>
     <div class="modal-body contract-detail-body">
       <div data-detail>Đang tải chi tiết...</div>
+      <section class="contract-detail-deposit"><h4>Trả phòng và thanh lý</h4><p>Khách thuê gửi yêu cầu tại Yêu cầu → Trả phòng. Sau khi chủ trọ duyệt và đến ngày trả, mở Trả phòng & thanh lý để kiểm tra phòng, quyết toán cọc và thanh lý hợp đồng.</p><a class="btn btn--secondary" href="#/residents-contracts/requests">Xem yêu cầu trả phòng</a> <a class="btn btn--secondary" href="#/operations/move-outs">Mở trả phòng & thanh lý</a></section>
       <section class="contract-detail-deposit"><h4>Tiền cọc</h4><div data-deposit>Đang tải tiền cọc...</div></section>
       <section class="contract-detail-history"><h4>Lịch sử hợp đồng</h4><div data-history>Đang tải lịch sử...</div></section>
       <div class="contract-print-state" data-print-state></div>
@@ -63,7 +64,7 @@ async function openContractDetail(context, row) {
     if (previousFocus?.isConnected) previousFocus.focus();
   };
   const onKeydown = (event) => { if (event.key === "Escape") close(); };
-  overlay.addEventListener("click", (event) => { if (event.target === overlay || event.target.closest("[data-close]")) close(); });
+  overlay.addEventListener("click", (event) => { if (event.target === overlay || event.target.closest("[data-close], a[href^='#/']")) close(); });
   document.addEventListener("keydown", onKeydown);
   document.body.appendChild(overlay);
   overlay.querySelector("[data-close]").focus();
@@ -266,6 +267,9 @@ export default listTab({ id: "contracts", route: "/residents-contracts/contracts
   },
   rowActions: [{
     id: "detail", label: "Chi tiết", openDetail: true,
+  }, {
+    id: "move-out", label: "Trả phòng / thanh lý", visible: (row) => ["DANG_HIEU_LUC", "SAP_HET_HAN", "HET_HAN"].includes(row.trang_thai),
+    openDetail: true,
   }, {
     id: "transfer", label: "Chuyển phòng", visible: (row) => ["DANG_HIEU_LUC", "SAP_HET_HAN"].includes(row.trang_thai),
     run: async (context, row) => {

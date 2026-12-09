@@ -45,6 +45,33 @@ async function ownerInboxItem(user, row) {
 }
 async function dto(user, row) {
   let target = null;
+  const key = String(row.khoa_su_kien || "");
+  const requestId = row.loai_thong_bao === "YEU_CAU" && user.vai_tro === "CHU_TRO"
+    ? /^YEU_CAU_MOI:([0-9a-f-]{36})$/i.exec(key)?.[1]
+    : row.loai_thong_bao === "KET_QUA_YEU_CAU" && user.vai_tro === "KHACH_THUE"
+      ? /^YEU_CAU_KET_QUA:([0-9a-f-]{36}):(DA_PHE_DUYET|TU_CHOI)$/i.exec(key)?.[1]
+      : ["BAT_DAU_TRA_PHONG", "RUT_DUYET_TRA_PHONG"].includes(row.loai_thong_bao)
+        ? /^(?:BAT_DAU_TRA_PHONG|RUT_DUYET_TRA_PHONG):([0-9a-f-]{36})(?::\d{4}-\d{2}-\d{2})?$/i.exec(key)?.[1] : null;
+  if (requestId) {
+    try {
+      const request = await assertOwned(user, "request", requestId);
+      if (request.loai_yeu_cau === "TRA_PHONG") {
+        const route = user.vai_tro === "CHU_TRO"
+          ? row.loai_thong_bao === "BAT_DAU_TRA_PHONG" ? `/operations/move-outs?requestId=${requestId}` : `/residents-contracts/requests?requestId=${requestId}`
+          : `/tenant/requests?tab=move-out&requestId=${requestId}`;
+        target = { route, resourceType: row.loai_thong_bao === "BAT_DAU_TRA_PHONG" && user.vai_tro === "CHU_TRO" ? "moveOut" : "moveOutRequest", verified: true };
+      }
+    } catch (error) { if (![403, 404].includes(error.status)) throw error; }
+  }
+  if (row.loai_thong_bao === "THANH_LY_HOP_DONG" && user.vai_tro === "KHACH_THUE") {
+    const contractId = /^THANH_LY_HOP_DONG:([0-9a-f-]{36})$/i.exec(key)?.[1];
+    if (contractId) {
+      try {
+        await assertOwned(user, "contract", contractId);
+        target = { route: `/tenant/rental-info?contract=${contractId}`, resourceType: "contract", verified: true };
+      } catch (error) { if (![403, 404].includes(error.status)) throw error; }
+    }
+  }
   if (user.vai_tro === "CHU_TRO" && row.loai_thong_bao === "CHI_SO_DIEN") {
     const readingId = /^TENANT_METER:([0-9a-f-]{36}):/i.exec(row.khoa_su_kien || "")?.[1];
     if (readingId) {

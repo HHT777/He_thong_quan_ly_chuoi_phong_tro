@@ -20,7 +20,7 @@ const GROUP_LABELS = {
   operations: "Vận hành",
   "meter-readings": "Chỉ số điện",
   incidents: "Sự cố",
-  "move-outs": "Trả phòng",
+  "move-outs": "Trả phòng & thanh lý",
   settings: "Cài đặt",
   notifications: "Thông báo",
   "tenant-info": "Thông tin thuê",

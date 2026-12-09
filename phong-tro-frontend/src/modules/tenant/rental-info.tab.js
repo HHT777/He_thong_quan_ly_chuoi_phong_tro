@@ -108,12 +108,15 @@ export default readOnlyTab({
   load: loadContracts,
   view: overviewMarkup,
   bind: (content, context, contracts) => {
+    const requestedContract = new URLSearchParams(window.location.hash.split("?")[1] || "").get("contract");
     const renewalLink = document.createElement("a");
     renewalLink.className = "btn btn--secondary content-card-action"; renewalLink.href = "#/tenant/requests";
     renewalLink.textContent = "Yêu cầu gia hạn hợp đồng"; content.prepend(renewalLink);
     content.querySelectorAll("[data-contract-detail]").forEach((button) => {
       button.addEventListener("click", () => openContractDetail(context, button.dataset.contractDetail, button));
     });
+    if (requestedContract) [...content.querySelectorAll("[data-contract-detail]")]
+      .find((button) => button.dataset.contractDetail === requestedContract)?.click();
     content.querySelectorAll("[data-room-members]").forEach((button) => {
       button.addEventListener("click", () => {
         const contract = contracts.find((row) => String(row.ma_hop_dong) === button.dataset.roomMembers);

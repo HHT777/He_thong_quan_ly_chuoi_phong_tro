@@ -40,7 +40,14 @@ test("KT13 owner delete control removes only the chosen notice without opening i
   .replace(/import \{ routeAllowed \} from "[^"]+";/,'const routeAllowed=()=>true;')
   .replace(/import \{ mountInbox \} from "[^"]+";/,'const mountInbox=()=>{};')
   .replace(/import \{ ownerIncidentTarget \} from "[^"]+";/,'const ownerIncidentTarget=row=>row.target?.verified?row.target.route:null;');
- const ownerTab=(await import(`data:text/javascript;base64,${Buffer.from(executable).toString("base64")}`)).default;
+ const ownerModule=await import(`data:text/javascript;base64,${Buffer.from(executable).toString("base64")}`);
+ const ownerTab=ownerModule.default;
+ const id="11111111-1111-4111-8111-111111111111";
+ const ownedRequest={loai_thong_bao:"YEU_CAU",target:{route:`/residents-contracts/requests?requestId=${id}`,resourceType:"moveOutRequest",verified:true}};
+ assert.equal(ownerModule.notificationTarget(ownedRequest,new Map(),"CHU_TRO"),ownedRequest.target.route);
+ assert.equal(ownerModule.notificationTarget({...ownedRequest,target:{...ownedRequest.target,verified:false}},new Map(),"CHU_TRO"),null);
+ const due={loai_thong_bao:"BAT_DAU_TRA_PHONG",target:{route:`/operations/move-outs?requestId=${id}`,resourceType:"moveOut",verified:true}};
+ assert.equal(ownerModule.notificationTarget(due,new Map(),"CHU_TRO"),due.target.route);
  const w=dom(t),main=w.document.querySelector("main"),target={route:"/operations/incidents?incidentId=11111111-1111-4111-8111-111111111111",resourceType:"incident",verified:true};
  let deleted="";const api={patch:async()=>({}),get:async path=>({data:path.startsWith("/v1/notifications")?[{...row("OWN"),loai_thong_bao:"SU_CO_MOI",target}]:[],pagination:{hasNext:false}}),del:async path=>{deleted=path;return{data:{hidden:true}};}};
  await ownerTab.render({main,api,user:owner});
@@ -83,6 +90,18 @@ test("KT13 DOM only follows server ownership-verified incident destinations and 
  h.main.querySelector('[data-notification="BAD"]').click();await settle();assert.equal(h.navigations.length,0);
  h.main.querySelector('[data-notification="GOOD"]').click();await settle();assert.deepEqual(h.navigations,["/tenant/incidents?incidentId=11111111-1111-4111-8111-111111111111"]);
  for(const bad of [{route:"javascript:bad",verified:true},{...target,verified:false},{...target,route:"/operations/incidents"},{...target,route:"/tenant/incidents?incidentId=bad"}])assert.equal(verifiedTarget({target:bad},tenant,allowed),null);
+});
+test("move-out notice destinations require verified targets and role-allowed routes",()=>{
+ const id="11111111-1111-4111-8111-111111111111";
+ const moveTabs=[...tabs,{route:"/tenant/requests",roles:["KHACH_THUE"]},{route:"/tenant/rental-info",roles:["KHACH_THUE"]}];
+ const allow=(route,user)=>Boolean(tabForRoute(moveTabs,route,user));
+ const request={loai_thong_bao:"BAT_DAU_TRA_PHONG",target:{route:`/tenant/requests?tab=move-out&requestId=${id}`,resourceType:"moveOutRequest",verified:true}};
+ assert.equal(verifiedTarget(request,tenant,allow),request.target.route);
+ assert.equal(verifiedTarget({...request,target:{...request.target,verified:false}},tenant,allow),null);
+ assert.equal(verifiedTarget({...request,target:{...request.target,route:"/tenant/requests?tab=move-out&requestId=bad"}},tenant,allow),null);
+ const settled={loai_thong_bao:"THANH_LY_HOP_DONG",target:{route:`/tenant/rental-info?contract=${id}`,resourceType:"contract",verified:true}};
+ assert.equal(verifiedTarget(settled,tenant,allow),settled.target.route);
+ assert.equal(verifiedTarget(settled,owner,allow),null);
 });
 test("KT13 opening inbox updates the mounted bell using the server count",async t=>{
  const h=harness(t,{rows:[row("ONE"),row("TWO")],user:owner});

@@ -1,12 +1,18 @@
 import { escapeHtml as e, datePadded, shellPage } from "../../shared/components/view.js";
 export const inboxMeta = { id:"inbox", route:"/notifications/inbox", title:"Thông báo", tabLabel:"Hộp thư", group:"notifications", order:60, roles:["CHU_TRO","KHACH_THUE"] };
-const labels = { HOP_DONG:"Hợp đồng", PHIEU_THU:"Phiếu thu", CONG_NO:"Công nợ", THANH_TOAN:"Thanh toán", THONG_BAO_CHU_TRO:"Thông báo", SU_CO:"Sự cố", SU_CO_MOI:"Sự cố", KET_QUA_SU_CO:"Sự cố", KET_QUA_YEU_CAU:"Yêu cầu", YEU_CAU:"Yêu cầu", CHI_SO_DIEN:"Chỉ số điện", THANH_LY_HOP_DONG:"Trả phòng" };
+const labels = { HOP_DONG:"Hợp đồng", PHIEU_THU:"Phiếu thu", CONG_NO:"Công nợ", THANH_TOAN:"Thanh toán", THONG_BAO_CHU_TRO:"Thông báo", SU_CO:"Sự cố", SU_CO_MOI:"Sự cố", KET_QUA_SU_CO:"Sự cố", KET_QUA_YEU_CAU:"Yêu cầu", YEU_CAU:"Yêu cầu", CHI_SO_DIEN:"Chỉ số điện", THANH_LY_HOP_DONG:"Thanh lý hợp đồng", BAT_DAU_TRA_PHONG:"Trả phòng", RUT_DUYET_TRA_PHONG:"Trả phòng" };
 export function notificationTime(value) {
   if (!value || !Number.isFinite(new Date(value).getTime())) return "—";
   return datePadded(value)+" "+new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value));
 }
 export function verifiedTarget(row,user,allowed) {
   const t=row.target, expected=user?.vai_tro==="KHACH_THUE"?"/tenant/incidents":user?.vai_tro==="CHU_TRO"?"/operations/incidents":null;
+  if (user?.vai_tro === "KHACH_THUE" && t?.verified === true) {
+    if (t.resourceType === "moveOutRequest" && ["KET_QUA_YEU_CAU", "BAT_DAU_TRA_PHONG", "RUT_DUYET_TRA_PHONG"].includes(row.loai_thong_bao)
+      && /^\/tenant\/requests\?tab=move-out&requestId=[0-9a-f-]{36}$/i.test(t.route || "") && allowed("/tenant/requests",user)) return t.route;
+    if (t.resourceType === "contract" && row.loai_thong_bao === "THANH_LY_HOP_DONG"
+      && /^\/tenant\/rental-info\?contract=[0-9a-f-]{36}$/i.test(t.route || "") && allowed("/tenant/rental-info",user)) return t.route;
+  }
   if(!t || t.verified!==true || t.resourceType!=="incident" || !expected) return null;
   const parsed = new URL(t.route || "", "http://localhost");
   if(parsed.pathname !== expected || !/^[0-9a-f-]{36}$/i.test(parsed.searchParams.get("incidentId") || "") || !allowed(parsed.pathname,user)) return null;
