@@ -1,6 +1,6 @@
 const sequelize = require("../config/database");
 const { Transaction } = require("sequelize");
-const { KhoanThu, HopDong, PhongTro, KhachThue } = require("../models");
+const { KhoanThu, HopDong, PhongTro, KhachThue, TienThuaThanhToan } = require("../models");
 const { writeAuditLog } = require("./auditLog.service");
 const { lockPaymentForOwner, recordConfirmedCash } = require("./paymentLifecycle.service");
 
@@ -21,9 +21,6 @@ async function confirm(id, actorId) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
       throw { status: 422, code: "INVALID_PAYMENT_AMOUNT", message: "Số tiền minh chứng phải là số nguyên dương" };
     }
-    if (amount > Number(bill.so_tien_con_no)) {
-      throw { status: 409, code: "PAYMENT_EXCEEDS_OUTSTANDING", message: "Số tiền minh chứng vượt số còn phải thanh toán" };
-    }
     if (await KhoanThu.findOne({ where: { ma_giao_dich_thanh_toan: payment.ma_giao_dich }, transaction })) {
       throw { status: 409, code: "PAYMENT_RECEIPT_EXISTS", message: "Giao dịch đã có khoản thu" };
     }
@@ -31,17 +28,20 @@ async function confirm(id, actorId) {
     const contract = await HopDong.findByPk(bill.ma_hop_dong, {
       include: [{ model: PhongTro, as: "phongTro" }, { model: KhachThue, as: "khachThue" }], transaction,
     });
-    await recordConfirmedCash({ bill, payment, amount, recordedAt: now,
+    const applied = Math.min(amount, Math.max(0, Number(bill.so_tien_con_no)));
+    const surplus = Math.round((amount - applied) * 100) / 100;
+    await recordConfirmedCash({ bill, payment, amount: applied, recordedAt: now,
       buildingId: contract.phongTro.ma_can, note: "Xác nhận minh chứng thanh toán" }, transaction);
+    if (surplus > 0) await TienThuaThanhToan.create({ ma_giao_dich_nguon: payment.ma_giao_dich, so_tien: surplus }, { transaction });
     await writeAuditLog({
       transaction, actorId, action: "PAYMENT_EVIDENCE_CONFIRMED", entityType: "GiaoDichThanhToan", entityId: payment.ma_giao_dich,
-      after: { billId: bill.ma_thanh_toan, amount },
+      after: { billId: bill.ma_thanh_toan, amount, applied, surplus },
     });
     if (contract.khachThue?.ma_tai_khoan) {
       await require("./notification.service").createIdempotent({
         ma_tai_khoan: contract.khachThue.ma_tai_khoan,
         loai_thong_bao: "THANH_TOAN",
-        noi_dung: `Minh chứng ${amount.toLocaleString("vi-VN")}đ đã được xác nhận`,
+        noi_dung: `Minh chứng ${amount.toLocaleString("vi-VN")}đ đã được xác nhận${surplus > 0 ? `, có ${surplus.toLocaleString("vi-VN")}đ chờ đối soát` : ""}`,
         thoi_diem_tao: new Date(),
         da_doc: false,
         khoa_su_kien: `THANH_TOAN_XAC_NHAN:${payment.ma_giao_dich}`,

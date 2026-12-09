@@ -72,9 +72,6 @@ async function submit(user, billId, body, file, key) {
       if (!["CHUA_THANH_TOAN", "THANH_TOAN_MOT_PHAN"].includes(bill.trang_thai) || Number(bill.so_tien_con_no) <= 0) {
         throw fail(409, "BILL_NOT_PAYABLE", "Phiếu không còn số tiền phải thanh toán");
       }
-      if (input.amount > Number(bill.so_tien_con_no)) {
-        throw fail(409, "PAYMENT_EXCEEDS_OUTSTANDING", "Số tiền minh chứng vượt số còn phải thanh toán");
-      }
       const filename = `${paymentId}-${input.digest}`;
       const payment = await GiaoDichThanhToan.create({
         ma_giao_dich: paymentId, ma_thanh_toan: input.billId, so_tien: input.amount,

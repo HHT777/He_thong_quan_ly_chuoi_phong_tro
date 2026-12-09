@@ -176,6 +176,16 @@ const GiaoDichThanhToan = sequelize.define("GiaoDichThanhToan", {
   nguon_thanh_toan: { type: DataTypes.STRING(30), field: "nguonThanhToan", allowNull: false, defaultValue: "THU_TIEN" },
   ma_giao_dich_goc: { ...ref("maGiaoDichGoc", true), unique: true },
 }, opts("GiaoDichThanhToan"));
+const TienThuaThanhToan = sequelize.define("TienThuaThanhToan", {
+  ma_tien_thua: id("maTienThua"),
+  ma_giao_dich_nguon: { ...ref("maGiaoDichNguon"), unique: true },
+  so_tien: money("soTien"),
+  trang_thai: { type: DataTypes.STRING(20), field: "trangThai", allowNull: false, defaultValue: "CHO_DOI_SOAT" },
+  ma_giao_dich_bu: { ...ref("maGiaoDichBu", true), unique: true },
+  ly_do: { type: DataTypes.STRING(1000), field: "lyDo", allowNull: true },
+  nguoi_xu_ly_id: ref("nguoiXuLyId", true),
+  thoi_diem_xu_ly: { type: DataTypes.DATE, field: "thoiDiemXuLy", allowNull: true },
+}, opts("TienThuaThanhToan"));
 const KhoanDieuChinh = sequelize.define("KhoanDieuChinh", {
   ma_khoan_dieu_chinh: id("maKhoanDieuChinh"), ma_hop_dong: ref("maHopDong"),
   loai_khoan: { type: DataTypes.STRING(30), field: "loaiKhoan", allowNull: false },
@@ -280,4 +290,4 @@ const ChiPhiSuCoKhachThue = sequelize.define("ChiPhiSuCoKhachThue", {
   ngay_ghi_nhan: { type: DataTypes.DATE, field: "ngayGhiNhan", allowNull: false, defaultValue: DataTypes.NOW }, ngay_khau_tru: { type: DataTypes.DATE, field: "ngayKhauTru", allowNull: true },
 }, opts("ChiPhiSuCoKhachThue"));
 
-module.exports = { TaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu };
+module.exports = { TaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, TienThuaThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu };

@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const { Transaction } = require("sequelize");
 const sequelize = require("../config/database");
-const { ThanhToan, GiaoDichThanhToan, KhoanThu, HopDong, PhongTro } = require("../models");
+const { ThanhToan, GiaoDichThanhToan, KhoanThu, HopDong, PhongTro, TienThuaThanhToan, AuditLog } = require("../models");
 const billService = require("./khoanPhaiThu.service");
 const { writeAuditLog } = require("./auditLog.service");
 const { buildSnapshot } = require("./receiptSnapshot.service");
@@ -63,6 +63,8 @@ async function replace(paymentId, { amount, reason }, actorId) {
     if (payment.trang_thai_xac_nhan !== "DA_HUY" || payment.nguon_thanh_toan !== "THU_TIEN") {
       throw fail(409, "Chỉ được tạo lại giao dịch thu tiền đã hủy", "PAYMENT_NOT_CANCELLED");
     }
+    const appliedCredit = await AuditLog.findOne({ where: { action: "PAYMENT_SURPLUS_APPLIED", entity_id: paymentId }, transaction });
+    if (appliedCredit) throw fail(409, "Khoản bù đã đảo cần được xử lý lại từ tiền thừa", "PAYMENT_SURPLUS_REPLACEMENT_FORBIDDEN");
     const existing = await GiaoDichThanhToan.findOne({ where: { ma_giao_dich_goc: paymentId }, transaction });
     if (existing) throw fail(409, "Giao dịch đã có bản thay thế", "PAYMENT_REPLACEMENT_EXISTS");
     if (amount > Number(bill.so_tien_con_no)) throw fail(409, "Số tiền thu vượt quá số còn thiếu", "PAYMENT_EXCEEDS_OUTSTANDING");
@@ -72,6 +74,50 @@ async function replace(paymentId, { amount, reason }, actorId) {
     await writeAuditLog({ transaction, actorId, action: "PAYMENT_REPLACED", entityType: "GiaoDichThanhToan",
       entityId: replacement.ma_giao_dich, before: { paymentId, status: "DA_HUY" }, after: { amount, billId: bill.ma_thanh_toan }, reason: note });
     return replacement;
+  });
+}
+
+async function resolveSurplus(paymentId, { action, billId, reason }, actorId) {
+  const actions = { apply: "DA_BU", refund: "DA_HOAN", reject: "TU_CHOI" };
+  const note = typeof reason === "string" ? reason.trim() : "";
+  if (!Object.hasOwn(actions, action) || !note || note.length > 1000 || (action === "apply" && !billId)) {
+    throw fail(422, "Chọn cách xử lý và nhập lý do tối đa 1000 ký tự", "INVALID_SURPLUS_RESOLUTION");
+  }
+  return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
+    const user = ownerUser(actorId);
+    const source = await assertOwned(user, "payment", paymentId, { transaction });
+    let target;
+    if (action === "apply") {
+      target = await ThanhToan.findByPk(billId, { transaction, lock: transaction.LOCK.UPDATE });
+      await assertOwned(user, "bill", billId, { transaction });
+      if (!target) throw notFoundError();
+    }
+    const surplus = await TienThuaThanhToan.findOne({ where: { ma_giao_dich_nguon: paymentId }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!surplus) throw notFoundError();
+    if (surplus.trang_thai !== "CHO_DOI_SOAT") throw fail(409, "Tiền thừa đã được xử lý", "SURPLUS_ALREADY_RESOLVED");
+    let appliedPayment;
+    if (target) {
+      const sourceBill = await ThanhToan.findByPk(source.ma_thanh_toan, { transaction });
+      const [sourceContract, targetContract] = await Promise.all([
+        HopDong.findByPk(sourceBill.ma_hop_dong, { transaction }),
+        HopDong.findByPk(target.ma_hop_dong, { include: [{ model: PhongTro, as: "phongTro" }], transaction }),
+      ]);
+      const period = (bill) => Number(bill.nam) * 12 + Number(bill.thang);
+      if (sourceContract.ma_khach_thue !== targetContract.ma_khach_thue || period(target) <= period(sourceBill)
+        || Number(surplus.so_tien) > Number(target.so_tien_con_no) || target.loai_thanh_toan !== "DINH_KY" || !target.da_gui) {
+        throw fail(409, "Cần chọn phiếu kỳ sau đã gửi của cùng khách và còn đủ số nợ", "SURPLUS_BILL_NOT_ELIGIBLE");
+      }
+      appliedPayment = await recordConfirmedCash({ bill: target, amount: Number(surplus.so_tien),
+        buildingId: targetContract.phongTro.ma_can, recordedAt: new Date(), note }, transaction);
+      await writeAuditLog({ transaction, actorId, action: "PAYMENT_SURPLUS_APPLIED", entityType: "GiaoDichThanhToan",
+        entityId: appliedPayment.ma_giao_dich, after: { surplusId: surplus.ma_tien_thua, billId, amount: Number(surplus.so_tien) }, reason: note });
+    }
+    await surplus.update({ trang_thai: actions[action], ma_giao_dich_bu: appliedPayment?.ma_giao_dich || null,
+      nguoi_xu_ly_id: actorId, thoi_diem_xu_ly: new Date(), ly_do: note }, { transaction });
+    await writeAuditLog({ transaction, actorId, action: "PAYMENT_SURPLUS_RESOLVED", entityType: "TienThuaThanhToan",
+      entityId: surplus.ma_tien_thua, before: { status: "CHO_DOI_SOAT" },
+      after: { status: actions[action], appliedPaymentId: appliedPayment?.ma_giao_dich || null }, reason: note });
+    return surplus;
   });
 }
 
@@ -113,9 +159,16 @@ async function cancel(paymentId, reason, actorId) {
     const receipt = await KhoanThu.findOne({ where: { ma_giao_dich_thanh_toan: paymentId }, transaction, lock: transaction.LOCK.UPDATE }); const now = new Date();
     await payment.update({ trang_thai_xac_nhan: "DA_HUY", ly_do_huy: reason, ngay_huy: now, nguoi_huy_id: actorId }, { transaction });
     if (receipt?.trang_thai_ghi_nhan === "HIEU_LUC") await receipt.update({ trang_thai_ghi_nhan: "DA_HUY", ly_do_huy: reason, ngay_huy: now }, { transaction });
+    const appliedSurplus = await TienThuaThanhToan.findOne({ where: { ma_giao_dich_bu: paymentId }, transaction, lock: transaction.LOCK.UPDATE });
+    if (appliedSurplus) {
+      await appliedSurplus.update({ trang_thai: "CHO_DOI_SOAT", ma_giao_dich_bu: null,
+        nguoi_xu_ly_id: null, thoi_diem_xu_ly: null, ly_do: null }, { transaction });
+      await writeAuditLog({ transaction, actorId, action: "PAYMENT_SURPLUS_REOPENED", entityType: "TienThuaThanhToan",
+        entityId: appliedSurplus.ma_tien_thua, before: { status: "DA_BU", paymentId }, after: { status: "CHO_DOI_SOAT" }, reason });
+    }
     const bill = await billService.updateBillStatus(payment.ma_thanh_toan, transaction);
     await writeAuditLog({ transaction, actorId, action: "PAYMENT_CANCELLED", entityType: "GiaoDichThanhToan", entityId: paymentId, before: { amount: Number(payment.so_tien) }, after: { billRemaining: Number(bill.so_tien_con_no) }, reason });
     return { payment, bill };
   });
 }
-module.exports = { deterministicUuid, recordConfirmedCash, lockPaymentForOwner, reject, replace, markPaid, markAllPaid, cancel };
+module.exports = { deterministicUuid, recordConfirmedCash, lockPaymentForOwner, reject, replace, resolveSurplus, markPaid, markAllPaid, cancel };

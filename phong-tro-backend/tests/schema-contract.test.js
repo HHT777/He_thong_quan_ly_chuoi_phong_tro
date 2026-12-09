@@ -10,7 +10,7 @@ function ddlTables() {
   const result = new Map();
   const tablePattern = /create table `([^`]+)` \(([\s\S]*?)\) engine=/gi;
   for (const match of source.matchAll(tablePattern)) {
-    const columns = [...match[2].matchAll(/^`([^`]+)`\s+/gm)].map((item) => item[1]);
+    const columns = [...match[2].matchAll(/^[ \t]*`([^`]+)`\s+/gm)].map((item) => item[1]);
     result.set(match[1], columns);
   }
   return result;
@@ -54,7 +54,8 @@ test("Sequelize maps every documented table and physical column", () => {
     [],
     "Migration 010/011 tables must be represented in data2.md",
   );
-  assert.equal(expected.size, 40, "Meter replacement must map 40 documented tables");
+  assert.equal(expected.size, 41, "Schema must include the payment surplus ledger");
+  assert.ok(expected.has("TienThuaThanhToan") && expected.get("GiaoDichThanhToan").includes("maGiaoDichGoc"));
   assert.ok(expected.has("ThayDongHoDien"), "Migration 024 meter replacements must be documented");
   assert.ok(expected.has("NhatKyLapPhieu") && expected.has("ChiTietNhatKyLapPhieu"));
   assert.ok(expected.get("ThanhToan")?.includes("nguoiGuiId") && expected.get("ThanhToan")?.includes("soLanGui"));

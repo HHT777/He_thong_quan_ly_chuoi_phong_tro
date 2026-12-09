@@ -402,10 +402,28 @@ primary key (`maGiaoDich`),
 key `ix_GiaoDichThanhToan_1` (`maThanhToan`, `trangThaiXacNhan`),
 constraint `ck_GiaoDichThanhToan_1` check (`soTien` >= 0),
 constraint `ck_GiaoDichThanhToan_2` check (`trangThaiXacNhan` in ('CHO_XAC_NHAN', 'DA_XAC_NHAN', 'TU_CHOI', 'DA_HUY')),
-constraint `ck_GiaoDichThanhToan_3` check (`trangThaiXacNhan` not in ('DA_XAC_NHAN','DA_HUY') or (`soTien` is not null and `soTien` > 0 and `thoiDiemXacNhan` is not null)),
+constraint `ck_GiaoDichThanhToan_applied` check (`trangThaiXacNhan` not in ('DA_XAC_NHAN','DA_HUY') or (`soTien` is not null and (`soTien` > 0 or (`soTien` = 0 and `nguonThanhToan` = 'THU_TIEN')) and `thoiDiemXacNhan` is not null)),
 constraint `ck_GiaoDichThanhToan_4` check (`trangThaiXacNhan` <> 'DA_HUY' or (`lyDoHuy` is not null and `ngayHuy` is not null and `nguoiHuyId` is not null))
 ) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
 
+create table `TienThuaThanhToan` (
+  `maTienThua` varchar(36) NOT NULL PRIMARY KEY,
+  `maGiaoDichNguon` varchar(36) NOT NULL,
+  `soTien` decimal(18,2) NOT NULL,
+  `trangThai` varchar(20) NOT NULL DEFAULT 'CHO_DOI_SOAT',
+  `maGiaoDichBu` varchar(36) NULL,
+  `lyDo` varchar(1000) NULL,
+  `nguoiXuLyId` varchar(36) NULL,
+  `thoiDiemXuLy` timestamp NULL DEFAULT NULL,
+  UNIQUE KEY `uq_TienThuaThanhToan_nguon` (`maGiaoDichNguon`),
+  UNIQUE KEY `uq_TienThuaThanhToan_bu` (`maGiaoDichBu`),
+  CONSTRAINT `fk_TienThuaThanhToan_nguon` FOREIGN KEY (`maGiaoDichNguon`) REFERENCES `GiaoDichThanhToan` (`maGiaoDich`),
+  CONSTRAINT `fk_TienThuaThanhToan_bu` FOREIGN KEY (`maGiaoDichBu`) REFERENCES `GiaoDichThanhToan` (`maGiaoDich`),
+  CONSTRAINT `fk_TienThuaThanhToan_nguoiXuLy` FOREIGN KEY (`nguoiXuLyId`) REFERENCES `TaiKhoan` (`maTaiKhoan`),
+  CONSTRAINT `ck_TienThuaThanhToan_amount` CHECK (`soTien` > 0),
+  CONSTRAINT `ck_TienThuaThanhToan_status` CHECK (`trangThai` IN ('CHO_DOI_SOAT','DA_BU','DA_HOAN','TU_CHOI')),
+  CONSTRAINT `ck_TienThuaThanhToan_application` CHECK ((`trangThai` = 'DA_BU') = (`maGiaoDichBu` IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 create table `KhoanDieuChinh` (
 `maKhoanDieuChinh` varchar(36) not null,
