@@ -1,0 +1,226 @@
+# CODEX_TASK.md — Nâng cấp hệ thống quản lý chuỗi phòng trọ
+
+> Đặt file này ở thư mục gốc repo, cạnh `confirm.md`. Đọc `confirm.md` trước, file này là bản **đã chốt quyết định** và là kịch bản thực thi.
+
+---
+
+## 0. Vai trò và cách làm việc
+
+Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗi phòng trọ (backend Node.js + Sequelize + MySQL, thư mục `phong-tro-backend/`). Làm theo đúng thứ tự các Phase bên dưới.
+
+**Quy tắc bắt buộc**
+
+1. **Đọc và xác minh trước khi sửa.** Với mỗi hạng mục, mở đúng file/hàm liên quan, xác nhận hiện trạng khớp với `confirm.md`. Nếu code khác mô tả, ghi chú sự khác biệt vào `PROGRESS.md` rồi làm theo code thực tế.
+2. **Mỗi Phase một nhánh git** (`feat/phase-1-...`), commit nhỏ, message rõ ràng. Không gộp PostgreSQL với bất kỳ phase nào khác.
+3. **Mọi thay đổi schema đi qua migration** có thể chạy lại và có `down`. Không sửa tay database.
+4. **Mọi thao tác ghi tiền phải nằm trong một transaction** và có ràng buộc unique ở tầng DB, không chỉ kiểm tra ở tầng ứng dụng.
+5. **Không xóa bản ghi nghiệp vụ.** Hủy/rút/đảo là đổi trạng thái kèm lịch sử.
+6. **Viết test cho mọi quy tắc nghiệp vụ mới** (xem mục Kiểm thử của từng phase). Chạy toàn bộ test trước khi đánh dấu xong.
+7. **Cập nhật `PROGRESS.md`** sau mỗi hạng mục: việc đã làm, file đã đổi, test đã chạy, điểm còn nghi ngờ.
+8. **Khi gặp điều không chắc về nghiệp vụ, dừng và ghi câu hỏi vào `PROGRESS.md`** thay vì tự đoán. Với việc kỹ thuật nhỏ, tự quyết định và ghi lý do.
+
+**Không được làm**
+
+- Không chạy `docker compose down -v`, `DROP`, `TRUNCATE` hay xóa volume trên cấu hình thường.
+- Không đụng vào dữ liệu thật; chỉ dùng DB test/demo.
+- Không đổi dialect sang PostgreSQL ngoài Phase 6.
+- Không thêm thư viện lớn khi chưa cần; nếu thêm, ghi lý do.
+- Không bỏ qua bước tài chính (chỉ số điện cuối, kiểm kê, đối chiếu nợ/cọc) khi làm trả phòng ngay.
+
+---
+
+## 1. Các quyết định đã chốt
+
+Đây là câu trả lời cho các điểm "cần xác nhận" trong `confirm.md`. Coi là yêu cầu, không đổi nếu chưa hỏi lại.
+
+| #   | Quyết định               | Nội dung đã chốt                                                                                                                                                                                                   |
+| --- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1  | Cách tính lợi nhuận      | Báo cáo hiển thị **đồng thời** (a) lợi nhuận dòng tiền = thực thu − thực chi, và (b) phải thu/phải trả theo kỳ. Chi phí điện/nước dùng **giá mua / hóa đơn nhà cung cấp**, tuyệt đối không dùng giá bán cho khách. |
+| D2  | Nguồn chi phí nước       | Theo căn/kỳ, chọn một nguồn: `HOA_DON_NCC`, `DONG_HO_TONG`, `UOC_TINH`. Số `UOC_TINH` luôn gắn nhãn "ước tính", không trình bày như số thực đo. Không suy chi phí từ tiền nước thu khách.                          |
+| D3  | Rút yêu cầu trả phòng    | `CHO_XU_LY`: khách rút trực tiếp. `DA_PHE_DUYET`: khách gửi **đề nghị hủy**, chủ trọ xác nhận. Không tự đảo trạng thái phòng, không xóa lịch sử.                                                                   |
+| D4  | Quyền khách sau thanh lý | Chủ trọ **xác nhận mới khóa**. Trước khi khóa, khách chỉ xem (read-only) biên bản, hoàn cọc, nợ sau thanh lý. Chủ trọ có cách xuất chứng từ cho khách đã bị khóa.                                                  |
+| D5  | Trả phòng ngay           | Chủ trọ duyệt lý do ngoại lệ rồi chọn "xử lý ngay hôm nay" → mở quyết toán ngay, không chờ job. Ngày không được ở quá khứ. Vẫn bắt buộc đủ các bước tài chính.                                                     |
+| D6  | PostgreSQL               | Làm **cuối cùng**, nhánh riêng, sau khi nghiệp vụ tài chính ổn định. Chạy test hai môi trường trước khi bỏ MySQL.                                                                                                  |
+| D7  | Reset demo               | Chỉ profile demo tự reset. Cấu hình thường giữ dữ liệu qua `docker compose up`.                                                                                                                                    |
+| D8  | Bổ sung                  | Thêm audit log cho thao tác nhạy cảm, khóa kỳ báo cáo, và test đẳng thức đối soát.                                                                                                                                 |
+
+---
+
+## 2. Kịch bản nghiệp vụ đã chốt (để làm theo)
+
+### 2.1 Vòng đời phiếu thu → thanh toán → công nợ (Phase 1)
+
+**Thuật ngữ hiển thị trên UI**
+
+- **Phiếu thu** = chứng từ yêu cầu trả tiền (chưa phải tiền về).
+- **Biên nhận** = bằng chứng đã thu, chỉ sinh khi giao dịch được xác nhận.
+
+**Trạng thái giao dịch (`GiaoDichThanhToan`)**
+
+```
+CHO_XAC_NHAN --(chủ trọ xác nhận)--> DA_XAC_NHAN
+CHO_XAC_NHAN --(từ chối / hết hạn)--> TU_CHOI / HET_HAN
+DA_XAC_NHAN  --(hủy giao dịch)-----> DA_HUY   (đảo KhoanThu, mở lại nợ)
+```
+
+Chỉ `DA_XAC_NHAN` mới tạo `KhoanThu`. `CHO_XAC_NHAN` không tính vào tiền đã thu.
+
+**Đẳng thức đối soát phải luôn đúng cho từng phiếu**
+
+```
+tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
+```
+
+**Quy tắc**
+
+- Một giao dịch ↔ tối đa **một** `KhoanThu` (unique ở DB).
+- Hủy giao dịch: đảo `KhoanThu` và tăng lại `so_tien_con_no` trong **cùng transaction**.
+- Trả một phần: giảm nợ theo số xác nhận. Trả thừa: không tự ghi âm nợ; tạo cảnh báo "thừa tiền" để chủ trọ xử lý.
+- Nợ sau thanh lý tách riêng; "Đã đóng" hàng loạt không áp dụng cho loại này, ghi thu thủ công thì được.
+- Màn hình đối soát theo **mã phiếu + mã giao dịch**, lọc được: lệch số, chờ xác nhận quá lâu, giao dịch bị hủy.
+
+### 2.2 Trả phòng và khóa tài khoản (Phase 2)
+
+**Hai trạng thái tách biệt**
+
+- Trạng thái _quy trình trả phòng_ (hiển thị): `CHO_XU_LY → DA_PHE_DUYET (chờ trả phòng) → DANG_XU_LY_TRA_PHONG → HOAN_TAT`.
+- Trạng thái _pháp lý hợp đồng_: chỉ thành `DA_THANH_LY` khi quyết toán xong.
+
+**Trả phòng ngay**: sau khi duyệt, chủ trọ thấy nút "Xử lý ngay hôm nay" → chuyển phòng `DANG_XU_LY_TRA_PHONG` và mở quyết toán ngay (dùng chung service với job, không nhân bản logic).
+
+**Khóa tài khoản**
+
+- Bỏ đoạn tự set `TaiKhoan.trang_thai = DA_KHOA` trong `moveOut.service.js`.
+- Sau quyết toán, nếu tài khoản **không còn hợp đồng hiệu lực nào khác** → tạo tác vụ "Cần xác nhận khóa" theo **tài khoản** (không theo hợp đồng), có link tới hồ sơ tài khoản và biên bản thanh lý.
+- Chủ trọ bấm "Khóa tài khoản" (có hộp xác nhận) → mới đổi sang `DA_KHOA`. Tác vụ biến mất khi `DA_KHOA`, không phải khi đã đọc.
+- Nhắc lại định kỳ nếu chưa xử lý. Có audit log.
+- Trước khi khóa, hệ thống cảnh báo nếu còn biên bản/hoàn cọc/nợ sau thanh lý chưa xong; chủ trọ vẫn quyết định được nhưng phải xác nhận có chủ đích.
+
+### 2.3 Chi phí điện/nước và lợi nhuận (Phase 3)
+
+- Bảng mới (tên gợi ý `ChiPhiNhaCungCap`): `buildingId`, `ky`, `loai` (`DIEN`/`NUOC`), `nguon`, `luong`, `don_gia`, `so_tien`, `phien_ban`, `trang_thai_xac_nhan`, `ghi_chu`, `created_by`.
+- **Unique** `(buildingId, ky, loai)` cho bản đang hiệu lực; chỉnh sửa tạo phiên bản mới, giữ lịch sử.
+- **Bước 3a (làm trước):** chủ trọ nhập tay hóa đơn điện/nước theo căn/kỳ.
+- **Bước 3b (sau):** tự tổng hợp kWh theo căn từ chỉ số đầu/cuối **đã xác nhận** (gồm chốt trả phòng/thay đồng hồ); đề xuất chi phí = kWh × đơn giá mua; đối soát với đồng hồ tổng nếu có; chỉ ghi chi phí sau khi chủ trọ xác nhận.
+- Sửa `cashflowReport.service.js`: `totalExpenses` = `KhoanChi` + `ChiPhiNhaCungCap` đã xác nhận, không đếm trùng. Báo cáo tách rõ: doanh thu thực thu, chi phí thực trả, lợi nhuận dòng tiền, và phải thu/phải trả theo kỳ.
+- **Khóa kỳ**: kỳ đã chốt không cho sửa trực tiếp; chỉ điều chỉnh có lịch sử.
+
+### 2.4 Rút yêu cầu và thông báo (Phase 4)
+
+- Endpoint mới cho khách rút yêu cầu trả phòng ở `CHO_XU_LY` → trạng thái `DA_RUT` (giữ bản ghi).
+- Ở `DA_PHE_DUYET`: khách tạo "đề nghị hủy" → chủ trọ xác nhận/từ chối, thông báo hai bên.
+- Ma trận thông báo: loại → vai trò nhận → ID bản ghi → màn hình chi tiết. Backend sinh `target` **sau khi kiểm quyền sở hữu**; UI điều hướng theo `target`. Ưu tiên `PHIEU_THU`, `CONG_NO`, `THANH_TOAN`. Bản ghi đã hủy/xóa thì mở lịch sử kèm giải thích. Thông báo truyền tin chung được phép không có đích.
+
+### 2.5 Cổng thanh toán giả lập và demo (Phase 5)
+
+- Luồng: khách chọn phiếu + số tiền → tạo giao dịch `PENDING` → bộ mô phỏng gửi webhook `SUCCESS`/`FAILED`/`EXPIRED`.
+- Chỉ `SUCCESS` **đã xác thực** mới ghi `GiaoDichThanhToan` + `KhoanThu` + giảm nợ trong một transaction.
+- Bảo vệ: chữ ký (HMAC), kiểm tra số tiền/mã phiếu, unique `(provider, event_id)` chống lặp, xử lý webhook đến trễ/lặp. Giữ kênh tiền mặt/ảnh minh chứng thủ công.
+- Chế độ demo: Compose profile riêng, cờ reset, kiểm tra đúng DB/container demo trước khi xóa, reset cả DB lẫn `uploads`, seed theo phiên bản, ID ổn định, ngày giả lập.
+- Mock bổ sung: đồng hồ tổng căn, hóa đơn điện/nước theo tháng, webhook thành công/thất bại/trùng, trả phòng đúng hạn/sớm/rút, tài khoản chờ khóa, công nợ một phần và sau thanh lý, kèm kết quả báo cáo kỳ vọng.
+
+---
+
+## 3. Checklist thực thi
+
+Đánh dấu `[x]` khi xong và ghi vào `PROGRESS.md`.
+
+### Phase 0 — Chuẩn bị
+
+- [x] Đọc `confirm.md` và file này; tạo `PROGRESS.md`
+- [x] Chạy test hiện có, ghi lại baseline (số pass/fail). Integration chờ cấu hình MySQL test.
+- [x] Liệt kê model liên quan: `ThanhToan`, `ChiTietThanhToan`, `GiaoDichThanhToan`, `KhoanThu`, `KhoanChi`, `TaiKhoan`
+- [x] Xác minh từng khẳng định "hiện trạng" trong `confirm.md` với code; ghi chỗ lệch
+- [x] Xác minh và dùng lại cơ chế **audit log** dùng chung đã có (ai, làm gì, bản ghi nào, trước/sau, lúc nào)
+
+### Phase 1 — Công nợ và đối soát (P0)
+
+- [ ] Vẽ state machine giao dịch vào `docs/payment-lifecycle.md`
+- [ ] Migration: unique `KhoanThu` theo `giao_dich_id`
+- [ ] Service xác nhận / từ chối / hủy giao dịch trong một transaction
+- [ ] Hủy giao dịch đảo `KhoanThu` và mở lại nợ
+- [ ] Xử lý trả một phần, trả thừa (cảnh báo), gửi lại phiếu, nợ quá hạn, nợ sau thanh lý
+- [ ] Đổi nhãn UI: "Phiếu thu" vs "Biên nhận"
+- [ ] Màn hình/endpoint đối soát theo mã phiếu + mã giao dịch
+- [ ] **Test**: đẳng thức đối soát đúng sau mỗi kịch bản; hai xác nhận đồng thời không tạo hai `KhoanThu`; hủy rồi xác nhận lại
+
+### Phase 2 — Trả phòng và khóa tài khoản (P0)
+
+- [ ] Tách trạng thái quy trình trả phòng khỏi trạng thái hợp đồng; hiển thị "Đã duyệt, chờ trả phòng"
+- [ ] Nút "Xử lý ngay hôm nay", dùng chung service với job; chặn ngày quá khứ
+- [ ] Giữ đủ bước: chỉ số điện cuối, kiểm kê, đối chiếu nợ/cọc, xác nhận cuối
+- [ ] Gỡ tự khóa tài khoản trong `moveOut.service.js`
+- [ ] Tác vụ "Cần xác nhận khóa" theo tài khoản + nhắc định kỳ + link hồ sơ/biên bản
+- [ ] Endpoint khóa có xác nhận, cảnh báo biên bản/cọc/nợ chưa xong, ghi audit
+- [ ] Khách chưa bị khóa chỉ xem read-only dữ liệu thanh lý; có cách xuất chứng từ cho khách đã khóa
+- [ ] **Test**: không khóa khi còn hợp đồng hiệu lực khác; tác vụ chỉ biến mất khi `DA_KHOA`; trả ngay chạy đủ bước tài chính
+
+### Phase 3 — Chi phí điện/nước và lợi nhuận (P0)
+
+- [ ] Migration + model `ChiPhiNhaCungCap` với unique `(buildingId, ky, loai)` và phiên bản
+- [ ] 3a: API + UI nhập tay hóa đơn điện/nước theo căn/kỳ (có nguồn `HOA_DON_NCC` / `DONG_HO_TONG` / `UOC_TINH`)
+- [ ] Sửa `cashflowReport.service.js`: cộng chi phí NCC đã xác nhận, không trùng với `KhoanChi`
+- [ ] Báo cáo tách: thực thu, thực chi, lợi nhuận dòng tiền, phải thu/phải trả theo kỳ
+- [ ] Gắn nhãn "ước tính" cho nguồn `UOC_TINH`
+- [ ] Khóa kỳ báo cáo + điều chỉnh có lịch sử
+- [ ] 3b: tổng hợp kWh theo căn từ chỉ số đã xác nhận, đề xuất chi phí, đối soát đồng hồ tổng, chờ xác nhận
+- [ ] **Test**: giá bán điện không ảnh hưởng chi phí; chặn ghi trùng căn/kỳ/loại; báo cáo khớp số kỳ vọng
+
+### Phase 4 — Rút yêu cầu và thông báo (P1)
+
+- [ ] Endpoint khách rút yêu cầu trả phòng ở `CHO_XU_LY` (`DA_RUT`, giữ bản ghi)
+- [ ] Luồng "đề nghị hủy" cho yêu cầu đã duyệt + chủ trọ xác nhận + thông báo hai bên
+- [ ] Lập `docs/notification-matrix.md` (loại → vai trò → ID → màn hình)
+- [ ] Backend cấp `target` sau kiểm quyền cho `PHIEU_THU`, `CONG_NO`, `THANH_TOAN` trước, rồi các loại còn lại
+- [ ] UI điều hướng theo `target`; xử lý bản ghi đã hủy/xóa
+- [ ] **Test**: không mở được `target` của người khác; rút sau khi đã duyệt bị từ chối ở luồng trực tiếp
+
+### Phase 5 — Thanh toán giả lập và demo (P1/P2)
+
+- [ ] Mô-đun cổng thanh toán giả lập + webhook `SUCCESS`/`FAILED`/`EXPIRED`
+- [ ] Chữ ký HMAC, kiểm tra số tiền/mã phiếu, unique `(provider, event_id)`
+- [ ] Chỉ `SUCCESS` đã xác thực mới ghi giao dịch + `KhoanThu` + giảm nợ (một transaction)
+- [ ] Nhật ký đối soát webhook; xử lý đến trễ/lặp
+- [ ] Compose profile demo + cờ reset an toàn (kiểm tra đúng DB/volume demo)
+- [ ] Reset cả DB và `uploads`; seed theo phiên bản, ID ổn định, ngày giả lập
+- [ ] Bộ kịch bản demo + kết quả báo cáo kỳ vọng
+- [ ] **Test**: webhook lặp không ghi hai lần; sai chữ ký bị từ chối; cấu hình thường **không** reset dữ liệu
+
+### Phase 6 — PostgreSQL (P2, chỉ làm khi các phase trên ổn định)
+
+- [ ] Nhánh `feat/postgres-migration` riêng
+- [ ] Thêm `pg`, cấu hình dialect qua biến môi trường
+- [ ] Chuyển migration, seed, kiểu dữ liệu, khóa, truy vấn raw
+- [ ] Script đối chiếu dữ liệu: tiền, UUID, ngày giờ, số dòng
+- [ ] Chạy toàn bộ test trên cả MySQL và PostgreSQL
+- [ ] Chỉ bỏ MySQL sau khi hai bên đều pass
+
+---
+
+## 4. Tiêu chí hoàn thành mỗi Phase
+
+- Toàn bộ checklist của phase đã `[x]`.
+- Test mới + test cũ đều pass; không giảm so với baseline Phase 0.
+- Migration chạy được cả `up` và `down` trên DB trống.
+- `PROGRESS.md` ghi: việc đã làm, file đổi, lệnh test, rủi ro còn lại, câu hỏi chờ chủ hệ thống.
+- Không còn đường ghi tiền nào bên ngoài transaction.
+
+## 5. Mẫu `PROGRESS.md`
+
+```markdown
+## Phase X — <tên>
+
+- Trạng thái: đang làm / xong / bị chặn
+- Đã làm:
+- File đã đổi:
+- Test đã chạy (lệnh + kết quả):
+- Lệch so với confirm.md:
+- Câu hỏi cần chủ hệ thống xác nhận:
+- Rủi ro còn lại:
+```
+
+## 6. Khi bắt đầu
+
+1. Hoàn thành **Phase 0**, báo cáo trong `PROGRESS.md`.
+2. Làm tuần tự Phase 1 → 6. Không nhảy phase, trừ khi `PROGRESS.md` ghi lý do.
+3. Kết thúc mỗi phase, dừng lại tóm tắt để chủ hệ thống duyệt trước khi sang phase tiếp theo.
