@@ -2,7 +2,7 @@ import { shellPage, escapeHtml, money, date, confirmAction } from "../../shared/
 import { showToast } from "../../shared/components/toast.js";
 import { createRequestKeyStore, integerVnd, requiredText } from "../../core/idempotency.js";
 import { loadAllPages } from "./incident-form.mjs";
-import { actionableMoveOutRequests } from "./move-outs.model.mjs";
+import { approvedMoveOutRequests, moveOutStatus } from "./move-outs.model.mjs";
 import "./move-outs.css";
 
 const meta = { id: "move-outs", route: "/operations/move-outs", title: "Trả phòng & thanh lý", tabLabel: "Trả phòng", group: "move-outs", order: 52, roles: ["CHU_TRO"] };
@@ -75,9 +75,16 @@ async function render(context) {
       loadAllPages(context.api, "/hop-dong").catch(() => []),
     ]);
     const contractsById = new Map(contracts.map((contract) => [String(contract.ma_hop_dong), contract]));
-    const rows = actionableMoveOutRequests(response.data);
-    if (!rows.length) { content.innerHTML = '<div class="empty-state moveout-empty"><h3>Chưa có hợp đồng đủ điều kiện thanh lý</h3><p>Khách thuê cần gửi yêu cầu tại Yêu cầu → Trả phòng. Chủ trọ duyệt yêu cầu, sau đó đến ngày trả đã duyệt phòng sẽ chuyển sang xử lý trả phòng và xuất hiện tại đây.</p><a class="btn btn--secondary" href="#/residents-contracts/requests">Xem yêu cầu cư dân</a></div>'; return; }
-    content.innerHTML = `<section class="moveout-requests panel"><header><div><span class="settlement-eyebrow">CẦN XỬ LÝ</span><h2>Yêu cầu trả phòng đã duyệt</h2></div><span class="moveout-count">${rows.length} yêu cầu</span></header><div class="moveout-request-list">${rows.map((row, index) => { const contract = contractsById.get(String(row.ma_hop_dong)); const room = contract?.phongTro?.so_phong ? `Phòng ${contract.phongTro.so_phong}` : "Không rõ phòng"; const tenant = contract?.khachThue?.ho_ten || "Khách thuê"; return `<article class="moveout-request"><div class="moveout-request__contract"><span>${escapeHtml(room)}</span><strong>${escapeHtml(tenant)}</strong></div><div><span>Nội dung</span><strong>${escapeHtml(row.noi_dung || "Đề nghị trả phòng")}</strong></div><div><span>Ngày gửi</span><strong>${escapeHtml(date(row.ngay_gui))}</strong></div><button class="btn btn--secondary" data-open-context="${index}">Mở quyết toán</button></article>`; }).join("")}</div></section><div class="moveout-workspace" data-workspace></div>`;
+    const rows = approvedMoveOutRequests(response.data);
+    if (!rows.length) { content.innerHTML = '<div class="empty-state moveout-empty"><h3>Chưa có yêu cầu trả phòng đã duyệt</h3><p>Khách thuê gửi yêu cầu tại Yêu cầu → Trả phòng; sau khi chủ trọ duyệt, hợp đồng sẽ xuất hiện ở đây cùng ngày trả đã duyệt.</p><a class="btn btn--secondary" href="#/residents-contracts/requests">Xem yêu cầu cư dân</a></div>'; return; }
+    content.innerHTML = `<section class="moveout-requests panel"><header><div><span class="settlement-eyebrow">THEO DÕI TRẢ PHÒNG</span><h2>Yêu cầu trả phòng đã duyệt</h2></div><div class="moveout-header-actions"><span class="moveout-count">${rows.length} yêu cầu</span><button class="btn btn--secondary" type="button" data-refresh-move-outs>Cập nhật danh sách</button></div></header><div class="moveout-request-list">${rows.map((row, index) => {
+      const contract = contractsById.get(String(row.ma_hop_dong));
+      const room = contract?.phongTro?.so_phong ? `Phòng ${contract.phongTro.so_phong}` : "Không rõ phòng";
+      const tenant = contract?.khachThue?.ho_ten || "Khách thuê";
+      const state = moveOutStatus(row);
+      return `<article class="moveout-request" data-move-out-request="${escapeHtml(row.ma_yeu_cau)}"><div class="moveout-request__contract"><span>${escapeHtml(room)}</span><strong>${escapeHtml(tenant)}</strong></div><div><span>Nội dung</span><strong>${escapeHtml(row.noi_dung || "Đề nghị trả phòng")}</strong></div><div><span>Ngày trả đã duyệt</span><strong>${escapeHtml(date(row.ngay_tra_da_duyet))}</strong><small class="moveout-request__status">${escapeHtml(state.label)}</small></div><button class="btn btn--secondary" data-open-context="${index}" ${state.action ? "" : "disabled"}>${state.action ? "Mở quyết toán" : "Chưa thể quyết toán"}</button></article>`;
+    }).join("")}</div></section><div class="moveout-workspace" data-workspace></div>`;
+    content.querySelector("[data-refresh-move-outs]").addEventListener("click", () => render(context));
     const workspace = content.querySelector("[data-workspace]");
     content.querySelectorAll("[data-open-context]").forEach((button) => button.addEventListener("click", async () => {
       button.disabled = true; workspace.innerHTML = '<div class="panel moveout-loading" role="status">Đang tải dữ liệu quyết toán…</div>';
@@ -121,7 +128,11 @@ async function render(context) {
     }));
     const requestedId = new URLSearchParams(window.location.hash.split("?")[1] || "").get("requestId");
     const requestedIndex = rows.findIndex((row) => String(row.ma_yeu_cau) === requestedId);
-    if (requestedIndex >= 0) content.querySelector(`[data-open-context="${requestedIndex}"]`)?.click();
+    if (requestedIndex >= 0) {
+      const button = content.querySelector(`[data-open-context="${requestedIndex}"]`);
+      button.closest(".moveout-request")?.scrollIntoView?.({ block: "center" });
+      if (!button.disabled) button.click();
+    }
   } catch (error) { content.innerHTML = `<div class="empty-state empty-state--error"><h4>Lỗi tải dữ liệu</h4><p>${escapeHtml(error.message)}</p></div>`; }
 }
 

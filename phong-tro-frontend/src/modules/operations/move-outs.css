@@ -43,6 +43,9 @@
   font-weight: 700;
 }
 
+.moveout-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.moveout-request__status { color: var(--text-muted); font-size: 12px; white-space: normal; }
+
 .moveout-request-list {
   display: grid;
 }
@@ -375,11 +378,17 @@
   }
 
   .moveout-request {
-    grid-template-columns: 1fr 1.3fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
+  .moveout-request > div:nth-child(2),
   .moveout-request > div:nth-child(3) {
-    display: none;
+    grid-column: 1;
+  }
+
+  .moveout-request > button {
+    grid-column: 2;
+    grid-row: 1 / span 3;
   }
 }
 
@@ -401,7 +410,7 @@
 
   .moveout-request > button {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
   }
 
   .settlement-summary,

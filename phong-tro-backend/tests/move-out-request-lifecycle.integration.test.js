@@ -34,6 +34,12 @@ test("FR-109 approval schedules move-out and due cron is locked/idempotent", asy
   ]);
   assert.equal(detail.ngay_tra_da_duyet, "2026-12-20");
   assert.equal(beforeDue.trang_thai, "DANG_THUE");
+  const scheduledList = await request("/api/v1/move-outs", { headers: headers(landlord) });
+  assert.equal(scheduledList.response.status, 200, JSON.stringify(scheduledList.body));
+  const scheduledRow = scheduledList.body.data.find((row) => row.ma_yeu_cau === created.body.data.ma_yeu_cau);
+  assert.equal(scheduledRow?.ngay_tra_da_duyet, "2026-12-20");
+  assert.equal(scheduledRow?.tinh_trang_xu_ly, "CHO_NGAY_TRA");
+  assert.equal(scheduledRow?.co_the_quyet_toan, false);
 
   const earlyRun = await moveOutRequestService.processDueMoveOuts({ now: new Date("2026-12-19T12:00:00+07:00") });
   assert.equal(earlyRun.processed, 0);
@@ -44,6 +50,10 @@ test("FR-109 approval schedules move-out and due cron is locked/idempotent", asy
   assert.equal(firstRun.processed, 1);
   assert.equal(secondRun.processed, 0);
   assert.equal((await PhongTro.findByPk(fresh.room.ma_phong)).trang_thai, "DANG_XU_LY_TRA_PHONG");
+  const readyList = await request("/api/v1/move-outs", { headers: headers(landlord) });
+  const readyRow = readyList.body.data.find((row) => row.ma_yeu_cau === created.body.data.ma_yeu_cau);
+  assert.equal(readyRow?.tinh_trang_xu_ly, "SAN_SANG_QUYET_TOAN");
+  assert.equal(readyRow?.co_the_quyet_toan, true);
   const [notifications, audits] = await Promise.all([
     ThongBao.count({ where: { ma_tai_khoan: fresh.account.ma_tai_khoan, loai_thong_bao: "BAT_DAU_TRA_PHONG" } }),
     AuditLog.count({ where: { action: "MOVE_OUT_DUE_STARTED", entity_id: created.body.data.ma_yeu_cau } }),

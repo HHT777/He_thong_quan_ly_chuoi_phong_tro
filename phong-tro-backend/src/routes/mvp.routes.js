@@ -433,13 +433,12 @@ router.get("/move-outs", landlord, async (req, res, next) => {
     const contracts = await HopDong.findAll({
       where: { trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN", "HET_HAN"] } },
       attributes: ["ma_hop_dong", "trang_thai"],
-      include: [{ model: PhongTro, as: "phongTro", attributes: [], required: true,
-        where: { ma_can: { [Op.in]: buildingIds }, trang_thai: "DANG_XU_LY_TRA_PHONG" } }],
+      include: [{ model: PhongTro, as: "phongTro", attributes: ["trang_thai"], required: true,
+        where: { ma_can: { [Op.in]: buildingIds } } }],
       raw: true,
     });
     const details = await YeuCauTraPhong.findAll({
-      where: { ma_hop_dong: { [Op.in]: contracts.map((row) => row.ma_hop_dong) },
-        ngay_tra_da_duyet: { [Op.lte]: businessDate(new Date()) } }, raw: true,
+      where: { ma_hop_dong: { [Op.in]: contracts.map((row) => row.ma_hop_dong) } }, raw: true,
     });
     const requests = await YeuCau.findAll({
       where: { loai_yeu_cau: "TRA_PHONG", trang_thai: "DA_PHE_DUYET",
@@ -450,10 +449,19 @@ router.get("/move-outs", landlord, async (req, res, next) => {
     const contractByRequest = new Map(details.map((row) => [row.ma_yeu_cau, row.ma_hop_dong]));
     const dateByRequest = new Map(details.map((row) => [row.ma_yeu_cau, row.ngay_tra_da_duyet]));
     const statusByContract = new Map(contracts.map((row) => [row.ma_hop_dong, row.trang_thai]));
+    const roomStatusByContract = new Map(contracts.map((row) => [row.ma_hop_dong, row["phongTro.trang_thai"]]));
+    const today = businessDate(new Date());
     return data(res, requests.map((row) => {
       const contractId = contractByRequest.get(row.ma_yeu_cau) || null;
+      const approvedDate = dateByRequest.get(row.ma_yeu_cau) || null;
+      const roomStatus = roomStatusByContract.get(contractId) || null;
+      const stage = !approvedDate ? "THIEU_NGAY_TRA"
+        : approvedDate > today ? "CHO_NGAY_TRA"
+          : roomStatus === "DANG_XU_LY_TRA_PHONG" ? "SAN_SANG_QUYET_TOAN"
+            : roomStatus === "DANG_THUE" ? "CHO_XU_LY_TRA_PHONG" : "PHONG_KHONG_SAN_SANG";
       return { ...row, ma_hop_dong: contractId, trang_thai_hop_dong: statusByContract.get(contractId) || null,
-        ngay_tra_da_duyet: dateByRequest.get(row.ma_yeu_cau) || null };
+        ngay_tra_da_duyet: approvedDate, trang_thai_phong: roomStatus,
+        tinh_trang_xu_ly: stage, co_the_quyet_toan: stage === "SAN_SANG_QUYET_TOAN" };
     }));
   } catch (e) { next(e); }
 });

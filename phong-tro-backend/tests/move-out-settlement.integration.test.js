@@ -72,6 +72,10 @@ test("FR-187/188 Vietnam business day controls settlement, meter month and refun
   const requestId = await prepareMoveOut(landlord, fresh);
   // A legacy approved request without its approved date must not be settled.
   await YeuCauTraPhong.update({ ngay_tra_da_duyet: null }, { where: { ma_yeu_cau: requestId } });
+  const missingDateList = await request("/api/v1/move-outs", { headers: headers(landlord) });
+  const missingDateRow = missingDateList.body.data.find((row) => row.ma_yeu_cau === requestId);
+  assert.equal(missingDateRow?.tinh_trang_xu_ly, "THIEU_NGAY_TRA");
+  assert.equal(missingDateRow?.co_the_quyet_toan, false);
   const actor = await TaiKhoan.findOne({ where: { ten_dang_nhap: integration.landlord.username } });
   const missingDateContext = await request(`/api/v1/move-outs/${fresh.contract.ma_hop_dong}/context`, { headers: headers(landlord) });
   assert.equal(missingDateContext.response.status, 409);
