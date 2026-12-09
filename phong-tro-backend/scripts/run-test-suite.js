@@ -26,11 +26,12 @@ function testFiles(integration, filter = process.argv[3]) {
   return files;
 }
 
-function runNodeTests(files, env = process.env) {
+function runNodeTests(files, env = process.env, { isolateFiles = false } = {}) {
   const result = spawnSync(process.execPath, [
     "--test",
-    "--experimental-test-isolation=none",
+    `--experimental-test-isolation=${isolateFiles ? "process" : "none"}`,
     "--test-concurrency=1",
+    ...(isolateFiles ? ["--test-force-exit"] : []),
     ...files,
   ], { cwd: root, env, stdio: "inherit" });
   if (result.error) throw result.error;
@@ -186,7 +187,7 @@ async function runIntegration() {
     }
     server = spawn(process.execPath, ["src/index.js"], { cwd: root, env, stdio: "inherit" });
     await waitUntilReady(baseUrl, server);
-    const testStatus = runNodeTests(selectedTests, env);
+    const testStatus = runNodeTests(selectedTests, env, { isolateFiles: true });
     if (testStatus !== 0) return testStatus;
     console.log(`[INVARIANTS post-integration] name=${databaseName} host=${env.DB_HOST} port=${env.DB_PORT}`);
     const invariant = spawnSync(process.execPath, ["scripts/check-invariants.js"], { cwd: root, env, stdio: "inherit" });

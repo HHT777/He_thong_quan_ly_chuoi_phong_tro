@@ -56,3 +56,10 @@ Chạy bằng Node.js `v24.19.0` trên workspace hiện tại. Lỗi sau đây x
 - Ca trả thừa do chủ trọ nhập nhầm và ca tiền thực tế đã về vượt số dư có dùng cùng quy trình cảnh báo hay cần lưu khoản tiền chờ đối soát riêng? Code hiện từ chối số tiền vượt nợ.
 
 Rủi ro còn lại là các lỗi baseline và việc chưa thể kiểm chứng ràng buộc DB, rollback và đồng thời bằng MySQL test. Ghi riêng lỗi có sẵn và lỗi phát sinh ở từng phase. Phase 1 sẽ bắt đầu sau khi người dùng duyệt Phase 0 theo mục 6 của `CODEX_TASK.md`.
+
+## Phase 1 — Công nợ và đối soát
+
+- Trạng thái: đang thực hiện trên `feat/phase-1-payment-lifecycle` từ `feat/phase-0-baseline`. Người dùng đã duyệt Phase 0 và chốt D9–D11.
+- Chuẩn bị: cập nhật `CODEX_TASK.md`, lập `docs/baseline-failures.md` và tiếp tục dùng `writeAuditLog()`.
+- MySQL test: container riêng `qlpt-phase1-mysql-test`, image `mysql:8.0.46`, mạng `none`, không công bố cổng. Container runner dùng chung namespace mạng của MySQL test, kết nối `127.0.0.1:3307` tới schema `phongtro_test`, với mã nguồn mount chỉ đọc. Runner giữ schema test sau lần chạy để kiểm tra migration.
+- Lần chạy integration đầu đã seed được schema và API `/ready` trả 200. Hai file KT12/KT13 tham chiếu helper kiểm tra đích DB không còn tồn tại. Hook KT13 làm hỏng cả suite vì runner dùng chung tiến trình. Đã đổi về `approvedTestTarget()` và tách tiến trình theo file, vẫn chạy tuần tự. File test cũ còn giữ kết nối được cho phép thoát sau khi hoàn thành các test và hook. Đây là sửa hạ tầng cần thiết để đo baseline thực tế.

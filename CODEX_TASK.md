@@ -43,6 +43,9 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 | D6  | PostgreSQL               | Làm **cuối cùng**, nhánh riêng, sau khi nghiệp vụ tài chính ổn định. Chạy test hai môi trường trước khi bỏ MySQL.                                                                                                  |
 | D7  | Reset demo               | Chỉ profile demo tự reset. Cấu hình thường giữ dữ liệu qua `docker compose up`.                                                                                                                                    |
 | D8  | Bổ sung                  | Thêm audit log cho thao tác nhạy cảm, khóa kỳ báo cáo, và test đẳng thức đối soát.                                                                                                                                 |
+| D9 | Minh chứng chờ quá lâu | Minh chứng `CHO_XAC_NHAN` không tự hết hạn. Sau 72 giờ, theo giá trị cấu hình, chỉ gắn cờ chờ quá lâu và nhắc chủ trọ. `HET_HAN` dành cho phiên cổng thanh toán giả lập Phase 5. |
+| D10 | Giao dịch thay thế | `DA_HUY` là trạng thái cuối. Xác nhận lại sau hủy bằng một giao dịch mới liên kết tới giao dịch gốc. Giao dịch gốc giữ `DA_HUY`. |
+| D11 | Tiền thừa | Khi tiền thực nhận vượt số nợ, kể cả nợ giảm trong lúc chờ xác nhận, chỉ áp dụng tối đa số nợ. Phần dư chờ đối soát để chủ trọ chọn bù phiếu sau, hoàn hoặc từ chối. Phần chưa áp dụng không tính doanh thu và nợ không được âm. Số tiền chủ trọ nhập nhầm tiếp tục bị từ chối để nhập lại. |
 
 ---
 
@@ -59,7 +62,7 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 
 ```
 CHO_XAC_NHAN --(chủ trọ xác nhận)--> DA_XAC_NHAN
-CHO_XAC_NHAN --(từ chối / hết hạn)--> TU_CHOI / HET_HAN
+CHO_XAC_NHAN --(từ chối)----------> TU_CHOI
 DA_XAC_NHAN  --(hủy giao dịch)-----> DA_HUY   (đảo KhoanThu, mở lại nợ)
 ```
 
@@ -125,7 +128,7 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 
 Đánh dấu `[x]` khi xong và ghi vào `PROGRESS.md`.
 
-### Phase 0 — Chuẩn bị
+### Phase 0 — Chuẩn bị [x]
 
 - [x] Đọc `confirm.md` và file này; tạo `PROGRESS.md`
 - [x] Chạy test hiện có, ghi lại baseline (số pass/fail). Integration chờ cấu hình MySQL test.

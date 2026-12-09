@@ -3,7 +3,7 @@ const db = require("../src/config/database"), m = require("../src/models");
 const service = require("../src/services/tenantIncident.service"), notices = require("../src/services/notification.service");
 const { businessDate, addBusinessDays: days } = require("../src/utils/businessDate.util");
 const mysql = require("mysql2/promise");
-const { approvedDisposableTarget } = require("../src/config/testDatabaseSafety");
+const { approvedTestTarget } = require("../src/config/testDatabaseSafety");
 const { request, headers } = require("./helpers/integration-api");
 const base = process.env.TEST_BASE_URL, today = businessDate(); let seq = 0, step = "setup";
 test.after(() => db.close());
@@ -45,7 +45,7 @@ test("KT12 HTTP incident scope private multipart edit cancel race migration and 
   let migration;
   try {
     step = "migration";
-    const target = approvedDisposableTarget(process.env, process.env.DB_NAME);
+    const target = approvedTestTarget(process.env, process.env.DB_NAME);
     migration = await mysql.createConnection({ host: target.host, port: target.port, database: target.database, user: process.env.DB_USER, password: process.env.DB_PASSWORD, multipleStatements: true });
     const sql = fs.readFileSync(path.join(__dirname,"../migrations/019_incident_cancel_status.sql"),"utf8"), rollback = fs.readFileSync(path.join(__dirname,"../migrations/rollback/019_incident_cancel_status.sql"),"utf8");
     await migration.query(sql); await migration.query(sql); await migration.query(rollback); await migration.query(sql);

@@ -1,10 +1,10 @@
 const test = require("node:test"), assert = require("node:assert/strict"), crypto = require("node:crypto"), fs = require("node:fs"), path = require("node:path");
 const db = require("../src/config/database"), m = require("../src/models");
 const { businessDate, addBusinessDays: days } = require("../src/utils/businessDate.util");
-const { approvedDisposableTarget } = require("../src/config/testDatabaseSafety");
+const { approvedTestTarget } = require("../src/config/testDatabaseSafety");
 const { request, headers } = require("./helpers/integration-api");
 const today = businessDate(); let seq = 0, step = "setup";
-test.before(() => { approvedDisposableTarget(process.env, process.env.DB_NAME); });
+test.before(() => { approvedTestTarget(process.env, process.env.DB_NAME); });
 test.after(() => db.close());
 async function snapshot() { const hashes = {}; for (const model of Object.values(db.models)) hashes[model.name] = crypto.createHash("sha256").update(JSON.stringify((await model.findAll({ raw: true })).map(r => JSON.stringify(r)).sort())).digest("hex"); return hashes; }
 async function actor(role, tenant) {
