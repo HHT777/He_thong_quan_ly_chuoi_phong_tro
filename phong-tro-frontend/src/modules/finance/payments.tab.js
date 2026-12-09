@@ -37,6 +37,7 @@ function openPaymentDrawer(row, { confirm, cancel, api }) {
       <div><dt>Trạng thái</dt><dd><span class="payment-badge payment-badge--${badge.tone}">${badge.icon} ${badge.label}</span></dd></div>
       <div><dt>Nguồn</dt><dd>${row.nguon_thanh_toan === "KHAU_TRU_COC" ? "Khấu trừ cọc" : "Thu tiền"}</dd></div>
       <div><dt>Kỳ phiếu</dt><dd>${escapeHtml(period)}</dd></div><div><dt>Ghi chú</dt><dd>${escapeHtml(noteOf(row))}</dd></div>
+      <div><dt>Biên nhận</dt><dd>${row.khoanThu?.trang_thai_ghi_nhan === "HIEU_LUC" ? "Đã ghi nhận thu" : row.khoanThu?.trang_thai_ghi_nhan === "DA_HUY" ? "Đã đảo" : "Chưa phát hành"}</dd></div>
       ${row.trang_thai_xac_nhan === "DA_HUY" ? `<div><dt>Lý do hủy</dt><dd>${escapeHtml(row.ly_do_huy || "Không có thông tin")}</dd></div>
       <div><dt>Người hủy (mã tài khoản)</dt><dd>${escapeHtml(row.nguoi_huy_id || "Không xác định")}</dd></div>
       <div><dt>Thời điểm hủy</dt><dd>${escapeHtml(paymentDate(row.ngay_huy))}</dd></div>` : ""}

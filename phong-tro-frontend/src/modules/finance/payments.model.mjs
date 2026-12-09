@@ -4,6 +4,7 @@ export const paymentStatus = {
   CHO_XAC_NHAN: { label: "Chờ xác nhận", tone: "pending", icon: "◷" },
   DA_XAC_NHAN: { label: "Đã xác nhận", tone: "success", icon: "✓" },
   DA_HUY: { label: "Đã hủy", tone: "cancelled", icon: "−" },
+  TU_CHOI: { label: "Từ chối", tone: "cancelled", icon: "−" },
 };
 
 export const paymentBadge = (row) => paymentStatus[row.trang_thai_xac_nhan] || { label: "Không xác định", tone: "cancelled", icon: "−" };
