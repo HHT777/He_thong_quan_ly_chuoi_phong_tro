@@ -46,6 +46,15 @@ async function ownerInboxItem(user, row) {
 async function dto(user, row) {
   let target = null;
   const key = String(row.khoa_su_kien || "");
+  if (user.vai_tro === "CHU_TRO" && row.loai_thong_bao === "THANH_TOAN") {
+    const id = /^PAYMENT_PENDING_LONG:([0-9a-f-]{36})$/i.exec(key)?.[1];
+    if (id) {
+      try {
+        await assertOwned(user, "payment", id);
+        target = { route: `/finance/reconciliation?paymentId=${encodeURIComponent(id)}`, resourceType: "paymentReconciliation", verified: true };
+      } catch (error) { if (![403, 404].includes(error.status)) throw error; }
+    }
+  }
   const requestId = row.loai_thong_bao === "YEU_CAU" && user.vai_tro === "CHU_TRO"
     ? /^YEU_CAU_MOI:([0-9a-f-]{36})$/i.exec(key)?.[1]
     : row.loai_thong_bao === "KET_QUA_YEU_CAU" && user.vai_tro === "KHACH_THUE"

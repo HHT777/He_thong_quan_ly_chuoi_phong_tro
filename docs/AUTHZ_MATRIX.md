@@ -149,6 +149,10 @@ Giai đoạn 2/3 là tồn đọng, **không** được coi là đã an toàn ch
 | mvp.routes.js | POST | /bills/:id/mark-paid | G1 `2223786` |
 | mvp.routes.js | POST | /bills/mark-all-paid | G1 `2223786` |
 | mvp.routes.js | POST | /payments/:id/cancel | G1 `2223786` |
+| mvp.routes.js | POST | /payments/:id/reject | Chủ trọ sở hữu giao dịch chờ xác nhận. |
+| mvp.routes.js | POST | /payments/:id/replace | Chủ trọ sở hữu giao dịch đã hủy và phiếu gốc. |
+| mvp.routes.js | POST | /payments/:id/surplus/resolve | Chủ trọ sở hữu giao dịch nguồn và phiếu đích nếu bù. Phiếu đích thuộc cùng khách thuê. |
+| mvp.routes.js | GET | /payments/reconciliation | Chủ trọ chỉ đọc phiếu và giao dịch trong các căn thuộc phạm vi quản lý. |
 | mvp.routes.js | POST | /jobs/debt-lifecycle | FINAL QA: chỉ xử lý phiếu thuộc căn của Chủ trọ gọi HTTP |
 | mvp.routes.js | POST | /jobs/close-overdue-debt | FINAL QA: chỉ xử lý phiếu thuộc căn của Chủ trọ gọi HTTP |
 | mvp.routes.js | POST | /jobs/remind-due-bills | FINAL QA: chỉ xử lý phiếu thuộc căn của Chủ trọ gọi HTTP |

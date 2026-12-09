@@ -25,6 +25,7 @@ const billingAdjustmentDefinitionService = require("../services/billingAdjustmen
 const billingCronService = require("../services/billingCron.service");
 const debtLifecycleService = require("../services/debtLifecycle.service");
 const paymentLifecycleService = require("../services/paymentLifecycle.service");
+const paymentReconciliation = require("../services/paymentReconciliation.service");
 const paymentEvidence = require("../services/paymentEvidence.service");
 const { MAX_BYTES: MAX_PAYMENT_EVIDENCE_BYTES } = require("../utils/paymentEvidenceImage");
 const tenantAccountService = require("../services/tenantAccount.service");
@@ -238,6 +239,18 @@ router.get("/debt", async (req, res, next) => {
 router.post("/bills/:id/mark-paid", landlord, async (req, res, next) => { try { return data(res, await paymentLifecycleService.markPaid(req.params.id, req.get("Idempotency-Key"), req.user.ma_tai_khoan), 201); } catch (e) { next(e); } });
 router.post("/bills/mark-all-paid", landlord, async (req, res, next) => { try { return data(res, await paymentLifecycleService.markAllPaid({ buildingId: req.body.buildingId, period: req.body.period, key: req.get("Idempotency-Key"), actorId: req.user.ma_tai_khoan }), 201); } catch (e) { next(e); } });
 router.post("/payments/:id/cancel", landlord, async (req, res, next) => { try { return data(res, await paymentLifecycleService.cancel(req.params.id, req.body.reason, req.user.ma_tai_khoan)); } catch (e) { next(e); } });
+router.post("/payments/:id/reject", landlord, async (req, res, next) => {
+  try { return data(res, await paymentLifecycleService.reject(req.params.id, req.body.reason, req.user.ma_tai_khoan)); } catch (error) { next(error); }
+});
+router.post("/payments/:id/replace", landlord, async (req, res, next) => {
+  try { return data(res, await paymentLifecycleService.replace(req.params.id, req.body, req.user.ma_tai_khoan), 201); } catch (error) { next(error); }
+});
+router.post("/payments/:id/surplus/resolve", landlord, async (req, res, next) => {
+  try { return data(res, await paymentLifecycleService.resolveSurplus(req.params.id, req.body, req.user.ma_tai_khoan)); } catch (error) { next(error); }
+});
+router.get("/payments/reconciliation", landlord, async (req, res, next) => {
+  try { return data(res, await paymentReconciliation.list(req.user, req.query)); } catch (error) { next(error); }
+});
 async function runOwnerDebtJob(req, res, next) {
   try {
     const now = process.env.NODE_ENV === "test" && req.body.now ? new Date(req.body.now) : new Date();
