@@ -4,6 +4,13 @@ const authService = require("../services/auth.service");
 const { limitedTenant } = require("../services/accountLockTask.service");
 const settledAccess = require("./settledTenantAccess");
 
+function sessionRevoked(account, decoded) {
+  const cutoff = account.phien_hop_le_tu?.getTime();
+  const issuedAt = Math.round(decoded.iat * 1000);
+  return cutoff != null && (!Number.isFinite(issuedAt) || issuedAt < cutoff
+    || (issuedAt === cutoff && decoded.tenantSessionCutoff !== cutoff));
+}
+
 const authMiddleware = async (req, res, next) => {
   try {
     const token = req.headers.authorization?.split(" ")[1];
@@ -22,14 +29,10 @@ const authMiddleware = async (req, res, next) => {
         include: [{ model: KhachThue, as: "khachThue", attributes: ["ma_khach_thue"], required: false }],
       });
       const tenantId = account?.khachThue?.ma_khach_thue;
-      const cutoff = account?.phien_hop_le_tu?.getTime();
-      const issuedAt = Math.round(decoded.iat * 1000);
-      const revoked = cutoff != null && (!Number.isFinite(issuedAt) || issuedAt < cutoff
-        || (issuedAt === cutoff && decoded.tenantSessionCutoff !== cutoff));
       if (!account || account.trang_thai !== "HOAT_DONG" || account.vai_tro !== "KHACH_THUE"
         || !tenantId || String(tenantId) !== String(decoded.ma_khach_thue)
         || !decoded.passwordFingerprint || decoded.passwordFingerprint !== authService.passwordFingerprint(account.mat_khau)
-        || revoked) {
+        || sessionRevoked(account, decoded)) {
         return res.status(401).json({ success: false, message: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn" });
       }
       const settledReadOnly = await limitedTenant(tenantId);
@@ -48,7 +51,16 @@ const authMiddleware = async (req, res, next) => {
       if (settledReadOnly && !(mustChangePassword && passwordChange) && !await settledAccess.allowed(req, tenantId)) {
         return res.status(403).json({ success: false, code: "SETTLED_TENANT_READ_ONLY", message: "Tài khoản đã thanh lý chỉ có quyền truy cập hồ sơ thanh lý và thông báo" });
       }
-    } else req.user = decoded;
+    } else {
+      const account = await TaiKhoan.findByPk(decoded.ma_tai_khoan, {
+        attributes: ["vai_tro", "trang_thai", "phien_hop_le_tu"],
+      });
+      if (!account || account.trang_thai !== "HOAT_DONG" || account.vai_tro !== decoded.vai_tro || sessionRevoked(account, decoded)) {
+        return res.status(401).json({ success: false, message: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn" });
+      }
+      req.user = decoded;
+    }
+    delete req.user.tenantSessionCutoff;
     next();
   } catch (error) {
     if (!["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(error.name)) return next(error);

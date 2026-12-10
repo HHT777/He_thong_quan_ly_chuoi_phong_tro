@@ -111,7 +111,11 @@ export function profileBodyHtml(profile, required = false) {
       <div class="modal-field"><label>Họ và tên</label><input class="form-control" value="${escapeHtml(name)}" readonly disabled></div>
       <div class="modal-field"><label>Số điện thoại</label><input class="form-control" value="${escapeHtml(phone)}" readonly disabled></div>
     </div>
-    <form data-password-form class="modal-form-grid">
+    ${passwordFormHtml(required)}`;
+}
+
+function passwordFormHtml(required) {
+  return `<form data-password-form class="modal-form-grid">
       <h4>Đổi mật khẩu</h4>
       <div class="modal-field"><label for="profile-current-password">Mật khẩu hiện tại</label><input id="profile-current-password" class="form-control" name="currentPassword" type="password" autocomplete="current-password" required></div>
       <div class="modal-field"><label for="profile-new-password">Mật khẩu mới</label><input id="profile-new-password" class="form-control" name="newPassword" type="password" autocomplete="new-password" required></div>
@@ -200,12 +204,18 @@ export function openProfileModal(currentUser, { required = false } = {}) {
       </div>
     </div>
 
-    <div class="modal-footer">
-      <button class="btn btn--secondary" data-modal-close>Đóng</button>
-    </div>
+    ${passwordFormHtml(false)}
   `;
 
-  renderModalWrapper("Thông tin tài khoản", icons.user(20), bodyHtml);
+  const modal = renderModalWrapper("Thông tin tài khoản", icons.user(20), bodyHtml);
+  const form = modal.querySelector("[data-password-form]");
+  const error = form.querySelector("[data-password-error]");
+  form.addEventListener("submit", createPasswordSubmitHandler({
+    form, submit: changePassword,
+    onError: (message) => { error.textContent = message; },
+    onSuccess: () => { closeModal(true); showToast("Đổi mật khẩu thành công", "success"); },
+  }));
+  return modal;
 }
 
 export function openSettingsModal() {

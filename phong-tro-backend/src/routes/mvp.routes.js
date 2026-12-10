@@ -1,5 +1,4 @@
 const express = require("express");
-const bcrypt = require("bcryptjs");
 const authService = require("../services/auth.service");
 const Joi = require("joi");
 const multer = require("multer");
@@ -140,12 +139,7 @@ router.get("/dashboard/insights", landlord, async (req, res, next) => {
 });
 router.patch("/account/password", async (req, res, next) => {
   try {
-    if (req.user.vai_tro === "KHACH_THUE") return data(res, await authService.changeTenantPassword(req.user.ma_tai_khoan, req.body.currentPassword, req.body.newPassword));
-    const account = await TaiKhoan.findByPk(req.user.ma_tai_khoan);
-    if (!account || !await bcrypt.compare(req.body.currentPassword || "", account.mat_khau)) throw fail(422, "Mật khẩu hiện tại không đúng");
-    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(req.body.newPassword || "") || req.body.newPassword === "1") throw fail(422, "Mật khẩu mới phải có ít nhất 8 ký tự gồm chữ và số");
-    await account.update({ mat_khau: req.body.newPassword, bat_buoc_doi_mat_khau: false });
-    return data(res, { changed: true });
+    return data(res, await authService.changePassword(req.user.ma_tai_khoan, req.body.currentPassword, req.body.newPassword));
   } catch (e) { next(e); }
 });
 
@@ -434,8 +428,9 @@ router.patch("/requests/:id", landlord, async (req, res, next) => {
           lock: transaction.LOCK.UPDATE,
         });
         if (!account || account.trang_thai !== "HOAT_DONG") throw fail(409, "Tài khoản khách thuê không còn hoạt động", "ACCOUNT_NOT_ACTIVE");
-        await account.update({ mat_khau: "1", bat_buoc_doi_mat_khau: true }, { transaction });
-        await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "ACCOUNT_PASSWORD_RESET", entityType: "TaiKhoan", entityId: account.ma_tai_khoan, after: { reset: true, forcePasswordChange: true } });
+        const cutoff = authService.nextSessionCutoff(account);
+        await account.update({ mat_khau: "1", bat_buoc_doi_mat_khau: true, phien_hop_le_tu: cutoff }, { transaction });
+        await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "ACCOUNT_PASSWORD_RESET", entityType: "TaiKhoan", entityId: account.ma_tai_khoan, after: { reset: true, forcePasswordChange: true, phienHopLeTu: cutoff } });
         automation = { passwordReset: true };
       }
       if (status === "DA_PHE_DUYET" && row.loai_yeu_cau === "GIA_HAN") {

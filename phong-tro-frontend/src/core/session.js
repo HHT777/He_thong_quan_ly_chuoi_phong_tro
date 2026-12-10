@@ -29,8 +29,8 @@ export async function requestPasswordReset(phone) {
 export async function changePassword(currentPassword, newPassword) {
   const result = await api.patch("/v1/account/password", { currentPassword, newPassword });
   if (result.data?.changed !== true) throw new Error("Không thể xác nhận đổi mật khẩu");
-  if (isTenant()) storeSession(result.data.token, result.data.user);
-  return isTenant() ? result.data.user : user();
+  storeSession(result.data.token, result.data.user);
+  return result.data.user;
 }
 
 export async function validateSession() {

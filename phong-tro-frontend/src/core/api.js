@@ -3,9 +3,6 @@ const TOKEN_KEY = "trohub_token";
 const USER_KEY = "trohub_user";
 
 function token() { return localStorage.getItem(TOKEN_KEY); }
-function storedTenant() {
-  try { return JSON.parse(localStorage.getItem(USER_KEY) || "null")?.vai_tro === "KHACH_THUE"; } catch { return false; }
-}
 export function clearStoredSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
@@ -13,7 +10,6 @@ export function clearStoredSession() {
 
 function handleUnauthorized(response, path, requestToken) {
   if (response.status !== 401 || path === "/auth/login" || !requestToken || token() !== requestToken) return;
-  if (!storedTenant()) return;
   clearStoredSession();
   window.dispatchEvent(new Event("isk19:session-expired"));
 }
@@ -23,7 +19,6 @@ async function request(path, options = {}) {
   const formData = fetchOptions.body instanceof FormData;
   const headers = { ...(formData ? {} : { "Content-Type": "application/json" }), ...(fetchOptions.headers || {}) };
   const requestToken = token();
-  const requestWasTenant = storedTenant();
   if (requestToken && !publicRequest) headers.Authorization = `Bearer ${requestToken}`;
   const response = await fetch(`${API_ROOT}${path.startsWith("/") ? path : `/${path}`}`, { ...fetchOptions, headers });
   const payload = await response.json().catch(() => ({}));
@@ -43,7 +38,6 @@ async function request(path, options = {}) {
     error.status = response.status;
     error.code = code;
     error.details = payload.error?.details || payload.details;
-    if (response.status === 401 && (!requestWasTenant || token() === requestToken)) localStorage.removeItem(TOKEN_KEY);
     throw error;
   }
   return payload;

@@ -60,6 +60,15 @@ test("UI-2a insights scopes two landlords, partitions bills, reconciles six cash
     } finally { sequelize.options.logging = previousLogging; }
     assert.ok(queryCount <= 80, `insights query count must be bounded, got ${queryCount}`);
     console.log(`[UI-2a insights] query count=${queryCount}`);
+    let authQueryCount = 0;
+    try {
+      sequelize.options.logging = () => { authQueryCount += 1; };
+      await require("../src/middleware/auth")({ headers: headers(tokenA, { authorization: `Bearer ${tokenA}` }) }, {
+        status(code) { assert.fail(`Unexpected authorization status ${code}`); },
+      }, (error) => { if (error) throw error; });
+    } finally { sequelize.options.logging = previousLogging; }
+    assert.ok(queryCount + authQueryCount <= 70);
+    console.log(`[UI-2a authenticated insights] query count=${queryCount + authQueryCount}`);
     for (const [result, token] of [[a, tokenA], [b, tokenB]]) {
       const data = result.body.data;
       const summary = await request("/api/v1/dashboard/summary?period=2026-10", { headers: headers(token) });

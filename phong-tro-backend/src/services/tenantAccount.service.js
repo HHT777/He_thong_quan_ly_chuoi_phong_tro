@@ -163,8 +163,9 @@ async function resetPassword(tenantId, actorId) {
     });
     if (!tenant?.ma_tai_khoan) throw fail(404, "ACCOUNT_NOT_FOUND", "Tài khoản khách thuê không tồn tại");
     const { account } = await requireTenantAccount(tenant.ma_tai_khoan, transaction);
-    await account.update({ mat_khau: "1", bat_buoc_doi_mat_khau: true }, { transaction });
-    await writeAuditLog({ transaction, actorId, action: "ACCOUNT_PASSWORD_RESET", entityType: "TaiKhoan", entityId: account.ma_tai_khoan, after: { reset: true, forcePasswordChange: true } });
+    const cutoff = require("./auth.service").nextSessionCutoff(account);
+    await account.update({ mat_khau: "1", bat_buoc_doi_mat_khau: true, phien_hop_le_tu: cutoff }, { transaction });
+    await writeAuditLog({ transaction, actorId, action: "ACCOUNT_PASSWORD_RESET", entityType: "TaiKhoan", entityId: account.ma_tai_khoan, after: { reset: true, forcePasswordChange: true, phienHopLeTu: cutoff } });
     return { reset: true, account: accountDto(account) };
   });
 }
