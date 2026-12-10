@@ -345,6 +345,18 @@ router.get("/me/renewal-context", tenant, async (req, res, next) => {
 router.get("/me/move-out-context", tenant, async (req, res, next) => {
   try { if (Object.keys(req.query).length) throw fail(400, "Tham số không hợp lệ", "INVALID_MOVE_OUT_PAYLOAD"); return data(res, await moveOutRequestService.context(req.user)); } catch (e) { next(e); }
 });
+router.post("/me/move-out-requests/:id/withdraw", tenant, async (req, res, next) => {
+  try { return data(res, await require("../services/moveOutCancellation.service").withdraw(req.user, req.params.id, req.body)); } catch (error) { next(error); }
+});
+router.post("/me/move-out-requests/:id/cancellation-proposals", tenant, async (req, res, next) => {
+  try { return data(res, await require("../services/moveOutCancellation.service").propose(req.user, req.params.id, req.body), 201); } catch (error) { next(error); }
+});
+router.get("/move-outs/cancellation-proposals", landlord, async (req, res, next) => {
+  try { return data(res, await require("../services/moveOutCancellation.service").listOwner(req.user, req.query.requestId)); } catch (error) { next(error); }
+});
+router.patch("/move-outs/cancellation-proposals/:id", landlord, async (req, res, next) => {
+  try { return data(res, await require("../services/moveOutCancellation.service").decide(req.user, req.params.id, req.body)); } catch (error) { next(error); }
+});
 router.post("/requests", tenant, async (req, res, next) => {
   try {
     const type = req.body.type; if (!["GIA_HAN", "TRA_PHONG", "DE_XUAT_BAN_CUNG_PHONG"].includes(type)) throw fail(422, "Loại yêu cầu không hợp lệ");
@@ -393,7 +405,7 @@ router.get("/requests", async (req, res, next) => {
       for (const contract of resetContracts) if (!roomByTenant.has(contract.ma_khach_thue)) roomByTenant.set(contract.ma_khach_thue, contract.phongTro?.ma_phong || null);
       for (const row of resetRequests) row.ma_phong = roomByTenant.get(row.ma_khach_thue) || null;
     }
-    if (req.user.vai_tro !== "CHU_TRO") return data(res, attached);
+    if (req.user.vai_tro !== "CHU_TRO") return data(res, await require("../services/moveOutCancellation.service").attachTenantHistory(attached));
     const buildingIds = await getOwnedBuildingIds(req.user);
     const ownedRooms = await PhongTro.findAll({ where: { ma_can: { [Op.in]: buildingIds } }, attributes: ["ma_phong"], raw: true });
     const roomIds = new Set(ownedRooms.map((room) => room.ma_phong));

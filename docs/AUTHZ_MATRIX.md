@@ -276,6 +276,10 @@ Chạy `AUTHZ_ROUTE=<tên route>` cùng `AUTHZ_MUTATION_ROUTE=<tên route>` và 
 | File | HTTP | Route | Quyền và phạm vi |
 | --- | --- | --- | --- |
 | mvp.routes.js | POST | /move-outs/requests/:id/start-today | Chủ trọ của căn chứa hợp đồng và yêu cầu đã duyệt |
+| mvp.routes.js | POST | /me/move-out-requests/:id/withdraw | Khách đứng tên hợp đồng còn hiệu lực, ngoài D12, yêu cầu đang chờ |
+| mvp.routes.js | POST | /me/move-out-requests/:id/cancellation-proposals | Khách đứng tên hợp đồng còn hiệu lực, ngoài D12, đã duyệt và chưa bắt đầu xử lý |
+| mvp.routes.js | GET | /move-outs/cancellation-proposals | Chủ trọ chỉ xem các đề nghị thuộc căn đang quản lý |
+| mvp.routes.js | PATCH | /move-outs/cancellation-proposals/:id | Chủ trọ đúng căn, đề nghị đang mở và phòng chưa bắt đầu xử lý |
 | mvp.routes.js | GET | /accounts/lock-tasks | Chủ trọ của căn chứa biên bản thanh lý tạo tác vụ |
 | mvp.routes.js | GET | /accounts/:id/lock-preview | Chủ trọ có quyền với tài khoản và biên bản của tác vụ đang mở, nếu có |
 | mvp.routes.js | GET | /me/move-out-settlements | Khách thuê đứng tên hợp đồng đã thanh lý |
