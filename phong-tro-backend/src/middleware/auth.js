@@ -1,6 +1,8 @@
 const jwt = require("jsonwebtoken");
 const { TaiKhoan, KhachThue } = require("../models");
 const authService = require("../services/auth.service");
+const { limitedTenant } = require("../services/accountLockTask.service");
+const settledAccess = require("./settledTenantAccess");
 
 const authMiddleware = async (req, res, next) => {
   try {
@@ -25,11 +27,15 @@ const authMiddleware = async (req, res, next) => {
         || !decoded.passwordFingerprint || decoded.passwordFingerprint !== authService.passwordFingerprint(account.mat_khau)) {
         return res.status(401).json({ success: false, message: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn" });
       }
-      const mustChangePassword = decoded.mustChangePassword === true
+      const settledReadOnly = await limitedTenant(tenantId);
+      const mustChangePassword = !settledReadOnly && decoded.mustChangePassword === true
         && await authService.mustChangeTenantPassword(account);
       req.user = { ...decoded, ten_dang_nhap: account.ten_dang_nhap,
-        bat_buoc_doi_mat_khau: mustChangePassword, mustChangePassword, ma_khach_thue: tenantId };
+        bat_buoc_doi_mat_khau: mustChangePassword, mustChangePassword, ma_khach_thue: tenantId, settledReadOnly };
       delete req.user.passwordFingerprint;
+      if (settledReadOnly && !await settledAccess.allowed(req, tenantId)) {
+        return res.status(403).json({ success: false, code: "SETTLED_TENANT_READ_ONLY", message: "Tài khoản đã thanh lý chỉ có quyền truy cập hồ sơ thanh lý và thông báo" });
+      }
       if (mustChangePassword) {
         const route = `${req.baseUrl || ""}${req.path || ""}`;
         if (!((req.method === "GET" && route === "/api/auth/profile") || (req.method === "PATCH" && route === "/api/v1/account/password"))) {
@@ -39,6 +45,7 @@ const authMiddleware = async (req, res, next) => {
     } else req.user = decoded;
     next();
   } catch (error) {
+    if (!["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(error.name)) return next(error);
     return res.status(401).json({
       success: false,
       message: "Token không hợp lệ hoặc đã hết hạn",

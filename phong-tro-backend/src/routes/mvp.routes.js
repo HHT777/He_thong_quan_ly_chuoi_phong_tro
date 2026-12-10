@@ -84,6 +84,10 @@ router.get("/me/billing-summary", tenant, async (req, res, next) => {
     return data(res, await tenantBillingService.getSummary(req.user));
   } catch (error) { next(error); }
 });
+router.get("/me/move-out-settlements", tenant, async (req, res, next) => {
+  try { return data(res, await require("../services/settlementRecord.service").listForTenant(req.user)); }
+  catch (error) { next(error); }
+});
 router.get("/me/contracts/:contractId/deposit", tenant, async (req, res, next) => {
   try {
     if (Object.keys(req.query).length || Object.keys(req.body || {}).length) throw fail(400, "Chức năng này không nhận bộ lọc hoặc nội dung gửi lên", "INVALID_DEPOSIT_QUERY");

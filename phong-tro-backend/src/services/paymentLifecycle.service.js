@@ -52,7 +52,6 @@ async function confirm(id, actorId) {
     if (payment.nguon_thanh_toan !== "THU_TIEN") {
       throw { status: 409, code: "INVALID_PAYMENT_SOURCE", message: "Chỉ xác nhận giao dịch thu tiền" };
     }
-    if (bill.loai_thanh_toan !== "DINH_KY" || !bill.da_gui) throw { status: 409, code: "BILL_NOT_SENT", message: "Chỉ xác nhận minh chứng cho phiếu định kỳ đã gửi" };
     const amount = Number(payment.so_tien);
     if (!Number.isSafeInteger(amount) || amount <= 0) {
       throw { status: 422, code: "INVALID_PAYMENT_AMOUNT", message: "Số tiền minh chứng phải là số nguyên dương" };
@@ -64,6 +63,10 @@ async function confirm(id, actorId) {
     const contract = await HopDong.findByPk(bill.ma_hop_dong, {
       include: [{ model: PhongTro, as: "phongTro" }, { model: KhachThue, as: "khachThue" }], transaction,
     });
+    if (!(bill.loai_thanh_toan === "DINH_KY" && bill.da_gui)
+      && !(bill.loai_thanh_toan === "SAU_THANH_LY" && contract.trang_thai === "DA_THANH_LY")) {
+      throw fail(409, "Chỉ xác nhận minh chứng cho phiếu định kỳ đã gửi hoặc nợ sau thanh lý", "BILL_NOT_SENT");
+    }
     const applied = Math.min(amount, Math.max(0, Number(bill.so_tien_con_no)));
     const surplus = Math.round((amount - applied) * 100) / 100;
     await recordConfirmedCash({ bill, payment, amount: applied, recordedAt: now,

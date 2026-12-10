@@ -2,7 +2,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const Joi = require("joi");
 const sequelize = require("../config/database");
-const { ThanhToan, GiaoDichThanhToan, CanTro, ChuTro } = require("../models");
+const { ThanhToan, GiaoDichThanhToan, HopDong, CanTro, ChuTro } = require("../models");
 const AuditLog = require("../models/AuditLog");
 const { getUploadContext } = require("../config/uploadFilesystem");
 const { assertOwned, notFoundError } = require("./ownership.service");
@@ -61,13 +61,15 @@ async function submit(user, billId, body, file, key) {
     return await sequelize.transaction(async (transaction) => {
       const bill = await ThanhToan.findByPk(input.billId, { transaction, lock: transaction.LOCK.UPDATE });
       const owned = await assertOwned(user, "bill", input.billId, { transaction });
+      const postSettlement = bill.loai_thanh_toan === "SAU_THANH_LY"
+        && (await HopDong.findByPk(bill.ma_hop_dong, { transaction, attributes: ["trang_thai"] }))?.trang_thai === "DA_THANH_LY";
+      if (!postSettlement && (user.settledReadOnly || bill.loai_thanh_toan !== "DINH_KY" || !bill.da_gui)) {
+        throw fail(409, "BILL_NOT_SENT", "Chỉ nộp minh chứng cho phiếu định kỳ đã gửi hoặc nợ sau thanh lý");
+      }
       const existing = await GiaoDichThanhToan.findByPk(paymentId, { transaction });
       if (existing) return replay(existing, user, input.digest, transaction);
       if (file.buffer.length > maxFileSizeBytes) {
         throw fail(413, "FILE_TOO_LARGE", "Ảnh vượt dung lượng cho phép");
-      }
-      if (!bill.da_gui || bill.loai_thanh_toan !== "DINH_KY") {
-        throw fail(409, "BILL_NOT_SENT", "Chỉ nộp minh chứng cho phiếu định kỳ đã gửi");
       }
       if (!["CHUA_THANH_TOAN", "THANH_TOAN_MOT_PHAN"].includes(bill.trang_thai) || Number(bill.so_tien_con_no) <= 0) {
         throw fail(409, "BILL_NOT_PAYABLE", "Phiếu không còn số tiền phải thanh toán");

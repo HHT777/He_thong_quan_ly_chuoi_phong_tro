@@ -270,3 +270,25 @@ Chạy `AUTHZ_ROUTE=<tên route>` cùng `AUTHZ_MUTATION_ROUTE=<tên route>` và 
 **Chi phí chưa phân căn (quyết định G3/P2):** `GET /reports/cashflow` và bản `.xlsx` giữ `KhoanChi.maCan IS NULL` trong `totalExpenses`/`profit` khi hệ thống có đúng một `ChuTro` và không lọc riêng một căn. Khi có ít nhất hai `ChuTro`, không gán khoản này cho bất kỳ chủ nào; JSON, Excel và màn hình công khai `unassignedExpenses: {count,total}`. Trước khi bật nhiều Chủ trọ P2 phải quyết định phân bổ/xử lý các khoản chưa phân căn; không được âm thầm loại khỏi đối soát toàn hệ thống. Test: `01-cashflow-unassigned.integration.test.js`, `cashflow-export.integration.test.js`.
 
 **BE-1 tổng quan chỉ-đọc:** `GET /api/v1/dashboard/summary?period=YYYY-MM` chỉ cho `CHU_TRO`; không truyền kỳ thì lấy tháng theo `Asia/Ho_Chi_Minh`. `rooms.total` là mọi phòng thuộc căn sở hữu, `rooms.byStatus` gồm năm trạng thái chuẩn và `KHAC` cho trạng thái chưa biết. `bills` chỉ đếm phiếu `DINH_KY` trong kỳ, không trộn nợ `SAU_THANH_LY`: `daThu` khi dư nợ bằng 0; `conNo` khi dư nợ dương và chưa đến hạn; `quaHan` khi dư nợ dương và đã đến hạn. Ngày hạn được suy ra bằng hàm thuần `actionDue` dùng chung với cron, từ ngày nghiệp vụ Việt Nam và `overdueDay` trong cấu hình DB (mặc định ngày 06/T), không đọc cờ lịch sử `ThanhToan.quaHan`. Các nhóm loại trừ nhau và cộng bằng `total`. BE-1c đồng bộ `/api/v1/debt` và `/api/khoan-phai-thu/list/overdue` với cùng quy tắc; route overdue lọc tại DB trước khi lấy danh sách, trả mảng không phân trang như trước. Test: `dashboard-summary.test.js`, `zz-dashboard-summary.integration.test.js`, `zz-overdue-sync.integration.test.js`.
+
+## Phase 2 — Trả phòng và khóa tài khoản
+
+| File | HTTP | Route | Quyền và phạm vi |
+| --- | --- | --- | --- |
+| mvp.routes.js | POST | /move-outs/requests/:id/start-today | Chủ trọ của căn chứa hợp đồng và yêu cầu đã duyệt |
+| mvp.routes.js | GET | /accounts/lock-tasks | Chủ trọ của căn chứa biên bản thanh lý tạo tác vụ |
+| mvp.routes.js | GET | /accounts/:id/lock-preview | Chủ trọ có quyền với tài khoản và biên bản của tác vụ đang mở, nếu có |
+| mvp.routes.js | GET | /me/move-out-settlements | Khách thuê đứng tên hợp đồng đã thanh lý |
+
+Danh sách trắng của khách đã thanh lý và hết hợp đồng hiệu lực
+
+| HTTP | Đường dẫn | Giới hạn dữ liệu |
+| --- | --- | --- |
+| GET | /api/auth/profile | Hồ sơ phiên của chính tài khoản, dùng để mở giao diện giới hạn |
+| GET | /api/v1/me/move-out-settlements | Biên bản, chi tiết quyết toán, hoàn cọc và công nợ sau thanh lý của khách đứng tên |
+| POST | /api/v1/me/bills/:id/evidence | Minh chứng cho khoản SAU_THANH_LY của hợp đồng DA_THANH_LY đứng tên khách |
+| GET | /api/v1/notifications, /api/v1/notifications/unread-count | Thông báo của chính tài khoản |
+| PATCH | /api/v1/notifications/read, /api/v1/notifications/read-all, /api/v1/notifications/:id/read | Chỉ đánh dấu đọc thông báo của chính tài khoản |
+
+Guard xác thực kiểm tra trạng thái theo dữ liệu hiện tại trong MySQL. Các route xác thực còn lại trả 403 SETTLED_TENANT_READ_ONLY. Khảo sát mã nguồn chưa tìm thấy luồng khiếu nại.
+

@@ -9,6 +9,12 @@ const reconciliationRoutes = new Set([
   "mvp.routes.js POST /payments/:id/reject", "mvp.routes.js POST /payments/:id/replace",
   "mvp.routes.js POST /payments/:id/surplus/resolve", "mvp.routes.js GET /payments/reconciliation",
 ]);
+const phase2Routes = new Map([
+  ["mvp.routes.js POST /move-outs/requests/:id/start-today", "landlord"],
+  ["mvp.routes.js GET /accounts/lock-tasks", "landlord"],
+  ["mvp.routes.js GET /accounts/:id/lock-preview", "landlord"],
+  ["mvp.routes.js GET /me/move-out-settlements", "tenant"],
+]);
 const phase1 = [
   "hopDong.routes.js POST /", "hopDong.routes.js GET /:id", "hopDong.routes.js PUT /:id",
   "hopDong.routes.js POST /:id/transfers",
@@ -30,7 +36,7 @@ test("authz route manifest: inventory changes require explicit review", () => {
     .flatMap((file) => [...fs.readFileSync(path.join(routesDir, file), "utf8")
       .matchAll(/router\.(get|post|put|patch|delete)\(\s*"([^"]+)"/g)]
       .map((match) => `${file} ${match[1].toUpperCase()} ${match[2]}`))
-    .filter((signature) => !reconciliationRoutes.has(signature));
+    .filter((signature) => !reconciliationRoutes.has(signature) && !phase2Routes.has(signature));
   assert.equal(signatures.length, 147, "A new or removed route must be classified in AUTHZ_MATRIX.md");
   assert.equal(new Set(signatures).size, signatures.length, "Duplicate method/path registration in a route file");
   assert.equal(phase1.length, 26);
@@ -41,7 +47,7 @@ test("authz route manifest: inventory changes require explicit review", () => {
   const matrix = fs.readFileSync(path.resolve(__dirname, "../../docs/AUTHZ_MATRIX.md"), "utf8");
   const documented = [...matrix.matchAll(/^\| ([A-Za-z]+\.routes\.js) \| (GET|POST|PUT|PATCH|DELETE) \| (\/[^| ]*) \|/gm)]
     .map((match) => `${match[1]} ${match[2]} ${match[3]}`)
-    .filter((signature) => !reconciliationRoutes.has(signature));
+    .filter((signature) => !reconciliationRoutes.has(signature) && !phase2Routes.has(signature));
   assert.equal(documented.length, 147, "The matrix records current routes and the already reviewed tenant routes");
   assert.match(matrix, /^\| mvp\.routes\.js \| GET \| \/dashboard\/insights \| UI-2a FR-132\/158:/m);
   assert.match(matrix, /^\| mvp\.routes\.js \| POST \| \/system-config\/:key\/reset \| FR-200:/m);
@@ -49,6 +55,16 @@ test("authz route manifest: inventory changes require explicit review", () => {
   assert.deepEqual(documented.filter((route) => signatures.includes(route)).sort(), signatures, "Route inventory and authorization matrix differ");
   assert.match(matrix, /^\| phong\.routes\.js \| GET \| \/ \| BE-1 FR-024:/m);
   assert.match(matrix, /^\| phong\.routes\.js \| GET \| \/:id \| BE-1 FR-026:/m);
+});
+
+test("move-out and account lock routes are documented and role-scoped", () => {
+  const source = fs.readFileSync(path.join(routesDir, "mvp.routes.js"), "utf8");
+  const matrix = fs.readFileSync(path.resolve(__dirname, "../../docs/AUTHZ_MATRIX.md"), "utf8");
+  for (const [signature, role] of phase2Routes) {
+    const [file, method, route] = signature.split(" ");
+    assert.equal(source.split(`router.${method.toLowerCase()}("${route}", ${role},`).length, 2, signature);
+    assert.ok(matrix.includes(`| ${file} | ${method} | ${route} |`), signature);
+  }
 });
 
 test("payment reconciliation routes are documented and require landlord access", () => {
