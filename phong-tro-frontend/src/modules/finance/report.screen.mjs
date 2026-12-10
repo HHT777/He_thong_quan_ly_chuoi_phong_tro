@@ -75,6 +75,33 @@ function comparePanel(data, state) {
   return panel("So sánh các căn", body);
 }
 
+function periodFinance(data, state) {
+  if (!data?.accrual) return "";
+  const { receivable, outstandingReceivable, expensesIncurred, outstandingPayable, estimatedExpenses, profit } = data.accrual;
+  const warnings = {
+    SUPPLIER_UNPAID: "Có chi phí nhà cung cấp chưa trả",
+    SUPPLIER_ESTIMATED: "Có chi phí nhà cung cấp ước tính",
+    PERIOD_LOCKED: "Kỳ đã khóa",
+    SUPPLIER_REVIEW_PARALLEL_EXPENSES: "Có khoản điện/nước chung cùng kỳ. Rà soát các khoản đã chọn giữ riêng.",
+    SUPPLIER_UNCLASSIFIED_EXPENSES: "Đối chiếu thủ công khoản chi ở mục Khác hoặc Toàn chuỗi.",
+  };
+  const link = (buildingId, period) => `#/finance/supplier-costs?${new URLSearchParams({ buildingId, period })}`;
+  const rows = (data.utilityMargin || []).map((item) => `<tr><th scope="row">${safe(state.buildingNames.get(item.buildingId) || "Căn trọ")}</th>
+    <td>${safe(item.period)}</td><td>${reportMoney(item.electricity.margin)}</td><td>${reportMoney(item.water.margin)}</td>
+    <td><a href="${safe(link(item.buildingId, item.period))}">Chi phí và khóa kỳ</a></td></tr>`);
+  const controls = state.applied?.buildingId && state.selectedMonth
+    ? `<p><a class="btn btn--secondary" href="${safe(link(state.applied.buildingId, state.selectedMonth))}">Khóa / mở kỳ</a></p>` : "";
+  return panel("Theo kỳ phát sinh", `<dl><dt>Phải thu</dt><dd>${reportMoney(receivable)}</dd>
+    <dt>Còn phải thu</dt><dd>${reportMoney(outstandingReceivable)}</dd>
+    <dt>Chi phí phát sinh</dt><dd>${reportMoney(expensesIncurred)}</dd>
+    <dt>Trong đó ước tính</dt><dd>${reportMoney(estimatedExpenses)}</dd>
+    <dt>Phải trả còn lại</dt><dd>${reportMoney(outstandingPayable)}</dd>
+    <dt>Lợi nhuận theo kỳ</dt><dd>${reportMoney(profit)}</dd></dl>
+    ${controls}
+    ${data.warnings?.length ? `<ul>${data.warnings.map((item) => `<li>${safe(warnings[item.code] || item.code)}${item.period ? ` · ${safe(item.period)}` : ""}${item.count ? ` (${Number(item.count)})` : ""}</li>`).join("")}</ul>` : ""}
+    ${rows.length ? `<h3>Lãi/lỗ điện và nước</h3>${table(["Căn", "Kỳ", "Điện", "Nước", ""], rows)}` : ""}`);
+}
+
 export function reportScreen(state) {
   const data = state.data;
   const fields = state.applied ? { ...state.applied, ...state.appliedFields } : null;
@@ -88,5 +115,5 @@ export function reportScreen(state) {
   const detailStatus = needsSummary ? state.summaryStatus : state.trendStatus;
   const detailError = needsSummary ? state.summaryError : state.trendError;
   const content = statusBlock({ status: detailStatus, error: detailError, retry: needsSummary ? "summary" : "trend", body: detail });
-  return `${toolbar}${state.metric && state.view !== "compare" ? '<button type="button" class="report-overview-reset" data-report-overview>Xem tổng quan</button>' : ""}<div data-report-summary>${summary}</div><div data-report-detail>${content}</div>`;
+  return `${toolbar}${state.metric && state.view !== "compare" ? '<button type="button" class="report-overview-reset" data-report-overview>Xem tổng quan</button>' : ""}<div data-report-summary>${summary}</div><div data-report-detail>${content}</div>${state.summaryStatus === "ready" ? periodFinance(data, state) : ""}`;
 }

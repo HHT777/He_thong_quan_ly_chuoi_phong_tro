@@ -18,6 +18,7 @@ export const REVENUE_LABELS = Object.freeze({
 export const EXPENSE_LABELS = Object.freeze({
   SUA_CHUA: "Sửa chữa", BAO_TRI: "Bảo trì", VE_SINH: "Vệ sinh",
   DIEN_CHUNG: "Điện chung", NUOC_CHUNG: "Nước chung", KHAC: "Khác",
+  DIEN_NCC: "Điện nhà cung cấp", NUOC_NCC: "Nước nhà cung cấp",
 });
 export const SOURCE_LABELS = Object.freeze({
   THU_TIEN: "Thu tiền",
