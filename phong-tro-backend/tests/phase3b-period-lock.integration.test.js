@@ -53,6 +53,11 @@ test("D27 rejects writes to a locked period and keeps it stable through unrelate
   const note = "Đối chiếu hóa đơn nhà cung cấp";
   await call("POST", `/api/v1/period-locks/${building}/${period}/lock`, {});
   const before = await report();
+  const stableReport = ({ periodAccounting, ...rest }) => {
+    const { asOf, ...balance } = periodAccounting.currentBalance;
+    assert.ok(Number.isFinite(Date.parse(asOf)));
+    return { ...rest, periodAccounting: { closed: periodAccounting.closed, currentBalance: balance } };
+  };
   const counts = () => Promise.all([
     AuditLog, ThongBao, ChiTietThanhToan, ChiSoDien, LichSuChinhSuaChiSoDien, ThayDongHoDien,
   ].map((model) => model.count()));
@@ -72,7 +77,7 @@ test("D27 rejects writes to a locked period and keeps it stable through unrelate
   assert.deepEqual(await counts(), initialCounts);
   assert.equal(Boolean((await draft.reload()).da_gui), false);
   assert.equal(Number((await ChiSoDien.findByPk(reading.id.replace(/^mr_/, ""))).chi_so_moi), 10);
-  assert.deepEqual(await report(), before);
+  assert.deepEqual(stableReport(await report()), stableReport(before));
 
   await receipt(payable);
   const approved = await YeuCau.create({
@@ -95,10 +100,15 @@ test("D27 rejects writes to a locked period and keeps it stable through unrelate
   await call("POST", `/api/v1/supplier-costs/${building}/${currentPeriod}/NUOC`, {
     nguon: "HOA_DON_NCC", so_tien: 250000, trang_thai_tra: "CHUA_TRA",
   }, 201);
-  assert.deepEqual(await report(), before);
+  assert.deepEqual(stableReport(await report()), stableReport(before));
 
   await receipt(sent);
   const { outstandingReceivable, ...remainingAccrual } = before.accrual;
   assert.equal(outstandingReceivable, 100000);
-  assert.deepEqual(await report(), { ...before, accrual: { ...remainingAccrual, outstandingReceivable: 75000 } });
+  const after = await report();
+  const expected = stableReport(before);
+  expected.accrual = { ...remainingAccrual, outstandingReceivable: 75000 };
+  expected.periodAccounting.currentBalance.outstandingReceivable = 75000;
+  assert.deepEqual(stableReport(after), expected);
+  assert.ok(Date.parse(after.periodAccounting.currentBalance.asOf) > Date.parse(before.periodAccounting.currentBalance.asOf));
 });

@@ -91,12 +91,26 @@ function periodFinance(data, state) {
     <td><a href="${safe(link(item.buildingId, item.period))}">Chi phí và khóa kỳ</a></td></tr>`);
   const controls = state.applied?.buildingId && state.selectedMonth
     ? `<p><a class="btn btn--secondary" href="${safe(link(state.applied.buildingId, state.selectedMonth))}">Khóa / mở kỳ</a></p>` : "";
-  return panel("Theo kỳ phát sinh", `<dl><dt>Phải thu</dt><dd>${reportMoney(receivable)}</dd>
+  const locked = data.periodAccounting;
+  const balances = `<dt>Còn phải thu</dt><dd>${reportMoney(outstandingReceivable)}</dd>
+    <dt>Phải trả còn lại</dt><dd>${reportMoney(outstandingPayable)}</dd>`;
+  const settled = `<dt>Phải thu phát sinh</dt><dd>${reportMoney(receivable)}</dd>
+    <dt>Chi phí phát sinh</dt><dd>${reportMoney(expensesIncurred)}</dd>
+    <dt>Trong đó ước tính</dt><dd>${reportMoney(estimatedExpenses)}</dd>
+    <dt>Lợi nhuận theo kỳ</dt><dd>${reportMoney(profit)}</dd>`;
+  const timestamp = locked && new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date(locked.currentBalance.asOf));
+  return panel("Theo kỳ phát sinh", `${locked ? `<h3>Đã chốt</h3><dl>${settled}
+    <dt>Đã thu trong kỳ</dt><dd>${reportMoney(locked.closed.collected)}</dd>
+    <dt>Đã chi trong kỳ</dt><dd>${reportMoney(locked.closed.expensesPaid)}</dd></dl>
+    <h3>Số dư tại thời điểm xem</h3><time datetime="${safe(locked.currentBalance.asOf)}">${safe(timestamp)}</time>
+    <dl>${balances}</dl>` : `<dl><dt>Phải thu</dt><dd>${reportMoney(receivable)}</dd>
     <dt>Còn phải thu</dt><dd>${reportMoney(outstandingReceivable)}</dd>
     <dt>Chi phí phát sinh</dt><dd>${reportMoney(expensesIncurred)}</dd>
     <dt>Trong đó ước tính</dt><dd>${reportMoney(estimatedExpenses)}</dd>
     <dt>Phải trả còn lại</dt><dd>${reportMoney(outstandingPayable)}</dd>
-    <dt>Lợi nhuận theo kỳ</dt><dd>${reportMoney(profit)}</dd></dl>
+    <dt>Lợi nhuận theo kỳ</dt><dd>${reportMoney(profit)}</dd></dl>`}
     ${controls}
     ${data.warnings?.length ? `<ul>${data.warnings.map((item) => `<li>${safe(warnings[item.code] || item.code)}${item.period ? ` · ${safe(item.period)}` : ""}${item.count ? ` (${Number(item.count)})` : ""}</li>`).join("")}</ul>` : ""}
     ${rows.length ? `<h3>Lãi/lỗ điện và nước</h3>${table(["Căn", "Kỳ", "Điện", "Nước", ""], rows)}` : ""}`);

@@ -174,7 +174,25 @@ async function getCashflow(filters, { includeAccrual = true } = {}) {
   const buildings = buildingIds.length ? await CanTro.findAll({ where: { ma_can: { [Op.in]: buildingIds } } }) : [];
   const result = summarizeCashflow({ receipts, expenses, reports, buildings, unassignedExpenses });
   if (rowLimit || !includeAccrual) return result;
-  return { ...result, ...await require("./accrualReport.service").getAccrual({ ...filters, expenseWhere }) };
+  const accounting = await require("./accrualReport.service").getAccrual({ ...filters, expenseWhere });
+  const lockedBuildings = new Set(accounting.warnings
+    .filter((warning) => warning.code === "PERIOD_LOCKED" && warning.period === filters.periodValue)
+    .map((warning) => warning.buildingId));
+  const buildings = buildingId ? [buildingId] : filters.ownedBuildingIds || [];
+  const lockedMonth = filters.periodType === "month" && buildings.length > 0 && buildings.every((id) => lockedBuildings.has(id));
+  const periodAccounting = lockedMonth ? {
+    closed: {
+      receivable: accounting.accrual.receivable, collected: result.totalCollected,
+      expensesIncurred: accounting.accrual.expensesIncurred, expensesPaid: result.totalExpenses,
+      profit: accounting.accrual.profit, estimatedExpenses: accounting.accrual.estimatedExpenses,
+    },
+    currentBalance: {
+      outstandingReceivable: accounting.accrual.outstandingReceivable,
+      outstandingPayable: accounting.accrual.outstandingPayable,
+      asOf: new Date().toISOString(),
+    },
+  } : null;
+  return { ...result, ...accounting, ...(periodAccounting ? { periodAccounting } : {}) };
 }
 
 function summarizeCashflow({ receipts, expenses, reports, buildings = [], unassignedExpenses = { count: 0, total: 0 } }) {
