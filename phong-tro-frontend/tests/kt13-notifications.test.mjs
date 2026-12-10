@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { mountInbox, inboxMeta, notificationTime, verifiedTarget } from "../src/modules/notifications/inbox-view.mjs";
 import { mountNotificationBell } from "../src/layout/notification-bell.mjs";
 import { tabForRoute } from "../src/core/route-policy.mjs";
-import { ownerIncidentTarget } from "../src/modules/notifications/notification-target.mjs";
+import { ownerAccountLockTarget, ownerIncidentTarget } from "../src/modules/notifications/notification-target.mjs";
 const tenant={vai_tro:"KHACH_THUE"},owner={vai_tro:"CHU_TRO"};
 const tabs=[inboxMeta,{route:"/tenant/incidents",roles:["KHACH_THUE"]},{route:"/operations/incidents",roles:["CHU_TRO"]}];
 const allowed=(route,user)=>Boolean(tabForRoute(tabs,route,user));
@@ -32,6 +32,14 @@ test("KT13 owner incident notifications preserve the verified incident filter",(
  const source=readFileSync(new URL("../src/modules/notifications/inbox.tab.js",import.meta.url),"utf8");
  assert.match(source,/\["SU_CO", "SU_CO_MOI", "KET_QUA_SU_CO"\]/);
 });
+test("an account lock notification only opens its verified account and settlement link", () => {
+ const id="11111111-1111-4111-8111-111111111111";
+ const target={route:`/residents-contracts/accounts?tenantId=${id}&contractId=${id}&reportId=${id}`,resourceType:"tenantAccount",verified:true};
+ const notice={loai_thong_bao:"CAN_KHOA_TAI_KHOAN",target};
+ assert.equal(ownerAccountLockTarget(notice),target.route);
+ assert.equal(ownerAccountLockTarget({...notice,target:{...target,verified:false}}),null);
+ assert.equal(ownerAccountLockTarget({...notice,target:{...target,route:"https://outside.invalid"+target.route}}),null);
+});
 test("KT13 owner delete control removes only the chosen notice without opening its link",async t=>{
  const source=readFileSync(new URL("../src/modules/notifications/inbox.tab.js",import.meta.url),"utf8");
  const executable=source.replace(/import "\.\/inbox\.css";/,"")
@@ -39,7 +47,7 @@ test("KT13 owner delete control removes only the chosen notice without opening i
   .replace(/import \{ go \} from "[^"]+";/,'const go=route=>{window.__openedRoute=route;};')
   .replace(/import \{ routeAllowed \} from "[^"]+";/,'const routeAllowed=()=>true;')
   .replace(/import \{ mountInbox \} from "[^"]+";/,'const mountInbox=()=>{};')
-  .replace(/import \{ ownerIncidentTarget \} from "[^"]+";/,'const ownerIncidentTarget=row=>row.target?.verified?row.target.route:null;');
+  .replace('"./notification-target.mjs"', JSON.stringify(new URL("../src/modules/notifications/notification-target.mjs", import.meta.url).href));
  const ownerModule=await import(`data:text/javascript;base64,${Buffer.from(executable).toString("base64")}`);
  const ownerTab=ownerModule.default;
  const id="11111111-1111-4111-8111-111111111111";
@@ -48,6 +56,9 @@ test("KT13 owner delete control removes only the chosen notice without opening i
  assert.equal(ownerModule.notificationTarget({...ownedRequest,target:{...ownedRequest.target,verified:false}},new Map(),"CHU_TRO"),null);
  const due={loai_thong_bao:"BAT_DAU_TRA_PHONG",target:{route:`/operations/move-outs?requestId=${id}`,resourceType:"moveOut",verified:true}};
  assert.equal(ownerModule.notificationTarget(due,new Map(),"CHU_TRO"),due.target.route);
+ const lock={loai_thong_bao:"CAN_KHOA_TAI_KHOAN",target:{route:`/residents-contracts/accounts?tenantId=${id}&contractId=${id}&reportId=${id}`,resourceType:"tenantAccount",verified:true}};
+ assert.equal(ownerModule.notificationTarget(lock,new Map(),"CHU_TRO"),lock.target.route);
+ assert.equal(ownerModule.notificationTarget(lock,new Map(),"KHACH_THUE"),null);
  const w=dom(t),main=w.document.querySelector("main"),target={route:"/operations/incidents?incidentId=11111111-1111-4111-8111-111111111111",resourceType:"incident",verified:true};
  let deleted="";const api={patch:async()=>({}),get:async path=>({data:path.startsWith("/v1/notifications")?[{...row("OWN"),loai_thong_bao:"SU_CO_MOI",target}]:[],pagination:{hasNext:false}}),del:async path=>{deleted=path;return{data:{hidden:true}};}};
  await ownerTab.render({main,api,user:owner});

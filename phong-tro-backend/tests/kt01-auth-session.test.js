@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
 const auth = require("../src/middleware/auth");
 const authorize = require("../src/middleware/authorize");
-const { TaiKhoan } = require("../src/models");
+const { TaiKhoan, HopDong } = require("../src/models");
 const authService = require("../src/services/auth.service");
 
 process.env.JWT_SECRET ||= "kt01-unit-session-secret";
@@ -39,6 +39,7 @@ test("KT-01 rejects absent, malformed and expired JWT before querying account", 
 });
 
 test("KT-01 uses current tenant account state and rejects stale tenant or locked account", async (t) => {
+  t.mock.method(HopDong, "findOne", async () => ({ ma_hop_dong: "active-contract" }));
   const original = TaiKhoan.findByPk;
   const account = { ma_tai_khoan: 7, ten_dang_nhap: "tenant", vai_tro: "KHACH_THUE", trang_thai: "HOAT_DONG", mat_khau: "kt01-hash", khachThue: { ma_khach_thue: 17 } };
   TaiKhoan.findByPk = async () => account;

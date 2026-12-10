@@ -115,6 +115,12 @@ test("Phase 2 settlement access, notices, scoped print and tasks, reminders and 
   assert.equal(code(await json(owner, "PATCH", lockPath(rental), { status: "DA_KHOA" })), "ACCOUNT_HAS_ACTIVE_CONTRACT");
   const now = new Date();
   const detail = await approved(rental, addBusinessDays(businessDate(now), 5));
+  const contract = await HopDong.findByPk(rental.contract.ma_hop_dong);
+  await contract.update({ trang_thai: "HET_HAN" });
+  const earlyLock = await json(owner, "PATCH", lockPath(rental), { status: "DA_KHOA" });
+  assert.equal(code(earlyLock), "ACCOUNT_LOCK_CONFIRMATION_REQUIRED");
+  assert.ok(earlyLock.body.error.details.warnings.includes("Biên bản thanh lý chưa hoàn tất"));
+  await contract.update({ trang_thai: "DANG_HIEU_LUC" });
   assert.equal((await json(owner, "POST", `/api/v1/move-outs/requests/${detail.ma_yeu_cau}/start-today`, { reason })).response.status, 200);
   assert.equal((await AuditLog.findOne({ where: { entity_id: detail.ma_yeu_cau, action: "MOVE_OUT_DUE_STARTED" } })).reason, reason);
   assert.equal((await json(owner, "POST", settlePath(rental), { ...payload, assetsChecked: false })).response.status, 422);

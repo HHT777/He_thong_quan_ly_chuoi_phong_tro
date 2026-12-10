@@ -1,14 +1,17 @@
 const { HopDong, BienBanTraPhong, KhoanKhauTru, TienCoc, ThanhToan, GiaoDichHoanCoc } = require("../models");
 
 async function getRecord(report) {
-  const [deposit, deductions, refunds, bills] = await Promise.all([
-    TienCoc.findOne({ where: { ma_hop_dong: report.ma_hop_dong }, attributes: ["so_tien_coc", "so_tien_da_hoan", "trang_thai"] }),
+  const deposit = await TienCoc.findOne({ where: { ma_hop_dong: report.ma_hop_dong },
+    attributes: ["ma_tien_coc", "so_tien_coc", "so_tien_da_hoan", "trang_thai"] });
+  const [deductions, refunds, bills] = await Promise.all([
     KhoanKhauTru.findAll({ where: { ma_bien_ban_tra_phong: report.ma_bien_ban }, attributes: ["loai_khau_tru", "ly_do", "so_tien"], order: [["ma_khau_tru", "ASC"]] }),
-    GiaoDichHoanCoc.findAll({ where: { ma_bien_ban_tra_phong: report.ma_bien_ban }, attributes: ["ngay_hoan", "so_tien"], order: [["ngay_hoan", "ASC"]] }),
+    deposit ? GiaoDichHoanCoc.findAll({ where: { ma_bien_ban_tra_phong: report.ma_bien_ban, ma_tien_coc: deposit.ma_tien_coc },
+      attributes: ["ngay_hoan", "so_tien"], order: [["ngay_hoan", "ASC"]] }) : [],
     ThanhToan.findAll({ where: { ma_hop_dong: report.ma_hop_dong, loai_thanh_toan: "SAU_THANH_LY" },
       attributes: ["ma_thanh_toan", "tong_phai_tra", "tong_da_thanh_toan", "so_tien_con_no", "trang_thai"] }),
   ]);
-  return { report, deposit, deductions, refunds, bills };
+  return { report, deposit: deposit && { so_tien_coc: deposit.so_tien_coc,
+    so_tien_da_hoan: deposit.so_tien_da_hoan, trang_thai: deposit.trang_thai }, deductions, refunds, bills };
 }
 
 async function listForTenant(user) {

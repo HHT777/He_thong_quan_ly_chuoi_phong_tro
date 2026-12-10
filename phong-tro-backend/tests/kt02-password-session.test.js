@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const sequelize = require("../src/config/database");
-const { TaiKhoan, KhachThue, AuditLog } = require("../src/models");
+const { TaiKhoan, KhachThue, HopDong, AuditLog } = require("../src/models");
 const authService = require("../src/services/auth.service");
 const auth = require("../src/middleware/auth");
 
@@ -52,6 +52,7 @@ test("KT-02 requires the old password and validates new input before writes", as
 });
 
 test("KT-02 rotates token after a transactional password change; old and claimless tokens get 401", async (t) => {
+  t.mock.method(HopDong, "findOne", async () => ({ ma_hop_dong: "active-contract" }));
   const originals = {
     transaction: sequelize.transaction, findByPk: TaiKhoan.findByPk,
     findTenant: KhachThue.findOne, createAudit: AuditLog.create,
@@ -95,6 +96,7 @@ test("KT-02 rotates token after a transactional password change; old and claimle
 });
 
 test("KT-02 reset tenant token permits only profile and password route with 403 elsewhere", async (t) => {
+  t.mock.method(HopDong, "findOne", async () => ({ ma_hop_dong: "active-contract" }));
   const original = TaiKhoan.findByPk;
   const originalAudit = AuditLog.findOne;
   t.after(() => { TaiKhoan.findByPk = original; AuditLog.findOne = originalAudit; });

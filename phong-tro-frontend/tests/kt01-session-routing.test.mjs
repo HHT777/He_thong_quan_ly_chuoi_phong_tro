@@ -24,6 +24,13 @@ test("KT-01 allows exact role routes for both roles and rejects cross-role/unkno
   assert.deepEqual(tabsForUser(tabs, null), []);
 });
 
+test("a settled tenant stays on rental records and the inbox", () => {
+  const available = [...tabs, { route: "/tenant/requests", roles: ["KHACH_THUE"] }];
+  assert.deepEqual(tabsForUser(available, { vai_tro: "KHACH_THUE", settledReadOnly: true }).map((tab) => tab.route),
+    ["/tenant/rental-info", "/notifications/inbox"]);
+  assert.ok(tabForRoute(available, "/tenant/requests", { vai_tro: "KHACH_THUE" }));
+});
+
 test("KT-01 router replaces forbidden hash without adding a back-button loop and bell targets shared inbox", () => {
   const router = readFileSync(new URL("../src/core/router.js", import.meta.url), "utf8");
   const shell = readFileSync(new URL("../src/layout/app-shell.js", import.meta.url), "utf8");
