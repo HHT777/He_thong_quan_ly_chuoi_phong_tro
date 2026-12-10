@@ -125,9 +125,9 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - Sửa `cashflowReport.service.js`: `totalExpenses` = `KhoanChi` + `ChiPhiNhaCungCap` đã xác nhận, không đếm trùng. Báo cáo tách rõ: doanh thu thực thu, chi phí thực trả, lợi nhuận dòng tiền, và phải thu/phải trả theo kỳ.
 - **Khóa kỳ**: kỳ đã chốt không cho sửa trực tiếp; chỉ điều chỉnh có lịch sử.
 
-### 2.3b Tổng hợp và đề xuất (Phase 3B, chờ duyệt 3A)
+### 2.3b Gợi ý lượng điện từ chỉ số (Phase 3B)
 
-- Tổng hợp kWh theo căn từ chỉ số đầu/cuối **đã xác nhận**, gồm chốt trả phòng và thay đồng hồ. Đề xuất chi phí dựa vào sản lượng và đơn giá mua, đối soát với đồng hồ tổng và chỉ ghi chi phí khi chủ trọ xác nhận.
+- Tổng hợp kWh theo căn và kỳ từ chỉ số **đã xác nhận**, gồm chốt trả phòng và thay đồng hồ. Đối chiếu với đồng hồ tổng nếu chủ trọ cung cấp số kWh. Theo D28–D29, chỉ gợi ý lượng điện. Chủ trọ nhập số tiền thực khi xác nhận, hệ thống ghi bản chụp phân rã trong audit.
 
 ### 2.4 Rút yêu cầu và thông báo (Phase 4)
 
@@ -189,9 +189,12 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] Khóa, mở khóa kỳ và ghi audit
 - [x] Test giá bán, ghi trùng, điều chỉnh, dòng tiền và báo cáo kỳ theo số kỳ vọng
 
-### Phase 3B — Tổng hợp chỉ số và đề xuất chi phí (P0)
+### Phase 3B — Gợi ý lượng điện từ chỉ số (P1)
 
-- [ ] Sau khi duyệt 3A, tổng hợp kWh theo căn từ chỉ số đã xác nhận, đề xuất chi phí, đối soát đồng hồ tổng và chờ xác nhận.
+- [x] Cô lập unit khỏi dotenv và kết nối MySQL.
+- [x] Thu hồi phiên khách cũ khi khóa và bảo vệ các đường ghi phiếu, chỉ số của kỳ đã khóa.
+- [x] Tài liệu, API, tab chi phí và kiểm thử cho gợi ý kWh, đối chiếu đồng hồ tổng và lưu bản chụp khi xác nhận.
+- [x] Đối chiếu lượt kiểm thử toàn bộ với baseline và ghi kết quả vào `PROGRESS.md`.
 
 ### Phase 4 — Rút yêu cầu và thông báo (P1)
 

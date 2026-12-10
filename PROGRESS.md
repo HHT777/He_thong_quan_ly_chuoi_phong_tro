@@ -205,3 +205,56 @@ Integration đã chạy đủ 55 file. Sau file Phase 3A, mọi chỉ số bất
 Tài chính của căn mẫu tháng 2026-11 khớp thực thu 13.300.000, thực chi 3.580.000, lợi nhuận dòng tiền 9.720.000, chi phí phát sinh 3.830.000, lợi nhuận kỳ 9.470.000 và phải trả 250.000 đồng. Biên điện 920.000 và biên nước 50.000 đồng.
 
 Đã hoàn tất phần triển khai 3A. Migration 029 chờ chủ trọ áp dụng theo tài liệu. Chờ duyệt trước Phase 3B. Các điểm cần chốt nếu mở rộng sau 3A là thu hồi vĩnh viễn phiên cũ khi khóa tài khoản và phạm vi khóa đối với phát hành phiếu, khấu trừ cọc, hoàn cọc.
+
+## Phase 3B — Gợi ý lượng điện từ chỉ số
+
+Nhánh `feat/phase-3b-electricity-suggestion` từ `4ae4fe7`. D26–D29 nằm trong `CODEX_TASK.md`. MySQL integration dùng riêng `phongtro_test` trên cổng 3307 trong namespace Docker của container test có nhãn. `approvedTestTarget()` giữ nguyên. Stack DEV và các tệp cấu hình, sao lưu cục bộ nằm ngoài phạm vi chạy.
+
+### A1. Cô lập unit
+
+- Hai ca nháp 3A **FIX-03 each completion branch uses the same transaction for finance, incident, notification and audit** và **FIX-04 expense create enforces ownership and replays an immutable audit fingerprint** truyền transaction giả thiếu `.connection` và không giả lập đường tra kỳ khóa. Sequelize dùng `options.transaction.connection` khi có transaction, vì vậy hai ca dừng ở chỗ đọc thuộc tính `uuid` của kết nối chưa có trước lúc gọi trình điều khiển để gửi truy vấn. Đây là bằng chứng ở hai đường thực thi đó. Dòng `[TEST DB DROP]` trong lỗi runner filter là chuỗi trong mã nguồn mà test đang kiểm tra.
+- Unit chạy trực tiếp từ thư mục backend, với ba biến `DB_HOST`, `DB_PORT=3318`, `DB_NAME` giả được đưa vào có chủ đích. Preload xóa mọi biến `DB_*`, đặt `NODE_ENV=test`, vô hiệu gọi dotenv, chặn cả hai giao diện mysql2 và các socket tới 3306, 3307, 3318 trước khi mở kết nối. Tiến trình Node con kế thừa preload. Test mới xác nhận ba biến rỗng và nhận `UNIT_TEST_MYSQL_FORBIDDEN` từ driver, pool và `net.connect`. Cả hai ca FIX-03 và FIX-04 đạt theo đường mock.
+
+### A2. Mốc thu hồi phiên
+
+- Migration 030 đã được kiểm trên MySQL test bằng hai lượt up, hai lượt down, rồi up lại. `information_schema` xác nhận `DATETIME_PRECISION=3`. Sau khi lưu mốc thu hồi, down báo giữ cột và dữ liệu. Hướng dẫn PowerShell 5 ở `docs/migrations-to-apply.md`.
+- Cập nhật khóa và mốc trong một transaction và ghi audit. Khi mở khóa, token cũ vẫn trả 401 và token mới dùng được. Test cùng giây có cả trường hợp token cũ được cấp đúng mili giây ghi mốc. Claim đã ký phân biệt trường hợp bằng mốc, và mốc tăng ít nhất 1 ms nếu giờ hệ thống trùng hoặc lùi so với mốc trước.
+- Migration giữ mốc NULL cho dữ liệu có trước vì thời điểm khóa lịch sử chưa được lưu nhất quán. Tài khoản đang khóa vẫn bị từ chối. Nếu mở một tài khoản đã khóa trước 030 mà mật khẩu giữ nguyên, token cũ còn hạn có thể dùng lại. Cần chốt có đặt mốc chung cho các tài khoản đã khóa từ trước hay không.
+- KT02 có thể dùng cùng cột. Cần kiểm mốc trên nhánh xác thực chủ trọ, ghi mốc cùng transaction cập nhật mật khẩu và cấp token mới theo mốc. Việc này thêm một lần tra tài khoản vào các request chủ trọ. Cần xác nhận thay đổi trước khi sửa KT02 và đo lại ngân sách truy vấn dashboard.
+
+### A3. Khóa kỳ và ngoại lệ
+
+| Đường ghi | Xử lý và bằng chứng |
+|---|---|
+| Gửi phiếu lần đầu, gửi lại, giảm giá hoặc thêm dòng điều chỉnh | Guard theo căn và kỳ phiếu. API trả 409 `PERIOD_LOCKED`, có hướng dẫn mở khóa. Số dòng thông báo, audit và chi tiết phiếu giữ nguyên trong test. Hệ thống hiện có hủy giao dịch thu, chưa có thao tác hủy toàn bộ phiếu. |
+| Sửa, xóa, nhập tay, xác nhận chỉ số, gửi chỉ số OCR và thay đồng hồ | Guard trong transaction trước khi ghi. API test kiểm sửa, xóa, nhập tay và thay đồng hồ trả `PERIOD_LOCKED`, số dòng lịch sử và chỉ số giữ nguyên. Chỉ số định kỳ dùng tháng nghiệp vụ, mốc bàn giao dùng tháng Việt Nam. |
+| Ghi thu hôm nay cho phiếu kỳ hiện tại, thanh lý, khấu trừ cọc, hoàn cọc và tạo chi phí kỳ hiện tại | Các thao tác đều thành công. Báo cáo chụp của 2026-11 bằng toàn bộ JSON trước và sau chuỗi thao tác, gồm dòng tiền, phần theo kỳ và biên điện/nước. |
+| Ghi thu hôm nay cho phiếu kỳ khóa hoặc dùng cọc để xử lý nợ cũ | Tiếp tục cho thu. Test thu 25.000 đồng của phiếu 2026-11 làm khoản còn phải thu giảm từ 100.000 xuống 75.000 đồng. Các trường báo cáo còn lại bằng ảnh chụp ban đầu. |
+| Thanh lý hồi tố, chuyển phòng qua căn | Giữ khả năng xử lý. Ngày kiểm tra thuộc kỳ cũ có thể làm đổi số quyết toán/cọc của kỳ đó. Báo cáo quy phiếu theo phòng hiện tại của hợp đồng nên chuyển qua căn khác có thể đổi phạm vi báo cáo cũ. |
+
+Chi tiết các guard có sẵn của 3A và các đường ghi của 3B nằm trong `docs/period-lock.md`.
+
+### A4 và 3B
+
+- Thêm ba ca unit cho biên tháng Việt Nam, phép tính theo kỳ và biên điện/nước, chọn phiên bản hiện hành. Thêm kiểm tra frontend về phạm vi căn/kỳ và số tiền nhập tay. Ca UI 3B kiểm nút gợi ý lấy đúng endpoint, hiển thị phân rã, điền lượng và chỉ gửi ghi sau khi chủ trọ nhập số tiền.
+- API gợi ý theo quyền sở hữu căn. Đọc các chỉ số đã xác nhận, phân rã khi thay đồng hồ, đánh dấu chờ, thiếu và đã sửa. Đối chiếu số kWh trên dòng điện của phiếu định kỳ tháng sau khi nhận diện được mô tả chuẩn. Phần nước tiếp tục nhập tay.
+- Trường hợp 1.000 kWh theo phòng cộng 100 kWh khu vực chung không vượt ngưỡng 10%. 1.300 kWh cảnh báo lệch và 900 kWh cảnh báo âm. Khi dùng gợi ý, API tính lại để đối chiếu và ghi bản chụp trong audit. Quyết định dùng dấu vân tay của bản chụp để phát hiện chỉ số đổi trong lúc xem và không lưu đề xuất riêng. Giao diện chỉ điền lượng, chủ trọ nhập số tiền trên hóa đơn. Giao diện cho xem kỳ đã khóa, API chặn ghi chi phí vào kỳ đó.
+
+### Kiểm thử toàn bộ
+
+| Bộ kiểm tra | Baseline Phase 3A | Phase 3B |
+|---|---|---|
+| Integration MySQL | 109/130, 21 lỗi | 112/133 qua 57 file. Cả ba ca mới đạt. Cùng 21 tên lỗi. |
+| Backend unit trực tiếp trong thư mục dự án | 302/309, 7 lỗi | 307/313. Bốn ca mới đạt. Sáu tên lỗi đã có từ baseline. Ca upload canary chuyển sang đạt trong lượt này. |
+| Frontend | 193/199, 5 lỗi, 1 bỏ qua | 195/201. Hai ca mới đạt. Cùng năm tên lỗi và một ca bỏ qua. |
+| Vite build | Đạt, 118 module | Đạt, 119 module. |
+
+Frontend và build dùng bản sao chỉ gồm mã nguồn, test và tệp cấu hình build được chọn. Log cục bộ `tmp/phase3b-integration-final.log`, `tmp/phase3b-unit-final.log`, `tmp/phase3b-frontend-final.log` và `tmp/phase3b-build-final.log`.
+
+Mỗi bộ dùng kết quả của một lượt cuối đầy đủ. Các lượt tập trung chỉ dùng để kiểm tra fixture. Bất biến MySQL trả 0 vi phạm sau các file 030, chi phí NCC, gợi ý điện và khóa kỳ. `incidentBranches=2` trong file quyết toán cũ vẫn trùng baseline. Giai đoạn 3B hoàn tất trên nhánh riêng, chờ duyệt.
+
+### Điểm cần xác nhận
+
+- D27. Khi thu nợ cũ hoặc khấu trừ cọc hôm nay, báo cáo kỳ khóa nên giữ số dư chốt tại thời điểm khóa hay tiếp tục hiển thị số dư hiện tại? Cách xử lý nợ trực tiếp trên phiếu có thể tiếp tục độc lập với quyết định về báo cáo.
+- Với thanh lý hồi tố và chuyển phòng khác căn, có cần đóng băng ngày ghi sổ và căn của phiếu tại kỳ khóa hay duy trì cách quy theo hồ sơ hiện tại?
+- Có áp dụng mốc thu hồi phiên của D26 cho chủ trọ khi đổi mật khẩu để xử lý KT02 ở đợt sau không?

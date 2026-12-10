@@ -51,4 +51,3 @@ if ($LASTEXITCODE -ne 0) { throw 'Không chép được script' }
 docker compose exec -T mysql sh /tmp/qlpt-migration-030.sh
 if ($LASTEXITCODE -ne 0) { throw 'Migration thất bại' }
 ```
-
