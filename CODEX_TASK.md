@@ -60,6 +60,10 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 | D23 | Ước tính | Hiển thị riêng trong báo cáo kỳ, loại khỏi dòng tiền. Chuyển sang hóa đơn thật bằng phiên bản mới. |
 | D24 | Khóa kỳ | Theo căn/tháng Việt Nam đã kết thúc. Mở bằng lý do từ 10 ký tự. Chặn ghi và đảo khoản chi/thu theo các kỳ liên quan bằng guard dùng chung. |
 | D25 | Báo cáo | Giữ trường dòng tiền hiện tại, cộng chi phí NCC thực trả. Thêm phải thu/phải trả theo kỳ, biên điện/nước và cảnh báo. |
+| D26 | Phiên khách sau khóa | Lưu mốc phiên hợp lệ với độ chính xác mili giây. Mở khóa giữ mốc này. |
+| D27 | Bất biến kỳ đã khóa | Bảo vệ phát hành/điều chỉnh phiếu và sửa chỉ số. Tiếp tục cho thanh lý, hoàn cọc và ghi thu hôm nay. |
+| D28 | Gợi ý lượng điện | Đọc chỉ số xác nhận theo căn/kỳ, cộng các đoạn của đồng hồ thay giữa kỳ. Phần nước vẫn nhập tay. |
+| D29 | Xác nhận chi phí | Chủ trọ nhập số tiền thực từ hóa đơn. Lưu phân rã gợi ý trong audit và yêu cầu ghi chú khi sửa lượng vượt ngưỡng. |
 
 ---
 
@@ -175,7 +179,7 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] Khách chưa bị khóa xem dữ liệu thanh lý trong chế độ giới hạn. Chủ trọ xuất chứng từ in được.
 - [x] **Test**: chặn khóa khi còn hợp đồng hiệu lực, đóng tác vụ khi khóa hoặc có hợp đồng mới, và kiểm tra đủ bước tài chính khi trả ngay.
 
-### Phase 3A — Chi phí điện/nước nhà cung cấp, lợi nhuận và khóa kỳ (P0)
+### Phase 3A — Chi phí điện/nước nhà cung cấp, lợi nhuận và khóa kỳ (P0) [x]
 
 - [x] Migration + model `ChiPhiNhaCungCap` với một bản hiện hành duy nhất theo `(buildingId, ky, loai)` và lịch sử phiên bản
 - [x] API + UI nhập tay hóa đơn điện/nước theo căn/kỳ (có nguồn `HOA_DON_NCC` / `DONG_HO_TONG` / `UOC_TINH`)
