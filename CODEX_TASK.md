@@ -64,6 +64,12 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 | D27 | Bất biến kỳ đã khóa | Bảo vệ phát hành/điều chỉnh phiếu và sửa chỉ số. Tiếp tục cho thanh lý, hoàn cọc và ghi thu hôm nay. |
 | D28 | Gợi ý lượng điện | Đọc chỉ số xác nhận theo căn/kỳ, cộng các đoạn của đồng hồ thay giữa kỳ. Phần nước vẫn nhập tay. |
 | D29 | Xác nhận chi phí | Chủ trọ nhập số tiền thực từ hóa đơn. Lưu phân rã gợi ý trong audit và yêu cầu ghi chú khi sửa lượng vượt ngưỡng. |
+| D30 | Báo cáo kỳ khóa | Phân nhóm số đã chốt và số dư hiện tại kèm thời điểm xem. Giữ các trường cũ. |
+| D31 | Thao tác ảnh hưởng kỳ khóa | Cảnh báo theo kỳ, căn và số phiếu khi thanh lý hồi tố hoặc chuyển căn. Ghi xác nhận có chủ đích vào audit. |
+| D32 | Phiên khi mở khóa | Đặt mốc phiên tại thời điểm mở khóa trong cùng transaction, kể cả tài khoản có mốc NULL. |
+| D33 | Phiên khi đổi mật khẩu | Đặt mốc cùng transaction cho mọi vai trò và cấp token mới cho phiên vừa đổi. |
+| D34 | Rút và đề nghị hủy | Khách rút yêu cầu đang chờ. Yêu cầu đã duyệt cần đề nghị hủy và chủ trọ quyết định trước khi phòng vào xử lý. |
+| D35 | Đích thông báo | Kiểm quyền lại khi đọc, cấp đích theo vai trò và giải thích khi tài nguyên đã hủy hoặc quyền thay đổi. |
 
 ---
 
@@ -189,7 +195,7 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] Khóa, mở khóa kỳ và ghi audit
 - [x] Test giá bán, ghi trùng, điều chỉnh, dòng tiền và báo cáo kỳ theo số kỳ vọng
 
-### Phase 3B — Gợi ý lượng điện từ chỉ số (P1)
+### Phase 3B — Gợi ý lượng điện từ chỉ số (P1) [x]
 
 - [x] Cô lập unit khỏi dotenv và kết nối MySQL.
 - [x] Thu hồi phiên khách cũ khi khóa và bảo vệ các đường ghi phiếu, chỉ số của kỳ đã khóa.
