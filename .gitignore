@@ -18,6 +18,8 @@
 *.py[cod]
 
 # Local archives and logs
+/mysql-data-backup.tgz
+/before-025.sql
 *.zip
 *.log
 /repo2/
