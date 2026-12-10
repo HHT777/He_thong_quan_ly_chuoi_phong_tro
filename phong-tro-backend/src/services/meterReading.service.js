@@ -267,6 +267,8 @@ async function submit(tenantId, payload, actorId, uploadContext = getUploadConte
       const contract = await HopDong.findOne({ where: { ma_khach_thue: tenantId, trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN"] } }, order: [["ngay_bat_dau", "DESC"]], transaction, lock: transaction.LOCK.UPDATE });
       if (!contract || contract.ma_khach_thue !== tenantId || preview.contractId !== contract.ma_hop_dong || preview.roomId !== contract.ma_phong) throw notFoundError();
       const { period } = await tenantSelection(tenantId, preview.period, { contract, transaction });
+      const room = await PhongTro.findByPk(contract.ma_phong, { attributes: ["ma_can"], transaction });
+      await require("./periodLock.service").assertPeriodOpen(room?.ma_can, period, transaction);
       const parsed = parsePeriod(period);
       const previous = await tenantPrevious(contract, period, transaction);
       if (value < previous.value) throw tenantError(422, "READING_BELOW_PREVIOUS", "Chỉ số điện không được nhỏ hơn kỳ trước");
@@ -301,7 +303,8 @@ async function submitForLandlord(payload, actorId, uploadContext = getUploadCont
     const contract = await HopDong.findOne({ where: { ma_phong: preview.roomId, trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN"] } },
       order: [["ngay_bat_dau", "DESC"]], transaction, lock: transaction.LOCK.UPDATE });
     if (!contract) throw { status: 404, code: "ACTIVE_CONTRACT_NOT_FOUND", message: "Phòng chưa có hợp đồng hiệu lực" };
-    await assertOwned(owner, "room", preview.roomId, { transaction });
+    const room = await assertOwned(owner, "room", preview.roomId, { transaction });
+    await require("./periodLock.service").assertPeriodOpen(room.ma_can, payload.period, transaction);
     const previous = await submissionMinimum(contract.ma_phong, payload.period, transaction);
     if (value < previous) throw { status: 400, code: "READING_BELOW_PREVIOUS", message: "Chỉ số điện không được nhỏ hơn kỳ trước", details: { previousReading: previous } };
     const existing = await ChiSoDien.findOne({ where: { ma_phong: contract.ma_phong, ...parsed, loai_chi_so: "DINH_KY" }, transaction, lock: transaction.LOCK.UPDATE });

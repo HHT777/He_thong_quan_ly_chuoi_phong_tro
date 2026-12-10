@@ -15,5 +15,11 @@ Chủ trọ sở hữu căn được khóa kỳ đã kết thúc theo tháng Vi�
 | Hủy giữ phòng có khoản không hoàn | `reservation.service.js` kiểm tra ngày ghi nhận khoản giữ lại. |
 | Gửi hoặc từ chối minh chứng, bù được 0 đồng, hoàn hoặc từ chối tiền thừa | Ngoài guard ghi biên nhận vì không tạo hoặc đảo KhoanThu. |
 | Khấu trừ cọc quyết toán, hoàn cọc | Ngoài phạm vi D24 vì ghi giao dịch cọc hoặc quyết toán, không tạo KhoanThu hoặc KhoanChi. |
+| Gửi lần đầu, gửi lại phiếu tháng qua /api/v1/bills/send | `billingCron.sendOne` kiểm tra căn và kỳ phiếu trước thông báo, audit và cập nhật. Lô hỗn hợp trả kết quả từng phiếu. Lô chỉ có phiếu khóa trả 409. |
+| Điều chỉnh phiếu qua đường giảm giá hoặc /api/v1/bills/:id/adjustments | `billAdjustment.adjust` kiểm tra căn và kỳ phiếu trước khi thêm dòng điều chỉnh. Schema/route hiện hành chưa có thao tác hủy cả phiếu. Hủy giao dịch thu vẫn kiểm tra ngày biên nhận như trên. |
+| Gửi/sửa/xóa/xác nhận chỉ số định kỳ và thay đồng hồ | Controller chỉ số, service tiếp nhận OCR và service thay đồng hồ kiểm tra căn và kỳ chỉ số. Thao tác xem/chụp trước và yêu cầu chụp lại chưa có ghi chỉ số. |
+| Chuyển phòng và ghi chỉ số bàn giao trong cùng giao dịch | Giữ quy trình chuyển phòng. Báo cáo hiện quy căn theo phòng hiện tại của hợp đồng, nên chuyển sang căn khác có thể đổi phạm vi báo cáo cũ. Cần xác nhận quy tắc gắn căn vào dữ liệu lịch sử. |
 
 Kỳ bị khóa trả 409 PERIOD_LOCKED. Các thao tác thu vào hôm nay dùng ngày hôm nay, kể cả khi thu nợ kỳ đã khóa.
+
+Chi phí kỳ sau, thu theo phiếu kỳ sau và thanh lý/hoàn cọc theo ngày của kỳ sau không đổi kỳ trước. Thu hôm nay hoặc khấu trừ cọc vào nợ của một phiếu cũ vẫn có thể giảm trường còn phải thu của kỳ đã khóa. Quyết toán gán ngày kiểm tra thuộc kỳ khóa còn có thể đổi dòng tiền khấu trừ cọc của kỳ đó. Giữ nghiệp vụ cho phép theo D27 và chờ chốt cách báo cáo nợ lịch sử, cách ghi ngày với thanh lý hồi tố.

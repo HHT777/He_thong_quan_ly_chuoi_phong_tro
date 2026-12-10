@@ -6,6 +6,7 @@ const { getPersistedSystemConfig } = require("./systemConfig.service");
 const { withNamedLock } = require("./dbNamedLock.service");
 const { writeAuditLog } = require("./auditLog.service");
 const { assertOwned, getOwnedBuildingIds } = require("./ownership.service");
+const periodLocks = require("./periodLock.service");
 
 function localParts(now, timezone) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(now);
@@ -25,12 +26,14 @@ function nextRun(now, config) {
 async function sendOne(billId, actorId, now = new Date(), { resend = false, key } = {}) {
   if (resend && (!key || !/^[\w-]{8,128}$/.test(key))) throw Object.assign(new Error("Gửi lại cần khóa yêu cầu hợp lệ"), { status: 400, code: "IDEMPOTENCY_KEY_REQUIRED" });
   return sequelize.transaction(async (transaction) => {
-    if (actorId) await assertOwned({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId }, "bill", billId, { transaction });
+    const owned = actorId && await assertOwned({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId }, "bill", billId, { transaction });
     const bill = await ThanhToan.findByPk(billId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!bill || bill.loai_thanh_toan !== "DINH_KY") throw Object.assign(new Error("Không tìm thấy phiếu thu"), { status: 404, code: "RESOURCE_NOT_FOUND" });
     if (resend && !bill.da_gui) throw Object.assign(new Error("Phiếu chưa được gửi lần đầu"), { status: 409, code: "BILL_NOT_SENT" });
     if (bill.da_gui && !resend) return { sent: false, reason: "ALREADY_SENT" };
     const contract = await HopDong.findByPk(bill.ma_hop_dong, { transaction });
+    const buildingId = owned?.hopDong?.phongTro?.ma_can || (contract && (await PhongTro.findByPk(contract.ma_phong, { transaction }))?.ma_can);
+    await periodLocks.assertPeriodOpen(buildingId, periodLocks.rowPeriod(bill), transaction);
     const tenant = contract && await KhachThue.findByPk(contract.ma_khach_thue, { transaction });
     const account = tenant?.ma_tai_khoan && await TaiKhoan.findByPk(tenant.ma_tai_khoan, { transaction });
     if (!account || account.trang_thai !== "HOAT_DONG") throw Object.assign(new Error("Khách chưa có tài khoản đang hoạt động"), { status: 422, code: "RECIPIENT_UNAVAILABLE" });
@@ -46,10 +49,15 @@ async function sendOne(billId, actorId, now = new Date(), { resend = false, key 
 async function sendBatch(ids, actorId, now = new Date(), options = {}) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some((id) => typeof id !== "string")) throw Object.assign(new Error("Danh sách phiếu không hợp lệ"), { status: 400, code: "INVALID_BILL_IDS" });
   const results = [];
+  let periodError;
   for (const id of new Set(ids)) {
     try { results.push({ billId: id, ...await sendOne(id, actorId, now, options) }); }
-    catch (error) { results.push({ billId: id, sent: false, reason: error.code || "SEND_FAILED" }); }
+    catch (error) {
+      if (error.code === "PERIOD_LOCKED") periodError = error;
+      results.push({ billId: id, sent: false, reason: error.code || "SEND_FAILED" });
+    }
   }
+  if (periodError && results.every((row) => row.reason === "PERIOD_LOCKED")) throw periodError;
   return { results, sent: results.filter((row) => row.sent).length };
 }
 

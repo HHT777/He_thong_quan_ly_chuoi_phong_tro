@@ -50,7 +50,8 @@ function setup(t, lockedStatus = "DA_XAC_NHAN") {
   t.mock.method(models.ChiSoDien, "findByPk", async (id, options) => {
     if (id !== "reading") return null;
     if (!options?.lock) return { ma_chi_so: id, ma_phong: "room", nam: 2026, thang: 10, chi_so_moi: value, phongTro: { ma_can: "building" } };
-    return { ma_chi_so: id, ma_phong: "room", nam: 2026, thang: 10, chi_so_moi: value, trang_thai_xac_nhan: lockedStatus,
+    return { ma_chi_so: id, ma_phong: "room", nam: 2026, thang: 10, loai_chi_so: "CHOT_TRA_PHONG",
+      ngay_ghi_nhan: new Date("2026-10-31T16:59:00Z"), chi_so_moi: value, trang_thai_xac_nhan: lockedStatus,
       da_xoa: lockedStatus === "DELETED", update(next) { writes += 1; if (lockedStatus === "DELETED") assert.fail("deleted reading must not be written"); value = next.chi_so_moi; } };
   });
   const count = () => writes;
@@ -69,6 +70,7 @@ async function invoke(method, body) {
 }
 
 test("confirmed meter reading can be corrected with before/after history but cannot be deleted", async (t) => {
+  t.mock.method(require("../src/services/periodLock.service"), "assertPeriodOpen", async () => {});
   const writes = setup(t);
   const updated = await invoke("update", { readingValue: 20, reason: "Ảnh mờ" });
   assert.equal(updated.readingValue, 20);
@@ -87,6 +89,7 @@ test("deleted meter reading cannot be edited, deleted again or confirmed", async
 });
 
 test("owner records a room reading without an OCR image and still checks the previous reading", async (t) => {
+  t.mock.method(require("../src/services/periodLock.service"), "assertPeriodOpen", async () => {});
   t.mock.method(sequelize, "transaction", async (callback) => callback({ LOCK: { UPDATE: "UPDATE" } }));
   t.mock.method(models.ChuTro, "findOne", async () => ({ ma_chu_tro: "owner" }));
   t.mock.method(models.CanTro, "findAll", async () => [{ ma_can: "building" }]);
@@ -151,6 +154,7 @@ test("a foreign owner cannot create a replacement", async (t) => {
 });
 
 test("a room cannot record a second replacement in the same period", async (t) => {
+  t.mock.method(require("../src/services/periodLock.service"), "assertPeriodOpen", async () => {});
   t.mock.method(sequelize, "transaction", async (callback) => callback({ LOCK: { UPDATE: "UPDATE" } }));
   t.mock.method(models.ChuTro, "findOne", async () => ({ ma_chu_tro: "owner" }));
   t.mock.method(models.PhongTro, "findByPk", async () => ({ ma_phong: "room", ma_can: "building" }));
@@ -161,6 +165,7 @@ test("a room cannot record a second replacement in the same period", async (t) =
 });
 
 test("replacement refuses an already confirmed end-of-period reading", async (t) => {
+  t.mock.method(require("../src/services/periodLock.service"), "assertPeriodOpen", async () => {});
   t.mock.method(sequelize, "transaction", async (callback) => callback({ LOCK: { UPDATE: "UPDATE" } }));
   t.mock.method(models.ChuTro, "findOne", async () => ({ ma_chu_tro: "owner" }));
   t.mock.method(models.PhongTro, "findByPk", async () => ({ ma_phong: "room", ma_can: "building" }));

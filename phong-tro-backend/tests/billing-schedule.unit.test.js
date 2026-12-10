@@ -30,6 +30,7 @@ test("automatic billing skips disabled/wrong hour, creates a draft once when due
   };
   const file = path.resolve(__dirname, "../src/services/billingCron.service.js");
   const module = { exports: {} };
+  dependencies["./periodLock.service"] = { assertPeriodOpen: async () => {}, rowPeriod: () => "2026-07" };
   vm.runInNewContext(fs.readFileSync(file, "utf8"), { module, exports: module.exports, require: (name) => { if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`); return dependencies[name]; } }, { filename: file });
   const dueTime = new Date("2027-07-02T08:00:00+07:00");
   assert.equal((await module.exports.run({ now: dueTime })).due, false);

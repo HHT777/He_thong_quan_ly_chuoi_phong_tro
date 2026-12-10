@@ -70,9 +70,10 @@ async function create(input, files, user) {
   const saved = [];
   try {
     return await sequelize.transaction(async (transaction) => {
-      await assertOwned(user, "room", roomId, { transaction });
+      const owned = await assertOwned(user, "room", roomId, { transaction });
       await PhongTro.findByPk(roomId, { transaction, lock: transaction.LOCK.UPDATE });
       const { nam, thang } = periodParts(input.period);
+      await require("./periodLock.service").assertPeriodOpen(owned.ma_can, input.period, transaction);
       if (await find(roomId, input.period, transaction)) throw error(409, "METER_ALREADY_REPLACED", "Phòng đã thay đồng hồ trong kỳ này");
       const next = new Date(Date.UTC(nam, thang, 1));
       const contracts = await HopDong.findAll({ where: { ma_phong: roomId }, attributes: ["ma_hop_dong"], order: [["ma_hop_dong", "ASC"]], transaction, lock: transaction.LOCK.UPDATE });

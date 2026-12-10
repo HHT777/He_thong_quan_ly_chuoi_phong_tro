@@ -21,6 +21,14 @@ async function assertPeriodOpen(buildingId, date, transaction) {
   }
 }
 
+function rowPeriod(row) {
+  return `${row.nam}-${String(row.thang).padStart(2, "0")}`;
+}
+
+function readingPeriod(row) {
+  return row.loai_chi_so === "DINH_KY" ? rowPeriod(row) : businessMonth(row.ngay_ghi_nhan);
+}
+
 async function setLocked(user, buildingId, period, locked, reason, now = new Date()) {
   if (!validPeriod(period)) throw fail(422, "INVALID_PERIOD", "Kỳ phải có định dạng YYYY-MM");
   if (locked && period >= businessMonth(now)) throw fail(409, "PERIOD_NOT_ENDED", "Chỉ khóa kỳ đã kết thúc theo giờ Việt Nam");
@@ -44,4 +52,4 @@ async function setLocked(user, buildingId, period, locked, reason, now = new Dat
   });
 }
 
-module.exports = { validPeriod, assertPeriodOpen, setLocked };
+module.exports = { validPeriod, rowPeriod, readingPeriod, assertPeriodOpen, setLocked };

@@ -7,6 +7,7 @@ const { writeAuditLog } = require("../services/auditLog.service");
 const service = require("../services/meterReading.service");
 const { assertOwned, getOwnedBuildingIds } = require("../services/ownership.service");
 const replacementService = require("../services/meterReplacement.service");
+const periodLocks = require("../services/periodLock.service");
 
 function header(req, name) {
   const value = req.get(name);
@@ -128,11 +129,12 @@ class MeterReadingController {
       const readingId = String(req.params.readingId).replace(/^mr_/, "");
       const value = readingValue(req);
       const result = await sequelize.transaction(async (transaction) => {
-        await assertOwned(req.user, "meterReading", readingId, { transaction });
+        const owned = await assertOwned(req.user, "meterReading", readingId, { transaction });
         const locked = await ChiSoDien.findByPk(readingId, { transaction, lock: transaction.LOCK.UPDATE });
         if (!locked || locked.da_xoa) throw { status: 404, code: "RESOURCE_NOT_FOUND", message: "Không tìm thấy tài nguyên" };
         if (!["CHO_XAC_NHAN", "DA_XAC_NHAN"].includes(locked.trang_thai_xac_nhan)) throw { status: 409, code: "READING_NOT_EDITABLE", message: "Không thể sửa chỉ số ở trạng thái này." };
         const period = `${locked.nam}-${String(locked.thang).padStart(2, "0")}`;
+        await periodLocks.assertPeriodOpen(owned.phongTro?.ma_can, periodLocks.readingPeriod(locked), transaction);
         const previous = await service.editingMinimum(locked.ma_phong, period, transaction);
         if (value < previous) throw { status: 422, code: "READING_BELOW_PREVIOUS", message: "Chỉ số không được nhỏ hơn kỳ trước." };
         const previousValue = locked.chi_so_moi; await LichSuChinhSuaChiSoDien.create({ ma_chi_so: locked.ma_chi_so, chi_so_cu: previousValue, chi_so_moi: value, ly_do: reason, nguoi_sua_id: req.user.ma_tai_khoan }, { transaction });
@@ -148,10 +150,11 @@ class MeterReadingController {
       const version = header(req, "If-Match").replace(/^"|"$/g, "");
       const result = await sequelize.transaction(async (transaction) => {
         const readingId = String(req.params.readingId).replace(/^mr_/, "");
-        await assertOwned(req.user, "meterReading", readingId, { transaction });
+        const owned = await assertOwned(req.user, "meterReading", readingId, { transaction });
         const row = await ChiSoDien.findByPk(readingId, { transaction, lock: transaction.LOCK.UPDATE });
         if (!row || row.da_xoa) throw { status: 404, code: "RESOURCE_NOT_FOUND", message: "Không tìm thấy tài nguyên" };
         if (row.trang_thai_xac_nhan === "DA_XAC_NHAN") return row;
+        await periodLocks.assertPeriodOpen(owned.phongTro?.ma_can, periodLocks.readingPeriod(row), transaction);
         if (version.startsWith("meter-") && version !== service.reviewVersion(row)) {
           throw { status: 412, code: "METER_REVIEW_CHANGED", message: "Chỉ số hoặc ảnh đã thay đổi. Vui lòng mở lại để đối chiếu." };
         }
@@ -174,9 +177,10 @@ class MeterReadingController {
       landlord(req); const reason = String(req.body.reason || "").trim(); if (!reason) return res.apiError(422, "REASON_REQUIRED", "Lý do xóa là bắt buộc.");
       const row = await sequelize.transaction(async (transaction) => {
         const readingId = String(req.params.readingId).replace(/^mr_/, "");
-        await assertOwned(req.user, "meterReading", readingId, { transaction });
+        const owned = await assertOwned(req.user, "meterReading", readingId, { transaction });
         const locked = await ChiSoDien.findByPk(readingId, { transaction, lock: transaction.LOCK.UPDATE });
         if (!locked || locked.da_xoa) throw { status: 404, code: "RESOURCE_NOT_FOUND", message: "Không tìm thấy tài nguyên" };
+        await periodLocks.assertPeriodOpen(owned.phongTro?.ma_can, periodLocks.readingPeriod(locked), transaction);
         if (locked.trang_thai_xac_nhan !== "CHO_XAC_NHAN") {
           if (locked.trang_thai_xac_nhan !== "DA_XAC_NHAN" || locked.loai_chi_so !== "DINH_KY") {
             throw { status: 409, code: "CONFIRMED_READING_CANNOT_BE_DELETED", message: "Không thể xóa chỉ số ở trạng thái hoặc loại này." };
@@ -205,7 +209,8 @@ class MeterReadingController {
       await assertOwned(req.user, "room", selectedRoomId);
       const row = await sequelize.transaction(async (transaction) => {
         await PhongTro.findByPk(selectedRoomId, { transaction, lock: transaction.LOCK.UPDATE });
-        await assertOwned(req.user, "room", selectedRoomId, { transaction });
+        const owned = await assertOwned(req.user, "room", selectedRoomId, { transaction });
+        await periodLocks.assertPeriodOpen(owned.ma_can, req.body.period, transaction);
         const contract = await HopDong.findOne({ where: { ma_phong: selectedRoomId, trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN"] } }, order: [["ngay_bat_dau", "DESC"]], transaction, lock: transaction.LOCK.UPDATE });
         if (!contract || (req.body.tenantId && contract.ma_khach_thue !== req.body.tenantId)) throw { status: 404, code: "ACTIVE_CONTRACT_NOT_FOUND", message: "Phòng chưa có hợp đồng hiệu lực" };
         const existing = await ChiSoDien.findOne({ where: { ma_phong: selectedRoomId, ...parsed, loai_chi_so: "DINH_KY" }, transaction, lock: transaction.LOCK.UPDATE });
