@@ -54,7 +54,7 @@ test("Sequelize maps every documented table and physical column", () => {
     [],
     "Migration 010/011 tables must be represented in data2.md",
   );
-  assert.equal(expected.size, 42, "Schema must include payment surplus and account lock tasks");
+  assert.equal(expected.size, 44, "Schema must include supplier costs and period locks");
   assert.ok(expected.has("TienThuaThanhToan") && expected.get("GiaoDichThanhToan").includes("maGiaoDichGoc"));
   assert.ok(expected.has("ThayDongHoDien"), "Migration 024 meter replacements must be documented");
   assert.ok(expected.has("NhatKyLapPhieu") && expected.has("ChiTietNhatKyLapPhieu"));

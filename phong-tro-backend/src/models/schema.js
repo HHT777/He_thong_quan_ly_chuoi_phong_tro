@@ -206,6 +206,7 @@ const ChiTietThanhToan = sequelize.define("ChiTietThanhToan", {
   thoi_diem_tao: { type: DataTypes.DATE, field: "thoiDiemTao", allowNull: false, defaultValue: DataTypes.NOW },
 }, opts("ChiTietThanhToan"));
 const KhoanChi = sequelize.define("KhoanChi", {
+  thay_the_boi: ref("thayTheBoi", true),
   ma_khoan_chi: id("maKhoanChi"), loai_khoan_chi: { type: DataTypes.STRING(50), field: "loaiKhoanChi", allowNull: false }, so_tien: money("soTien"),
   ngay_phat_sinh: { type: DataTypes.DATEONLY, field: "ngayPhatSinh", allowNull: false }, pham_vi: { type: DataTypes.STRING(30), field: "phamVi", allowNull: false },
   ghi_chu: { type: DataTypes.STRING(1000), field: "ghiChu", allowNull: true }, ma_can: ref("maCan", true), ma_su_co: { ...ref("maSuCo", true), unique: true }, trang_thai: { type: DataTypes.STRING(30), field: "trangThai", allowNull: false, defaultValue: "HIEU_LUC" }, ly_do_huy: { type: DataTypes.STRING(1000), field: "lyDoHuy", allowNull: true }, ngay_huy: { type: DataTypes.DATE, field: "ngayHuy", allowNull: true }, nguoi_huy_id: ref("nguoiHuyId", true),
@@ -298,4 +299,27 @@ const TacVuKhoaTaiKhoan = sequelize.define("TacVuKhoaTaiKhoan", {
   ngay_nhac_tiep: { type: DataTypes.DATE, field: "ngayNhacTiep", allowNull: true },
 }, opts("TacVuKhoaTaiKhoan"));
 
-module.exports = { TaiKhoan, TacVuKhoaTaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, TienThuaThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu };
+const supplierText = (field, length, allowNull = false) => ({ type: DataTypes.STRING(length), field, allowNull });
+const supplierDate = (field, allowNull = true) => ({ type: DataTypes.DATEONLY, field, allowNull });
+const supplierInstant = (field, allowNull = true) => ({ type: DataTypes.DATE, field, allowNull });
+const ChiPhiNhaCungCap = sequelize.define("ChiPhiNhaCungCap", {
+  ma_chi_phi: id("maChiPhi"), ma_can: ref("maCan"), ky: supplierText("ky", 7),
+  loai: supplierText("loai", 10), nguon: supplierText("nguon", 20),
+  luong: { type: DataTypes.DECIMAL(18, 3), allowNull: true }, don_vi: supplierText("donVi", 5),
+  don_gia: money("donGia", true), so_tien: money("soTien"),
+  so_hoa_don: supplierText("soHoaDon", 100, true), ngay_hoa_don: supplierDate("ngayHoaDon"),
+  trang_thai_tra: supplierText("trangThaiTra", 10), ngay_tra: supplierDate("ngayTra"),
+  ghi_chu: supplierText("ghiChu", 1000, true), trang_thai: supplierText("trangThai", 20),
+  phien_ban: { type: DataTypes.INTEGER, field: "phienBan", allowNull: false },
+  ban_hien_hanh: { type: DataTypes.TINYINT, field: "banHienHanh", allowNull: true },
+  nguoi_tao_id: ref("nguoiTaoId"), thoi_diem_tao: supplierInstant("thoiDiemTao", false),
+}, opts("ChiPhiNhaCungCap"));
+const KhoaKy = sequelize.define("KhoaKy", {
+  ma_khoa_ky: id("maKhoaKy"), ma_can: ref("maCan"), ky: supplierText("ky", 7),
+  trang_thai: supplierText("trangThai", 12),
+  nguoi_khoa_id: ref("nguoiKhoaId"), thoi_diem_khoa: supplierInstant("thoiDiemKhoa", false),
+  nguoi_mo_id: ref("nguoiMoId", true), thoi_diem_mo: supplierInstant("thoiDiemMo"),
+  ly_do_mo: supplierText("lyDoMo", 1000, true),
+}, opts("KhoaKy"));
+
+module.exports = { TaiKhoan, TacVuKhoaTaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, TienThuaThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu, ChiPhiNhaCungCap, KhoaKy };
