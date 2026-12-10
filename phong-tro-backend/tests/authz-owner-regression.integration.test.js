@@ -27,12 +27,19 @@ test("FR-043/044 owning landlord can create, confirm and cancel a deposit", asyn
 test("FR-002/007 owning landlord can lock, unlock and reset own tenant account", async () => {
   const owner = await login(integration.landlord);
   const rental = await createFreshRental(owner, "authz-own-account");
-  for (const status of ["DA_KHOA", "HOAT_DONG"]) {
-    const result = await request(`/api/v1/accounts/${rental.account.ma_tai_khoan}/status`, {
-      method: "PATCH", headers: headers(owner), body: JSON.stringify({ status }),
-    });
-    assert.equal(result.response.status, 200, JSON.stringify(result.body));
-  }
+  const updateStatus = (status) => request(`/api/v1/accounts/${rental.account.ma_tai_khoan}/status`, {
+    method: "PATCH", headers: headers(owner), body: JSON.stringify({ status }),
+  });
+  const denied = await updateStatus("DA_KHOA");
+  assert.equal(denied.response.status, 409);
+  assert.equal(denied.body.error.code, "ACCOUNT_HAS_ACTIVE_CONTRACT");
+  const contract = await HopDong.findByPk(rental.contract.ma_hop_dong);
+  await contract.update({ trang_thai: "HET_HAN" });
+  const locked = await updateStatus("DA_KHOA");
+  assert.equal(locked.response.status, 200, JSON.stringify(locked.body));
+  await contract.update({ trang_thai: "DANG_HIEU_LUC" });
+  const unlocked = await updateStatus("HOAT_DONG");
+  assert.equal(unlocked.response.status, 200, JSON.stringify(unlocked.body));
   const reset = await request("/api/v1/accounts/reset-password", { method: "POST", headers: headers(owner),
     body: JSON.stringify({ tenantId: rental.tenant.ma_khach_thue }) });
   assert.equal(reset.response.status, 200, JSON.stringify(reset.body));
