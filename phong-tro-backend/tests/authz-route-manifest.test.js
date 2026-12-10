@@ -16,6 +16,16 @@ const phase2Routes = new Map([
   ["mvp.routes.js GET /me/move-out-settlements", "tenant"],
   ["mvp.routes.js GET /move-outs/:contractId/print", "landlord"],
 ]);
+const phase3Routes = new Set([
+  "mvp.routes.js GET /supplier-costs/:buildingId/:period",
+  "mvp.routes.js GET /supplier-costs/:buildingId/:period/:type/history",
+  "mvp.routes.js POST /supplier-costs/:buildingId/:period/:type",
+  "mvp.routes.js PUT /supplier-costs/:buildingId/:period/:type",
+  "mvp.routes.js POST /supplier-costs/:buildingId/:period/:type/cancel",
+  "mvp.routes.js POST /supplier-costs/:buildingId/:period/:type/pay",
+  "mvp.routes.js POST /period-locks/:buildingId/:period/lock",
+  "mvp.routes.js POST /period-locks/:buildingId/:period/unlock",
+]);
 const phase1 = [
   "hopDong.routes.js POST /", "hopDong.routes.js GET /:id", "hopDong.routes.js PUT /:id",
   "hopDong.routes.js POST /:id/transfers",
@@ -37,7 +47,7 @@ test("authz route manifest: inventory changes require explicit review", () => {
     .flatMap((file) => [...fs.readFileSync(path.join(routesDir, file), "utf8")
       .matchAll(/router\.(get|post|put|patch|delete)\(\s*"([^"]+)"/g)]
       .map((match) => `${file} ${match[1].toUpperCase()} ${match[2]}`))
-    .filter((signature) => !reconciliationRoutes.has(signature) && !phase2Routes.has(signature));
+    .filter((signature) => !reconciliationRoutes.has(signature) && !phase2Routes.has(signature) && !phase3Routes.has(signature));
   assert.equal(signatures.length, 147, "A new or removed route must be classified in AUTHZ_MATRIX.md");
   assert.equal(new Set(signatures).size, signatures.length, "Duplicate method/path registration in a route file");
   assert.equal(phase1.length, 26);
@@ -48,7 +58,7 @@ test("authz route manifest: inventory changes require explicit review", () => {
   const matrix = fs.readFileSync(path.resolve(__dirname, "../../docs/AUTHZ_MATRIX.md"), "utf8");
   const documented = [...matrix.matchAll(/^\| ([A-Za-z]+\.routes\.js) \| (GET|POST|PUT|PATCH|DELETE) \| (\/[^| ]*) \|/gm)]
     .map((match) => `${match[1]} ${match[2]} ${match[3]}`)
-    .filter((signature) => !reconciliationRoutes.has(signature) && !phase2Routes.has(signature));
+    .filter((signature) => !reconciliationRoutes.has(signature) && !phase2Routes.has(signature) && !phase3Routes.has(signature));
   assert.equal(documented.length, 147, "The matrix records current routes and the already reviewed tenant routes");
   assert.match(matrix, /^\| mvp\.routes\.js \| GET \| \/dashboard\/insights \| UI-2a FR-132\/158:/m);
   assert.match(matrix, /^\| mvp\.routes\.js \| POST \| \/system-config\/:key\/reset \| FR-200:/m);
@@ -68,10 +78,10 @@ test("move-out and account lock routes are documented and role-scoped", () => {
   }
 });
 
-test("payment reconciliation routes are documented and require landlord access", () => {
+test("payment reconciliation and supplier routes are documented and require landlord access", () => {
   const source = fs.readFileSync(path.join(routesDir, "mvp.routes.js"), "utf8");
   const matrix = fs.readFileSync(path.resolve(__dirname, "../../docs/AUTHZ_MATRIX.md"), "utf8");
-  for (const signature of reconciliationRoutes) {
+  for (const signature of [...reconciliationRoutes, ...phase3Routes]) {
     const [file, method, route] = signature.split(" ");
     const declaration = `router.${method.toLowerCase()}("${route}", landlord,`;
     assert.equal(source.split(declaration).length, 2, signature);

@@ -294,3 +294,16 @@ Danh sách trắng của khách đã thanh lý và hết hợp đồng hiệu l�
 
 Guard xác thực kiểm tra trạng thái theo dữ liệu hiện tại trong MySQL. Các route xác thực còn lại trả 403 SETTLED_TENANT_READ_ONLY. Khảo sát mã nguồn chưa tìm thấy luồng khiếu nại.
 
+
+## Phase 3A — Chi phí nhà cung cấp và khóa kỳ
+
+| File | HTTP | Route | Quyền và phạm vi |
+| --- | --- | --- | --- |
+| mvp.routes.js | GET | /supplier-costs/:buildingId/:period | Chủ trọ sở hữu căn theo buildingId. |
+| mvp.routes.js | GET | /supplier-costs/:buildingId/:period/:type/history | Chủ trọ sở hữu căn theo buildingId. |
+| mvp.routes.js | POST | /supplier-costs/:buildingId/:period/:type | Chủ trọ sở hữu căn theo buildingId. |
+| mvp.routes.js | PUT | /supplier-costs/:buildingId/:period/:type | Chủ trọ sở hữu căn theo buildingId. |
+| mvp.routes.js | POST | /supplier-costs/:buildingId/:period/:type/cancel | Chủ trọ sở hữu căn theo buildingId. |
+| mvp.routes.js | POST | /supplier-costs/:buildingId/:period/:type/pay | Chủ trọ sở hữu căn theo buildingId. |
+| mvp.routes.js | POST | /period-locks/:buildingId/:period/lock | Chủ trọ sở hữu căn theo buildingId. |
+| mvp.routes.js | POST | /period-locks/:buildingId/:period/unlock | Chủ trọ sở hữu căn theo buildingId. |

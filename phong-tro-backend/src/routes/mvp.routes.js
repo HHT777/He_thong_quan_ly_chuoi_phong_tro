@@ -52,6 +52,34 @@ const landlord = authorize("CHU_TRO");
 const tenant = authorize("KHACH_THUE");
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 const data = (res, value, status = 200) => res.status(status).json({ success: true, data: value });
+const supplierCosts = require("../services/supplierCost.service");
+const periodLocks = require("../services/periodLock.service");
+const supplierWrite = (action) => async (req, res, next) => {
+  try {
+    const { buildingId, period, type } = req.params;
+    return data(res, await supplierCosts.write(req.user, buildingId, period, type, action, req.body), action === "create" ? 201 : 200);
+  } catch (error) { next(error); }
+};
+router.get("/supplier-costs/:buildingId/:period", landlord, async (req, res, next) => {
+  try { return data(res, await supplierCosts.list(req.user, req.params.buildingId, req.params.period)); }
+  catch (error) { next(error); }
+});
+router.get("/supplier-costs/:buildingId/:period/:type/history", landlord, async (req, res, next) => {
+  try { return data(res, await supplierCosts.list(req.user, req.params.buildingId, req.params.period, req.params.type)); }
+  catch (error) { next(error); }
+});
+router.post("/supplier-costs/:buildingId/:period/:type", landlord, supplierWrite("create"));
+router.put("/supplier-costs/:buildingId/:period/:type", landlord, supplierWrite("replace"));
+router.post("/supplier-costs/:buildingId/:period/:type/cancel", landlord, supplierWrite("cancel"));
+router.post("/supplier-costs/:buildingId/:period/:type/pay", landlord, supplierWrite("pay"));
+router.post("/period-locks/:buildingId/:period/lock", landlord, async (req, res, next) => {
+  try { return data(res, await periodLocks.setLocked(req.user, req.params.buildingId, req.params.period, true)); }
+  catch (error) { next(error); }
+});
+router.post("/period-locks/:buildingId/:period/unlock", landlord, async (req, res, next) => {
+  try { return data(res, await periodLocks.setLocked(req.user, req.params.buildingId, req.params.period, false, req.body?.reason)); }
+  catch (error) { next(error); }
+});
 const evidenceUpload = multer({
   storage: multer.memoryStorage(),
   limits: { files: 1, fields: 1, fileSize: MAX_PAYMENT_EVIDENCE_BYTES, fieldSize: 32 },
