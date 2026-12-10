@@ -4,6 +4,7 @@ const { notFoundError } = require("./ownership.service");
 const {
   KhoanThu,
   KhoanChi,
+  ChiPhiNhaCungCap,
   GiaoDichThanhToan,
   ThanhToan,
   ChiTietThanhToan,
@@ -95,6 +96,7 @@ function buildWhere(filters = {}, now = new Date()) {
 
 async function getCashflow(filters) {
   const { receiptWhere, expenseWhere, reportDate, buildingId } = buildWhere(filters);
+  filters = normalizeFilters(filters);
   const rowLimit = filters.maxDetailRows ? filters.maxDetailRows + 1 : undefined;
   const scoped = Array.isArray(filters.ownedBuildingIds);
   const landlordCount = scoped ? await ChuTro.count() : 0;
@@ -103,11 +105,13 @@ async function getCashflow(filters) {
   if (scoped && landlordCount === 1 && !buildingId) {
     expenseWhere.ma_can = { [Op.or]: [{ [Op.in]: filters.ownedBuildingIds }, { [Op.is]: null }] };
   }
-  const unassignedWhere = { trang_thai: "HIEU_LUC", ma_can: null, ...(reportDate ? { ngay_phat_sinh: reportDate } : {}) };
+  expenseWhere.thay_the_boi = null;
+  const unassignedWhere = { trang_thai: "HIEU_LUC", ma_can: null, thay_the_boi: null, ...(reportDate ? { ngay_phat_sinh: reportDate } : {}) };
   const roomWhere = Array.isArray(filters.ownedBuildingIds)
     ? { ma_can: buildingId || { [Op.in]: filters.ownedBuildingIds } }
     : buildingId !== undefined && String(buildingId).trim() ? { ma_can: String(buildingId).trim() } : undefined;
-  const [receipts, expenses, reports] = await Promise.all([
+  const supplierScope = buildingId || (scoped ? { [Op.in]: filters.ownedBuildingIds } : undefined);
+  const [receipts, manualExpenses, reports, supplierExpenses] = await Promise.all([
     KhoanThu.findAll({
       where: receiptWhere,
       include: [{
@@ -147,7 +151,15 @@ async function getCashflow(filters) {
       order: [["ngay_quyet_toan", "DESC"]],
       ...(rowLimit ? { limit: rowLimit } : {}),
     }),
+    ChiPhiNhaCungCap.findAll({ where: {
+      ...(supplierScope ? { ma_can: supplierScope } : {}), ban_hien_hanh: 1, trang_thai: "DA_XAC_NHAN",
+      trang_thai_tra: "DA_TRA", nguon: { [Op.ne]: "UOC_TINH" }, ...(reportDate ? { ngay_tra: reportDate } : {}),
+    }, ...(rowLimit ? { limit: rowLimit } : {}) }),
   ]);
+  const expenses = [...manualExpenses, ...supplierExpenses.map((row) => ({
+    ma_can: row.ma_can, so_tien: row.so_tien, ngay_phat_sinh: row.ngay_tra, ma_khoan_chi: row.ma_chi_phi,
+    loai_khoan_chi: row.loai === "DIEN" ? "DIEN_NCC" : "NUOC_NCC",
+  }))];
   if (rowLimit && receipts.length + expenses.length + reports.length > filters.maxDetailRows) {
     throw Object.assign(new Error("Báo cáo vượt giới hạn dòng"), { status: 413, code: "REPORT_EXPORT_TOO_LARGE" });
   }
@@ -160,7 +172,9 @@ async function getCashflow(filters) {
     ...reports.map((row) => row.hopDong?.phongTro?.ma_can),
   ].filter(Boolean))];
   const buildings = buildingIds.length ? await CanTro.findAll({ where: { ma_can: { [Op.in]: buildingIds } } }) : [];
-  return summarizeCashflow({ receipts, expenses, reports, buildings, unassignedExpenses });
+  const result = summarizeCashflow({ receipts, expenses, reports, buildings, unassignedExpenses });
+  if (rowLimit) return result;
+  return { ...result, ...await require("./accrualReport.service").getAccrual({ ...filters, expenseWhere }) };
 }
 
 function summarizeCashflow({ receipts, expenses, reports, buildings = [], unassignedExpenses = { count: 0, total: 0 } }) {
