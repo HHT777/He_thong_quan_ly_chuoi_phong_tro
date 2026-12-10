@@ -111,3 +111,55 @@ Log integration cục bộ nằm trong `tmp/phase1-frozen-baseline.log`, `tmp/ph
 - Phase 1 đổi `runNodeTests(..., { isolateFiles: true })` cho integration, chạy từng file trong tiến trình Node riêng với concurrency 1 và `--test-force-exit`. KT12 và KT13 thay import không tồn tại `approvedDisposableTarget` bằng `approvedTestTarget`. Diff `git diff 4be0968..HEAD -- phong-tro-backend/src/config/testDatabaseSafety.js` không có thay đổi.
 - Bằng chứng bảo vệ: `runIntegration()` gọi `safeDatabaseName()` trước khi seed. `safeDatabaseName()` gọi `approvedTestTarget(process.env, name)` để chặn tên được bảo vệ, yêu cầu hậu tố `_test`/`_ci`, tên khớp `TEST_DB_ALLOWED_NAME` và đúng `127.0.0.1:3307`. `assertAuthorizedDatabaseTarget()` được gọi ngay trước từng `DROP` hoặc `CREATE`. Khi chạy `node scripts/run-test-suite.js integration move-out` với `TEST_DB_NAME=phong_tro_copy_ci` và allowlist trùng, runner trả `Target is a protected database name`. Với tên `phongtro_wrong_test` và allowlist `phongtro_test`, runner trả `Target must exactly match TEST_DB_ALLOWED_NAME`. Cả hai thoát mã 1 và không có dòng `[TEST DB DROP]` hoặc `[TEST DB CREATE]`.
 - Phân loại đủ 66 lỗi trong `docs/integration-failures-triage.md`. Tách seed, API và uploads theo file để loại lỗi tài khoản dùng chung. Runner chỉ chấp nhận `TEST_BASE_URL` trỏ tới API test cục bộ cùng `TEST_PORT`.
+
+### Thay đổi Phase 2
+
+| Bước | Kết quả |
+|---|---|
+| 2.1–2.2 | Ánh xạ trạng thái tại `docs/moveout-lifecycle.md`. Danh sách trả phòng hiển thị yêu cầu đã duyệt kể cả trước ngày trả. Link từ yêu cầu mở đúng hồ sơ. |
+| 2.3 | Chủ trọ có thể xử lý yêu cầu đã duyệt ngay hôm nay. Endpoint và cron cùng gọi luồng chuyển phòng có khóa hàng. Lý do của lần xử lý thủ công thành công được ghi audit. Checklist và phép tính quyết toán giữ nguyên. |
+| 2.4–2.5 | Quyết toán giữ quyền đăng nhập của khách. Một tài khoản có tối đa một tác vụ khóa mở. Chủ trọ phụ trách nhận nhắc ngay, sau 3 ngày và mỗi 7 ngày. Xác nhận khóa hoặc có hợp đồng mới đóng tác vụ và ẩn nhắc trên hộp thư. Đọc thông báo không làm mất tác vụ. |
+| 2.4b | Chủ trọ thấy cảnh báo trước khi khóa. Backend kiểm tra lại quyền, hợp đồng đang hiệu lực và các cảnh báo. Khóa, cập nhật tác vụ và ghi audit cùng transaction. |
+| 2.6 | Guard mặc định chặn các route ngoài danh sách trong `docs/AUTHZ_MATRIX.md`. Cho phép minh chứng cho phiếu nợ sau thanh lý thuộc chính khách. Chủ trọ duyệt trên luồng xác nhận Phase 1 với cùng phép tính, biên nhận và sổ tiền thừa. |
+| 2.7 | `GET /api/v1/move-outs/:contractId/print` kiểm quyền theo căn, trả HTML in được. Chủ trọ mở bản in từ kết quả quyết toán, danh sách hợp đồng hoặc thông báo tác vụ khóa. |
+| 2.8 | `docs/account-lock-legacy-report.sql` đếm mỗi tài khoản bị khóa một lần trong tổng và một lần ở mỗi nhóm chưa hoàn tất. |
+
+### Kiểm chứng DB
+
+- MySQL test 8.0.46 báo `@@global.time_zone=SYSTEM`, `@@session.time_zone=SYSTEM`, `@@system_time_zone=UTC`. Ảnh backend test mặc định UTC, Compose vận hành đặt `TZ=Asia/Ho_Chi_Minh`. Mốc nghiệp vụ dùng `businessDate()` với múi giờ chỉ định. Ca test đi qua 17:00 UTC, tức 00:00 ngày kế tiếp ở Việt Nam.
+- Migration 028 trên `phongtro_test` chạy down hai lần và up hai lần. Tra `information_schema` xác nhận bảng mất sau down và có lại sau up với 1 khóa chính, 2 khóa ngoại và 1 CHECK. Rollback kiểm tra số bản ghi trước khi bỏ bảng và giữ bảng nếu đã có tác vụ.
+- D16 trên seed MySQL test sạch ghi nhận **0 tài khoản** có việc còn tồn. Từng nhóm thiếu biên bản, chưa hoàn cọc và nợ sau thanh lý đều bằng 0. Kết quả chỉ đại diện dữ liệu test. Luồng tự khóa cũ thiếu dấu vết audit riêng nên truy vấn đếm mọi tài khoản khách đã khóa thỏa điều kiện, không suy đoán nguồn khóa.
+- Các ca Phase 2 mới dùng API và MySQL thật. Kiểm tra giao tranh cron với thao tác thủ công, và chèn lỗi ở bước ghi audit để chứng minh trạng thái tài khoản, tác vụ và thông báo cùng rollback.
+
+### Diff hạ tầng và fixture
+
+| File | So với commit Phase 1 đã duyệt |
+|---|---|
+| `scripts/run-test-suite.js` | +27/-8. Mỗi file integration có seed, tiến trình API, tiến trình chạy test và thư mục upload riêng. Ràng buộc URL API test vào loopback và `TEST_PORT`. |
+| `tests/kt12-tenant-incidents.integration.test.js` | +6/-1. Đo số bảng trước và sau migration 019 thay vì dùng số 39 cố định. Test vẫn phát hiện lời gọi legacy tạo sự cố truyền sai tham số. |
+| `tests/kt13-notifications.integration.test.js` | +6/-3. So sánh lõi lỗi thay cho `correlationId`, phân biệt route thiếu ID theo vai trò và dùng loại `SU_CO` cho fixture thông báo sự cố. |
+| `src/config/testDatabaseSafety.js` | Không có diff. Hai lần thử cố ý dùng sai DB đều dừng trước DDL như ghi ở trên. |
+
+### Kiểm thử hồi quy
+
+| Bộ kiểm thử | Baseline | Phase 2 |
+|---|---|---|
+| Backend unit | 301/308 đạt, 7 lỗi cũ | 302/309 đạt, cùng 7 lỗi. Kiểm tra manifest route Phase 2 đạt. |
+| Frontend test | 191/197 đạt, 5 lỗi, 1 bỏ qua | 193/199 đạt, cùng 5 lỗi và 1 bỏ qua. |
+| Frontend Vite build | Đạt | Đạt. |
+| Integration toàn bộ trên MySQL | Trước ổn định 47/113 đạt. Sau ổn định ở `3ac07b1` đạt 99/122, 23 lỗi. | Lượt toàn bộ 102/126 đạt, 24 lỗi. |
+| Integration sau khi thay kết quả các file đã chạy lại | 99/122 đạt, 23 lỗi | 104/126 đạt, 22 lỗi, tất cả đều có trong baseline đã ổn định. |
+| Integration mới của Phase 2 | Chưa có | 4/4 đạt, mọi chỉ số bất biến sau file bằng 0. |
+| Integration quyết toán có sẵn | 5/5 đạt | 5/5 đạt. Chỉ số `incidentBranches=2` xuất hiện ở cả hai lượt. |
+
+Các log cục bộ nằm trong `tmp/phase2-full-stabilized.log`, `tmp/phase2-full-final.log`, `tmp/phase2-targeted-final.log`, `tmp/phase2-regression-retest.log`, `tmp/phase2-backend-unit-final.log`, `tmp/phase2-frontend-tests.log` và `tmp/phase2-frontend-build.log`.
+
+- Lượt toàn bộ có một assertion mới lỗi vì FR-002/007 vẫn mong khóa được tài khoản đang có hợp đồng hiệu lực. Cập nhật ca này để kiểm tra cả nhánh bị chặn và nhánh khóa/mở khóa hợp lệ. Chạy lại trên MySQL cho kết quả đạt. Ca KT13 về đích thông báo sự cố cũng đạt sau sửa fixture. Số 104/126 kết hợp lượt toàn bộ và kết quả chạy lại các file liên quan.
+- KT10 vẫn phát hiện lỗi duyệt gia hạn khi có yêu cầu trả phòng xung đột. KT02 còn vấn đề thu hồi JWT cũ của chủ trọ và KT03 còn thiếu thông tin căn trong DTO chi tiết hợp đồng. Các nhóm còn lại được ghi trong `docs/integration-failures-triage.md`.
+
+### Quyết định và câu hỏi
+
+- Tác vụ lưu một bản ghi trạng thái theo tài khoản và lưu các lần tạo trong audit. Hợp đồng đã ký có trạng thái hiệu lực và chưa đến ngày kết thúc được tính vào điều kiện chặn khóa ngay cả khi ngày bắt đầu ở tương lai.
+- Chế độ giới hạn tiếp tục cho khách hoàn tất đổi mật khẩu tạm nếu tài khoản đang bị bắt buộc đổi. Khi bootstrap xong khách chỉ còn quyền theo danh sách trắng. Chưa tìm thấy luồng khiếu nại trong hệ thống.
+- D17. `ThanhVienPhong` đang lưu thông tin người ở cùng, không thấy liên kết tài khoản riêng nên chỉ áp dụng tác vụ cho tài khoản người đứng tên. Nếu sau này người ở cùng có tài khoản riêng, quyền của họ có tiếp tục theo hợp đồng khác hoặc cần xác nhận khóa riêng?
+- Trước khi chạy backend Phase 2 trên DB đang dùng, phải áp dụng migration 028. Chờ duyệt Phase 2 trước khi sang Phase 3.

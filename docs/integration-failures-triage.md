@@ -92,3 +92,21 @@ Chạy từng file trên seed sạch và kiểm tra khóa sự kiện, đích đ
 
 - KT13 HTTP recipient scope pagination unread read-all and read idempotency preserve foreign data (`tests/kt13-notifications.integration.test.js:36:1`)
 - KT13 HTTP legacy whitelist private content verified targets and expired JWT (`tests/kt13-notifications.integration.test.js:64:1`)
+
+## Baseline sau khi cô lập từng file
+
+Chạy toàn bộ commit `3ac07b1` trên MySQL 8.0.46. Các file xác thực, trả phòng và hợp đồng chạy độc lập với thao tác đổi mật khẩu của KT02. Lượt kiểm thử tập trung trước code Phase 2 đạt 9/10 ca. KT10 còn thất bại vì duyệt gia hạn có thể đi qua khi đã có yêu cầu trả phòng xung đột.
+
+| Nhóm còn lỗi ở lượt này | Ca và nguyên nhân đầu tiên quan sát được |
+|---|---|
+| Phiếu định kỳ | FR-073/079/164 và PHASE 1 AUTHZ cố xác nhận hoặc ghi thu khi phiếu còn nháp. |
+| Lịch lập phiếu | FR-151 mong cấu hình lập phiếu tháng 7 được bật sau bước thiết lập. |
+| Hồ sơ người ở cùng | FR-166 (2 ca), FR-036, UC-28 và KT11 gặp ngày vào, payload hoặc thứ tự xác thực khác kỳ vọng cũ. |
+| Xác thực và đọc hợp đồng | KT02 gặp JWT chủ trọ cũ vẫn hợp lệ sau khi đổi mật khẩu. KT03 gặp DTO chi tiết hợp đồng thiếu thông tin căn. |
+| Gia hạn | KT09 ban đầu dùng trạng thái sai cho bước duyệt. Sau sửa fixture, API hiện vẫn từ chối gói đã chọn nếu ngày kết thúc hợp đồng đổi sau khi gửi yêu cầu. KT10 phát hiện vấn đề hai yêu cầu xung đột. |
+| OCR và chỉ số | KT07 và hai ca KT08A thiếu URL OCR giả lập tương ứng trong môi trường chạy. UC-09/10 và UC-08/17/18/19/25 gặp 409 ở bước đầu về chỉ số. |
+| Thông báo | FR-159 kiểm tra khóa sự kiện nội bộ trên DTO. KT13 so sánh toàn bộ lỗi nên vướng `correlationId` ngẫu nhiên và fixture đã dùng loại TEST cho thông báo sự cố. Sau khi sửa fixture, ca về mã lỗi vẫn thấy 404 legacy của chủ trọ trả `INTERNAL_ERROR`. |
+| Sự cố | KT12 dùng số bảng cố định từ trước migration. Sau khi sửa fixture, endpoint legacy `POST /api/su-co` vẫn trả 400 vì controller truyền đối tượng tùy chọn vào tham số tệp của `mutate`. Giữ lại lỗi nghiệp vụ cho luồng sự cố. |
+| Cấu hình | Hai ca FR-200 dùng số khóa cũ và giả định payload cấu hình đều là số. |
+
+Ngoài kết quả test, runner còn đối chiếu bất biến dữ liệu sau từng file. Một số file có bất biến cũ như `incidentBranches` dù mọi test của file đạt. So sánh chúng riêng với số lượng test.
