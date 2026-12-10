@@ -155,12 +155,7 @@ async function waitUntilReady(baseUrl, server) {
   throw new Error("Integration server did not become ready within 30 seconds");
 }
 
-async function runIntegration() {
-  const databaseName = safeDatabaseName();
-  const selectedTests = testFiles(true);
-  required("TEST_NEW_ACCOUNT_PASSWORD");
-  const port = Number(process.env.TEST_PORT || 3101);
-  const baseUrl = process.env.TEST_BASE_URL || `http://127.0.0.1:${port}`;
+async function runIntegrationFile(file, databaseName, port, baseUrl) {
   const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), "qlpt-integration-"));
   const env = applyTestAuthDefaults({
     ...process.env,
@@ -187,16 +182,40 @@ async function runIntegration() {
     }
     server = spawn(process.execPath, ["src/index.js"], { cwd: root, env, stdio: "inherit" });
     await waitUntilReady(baseUrl, server);
-    const testStatus = runNodeTests(selectedTests, env, { isolateFiles: true });
+    const testStatus = runNodeTests([file], env, { isolateFiles: true });
     if (testStatus !== 0) return testStatus;
     console.log(`[INVARIANTS post-integration] name=${databaseName} host=${env.DB_HOST} port=${env.DB_PORT}`);
     const invariant = spawnSync(process.execPath, ["scripts/check-invariants.js"], { cwd: root, env, stdio: "inherit" });
     return invariant.status ?? 1;
   } finally {
-    if (server && server.exitCode === null) server.kill();
+    if (server && server.exitCode === null && server.signalCode === null) {
+      const stopped = new Promise((resolve) => server.once("close", resolve));
+      server.kill();
+      await stopped;
+    }
     createUploadContext({ root: uploadDir, mode: "test", sessionRoot: uploadDir }).removeTree(uploadDir);
+  }
+}
+
+async function runIntegration() {
+  const databaseName = safeDatabaseName();
+  const selectedTests = testFiles(true);
+  required("TEST_NEW_ACCOUNT_PASSWORD");
+  const port = Number(process.env.TEST_PORT || 3101);
+  const baseUrl = `http://127.0.0.1:${port}`;
+  if (process.env.TEST_BASE_URL && process.env.TEST_BASE_URL !== baseUrl) {
+    throw new Error("TEST_BASE_URL must point to the isolated test server on TEST_PORT");
+  }
+  let failed = false;
+  try {
+    for (const file of selectedTests) {
+      console.log(`[INTEGRATION FILE] ${file}`);
+      if (await runIntegrationFile(file, databaseName, port, baseUrl) !== 0) failed = true;
+    }
+  } finally {
     if (process.env.TEST_KEEP_DATABASE !== "true") await dropTestDatabase(databaseName);
   }
+  return failed ? 1 : 0;
 }
 
 async function main() {

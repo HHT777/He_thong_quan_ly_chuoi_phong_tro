@@ -46,6 +46,13 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 | D9 | Minh chứng chờ quá lâu | Minh chứng `CHO_XAC_NHAN` không tự hết hạn. Sau 72 giờ, theo giá trị cấu hình, chỉ gắn cờ chờ quá lâu và nhắc chủ trọ. `HET_HAN` dành cho phiên cổng thanh toán giả lập Phase 5. |
 | D10 | Giao dịch thay thế | `DA_HUY` là trạng thái cuối. Xác nhận lại sau hủy bằng một giao dịch mới liên kết tới giao dịch gốc. Giao dịch gốc giữ `DA_HUY`. |
 | D11 | Tiền thừa | Khi tiền thực nhận vượt số nợ, kể cả nợ giảm trong lúc chờ xác nhận, chỉ áp dụng tối đa số nợ. Phần dư chờ đối soát để chủ trọ chọn bù phiếu sau, hoàn hoặc từ chối. Phần chưa áp dụng không tính doanh thu và nợ không được âm. Số tiền chủ trọ nhập nhầm tiếp tục bị từ chối để nhập lại. |
+| D12 | Quyền sau thanh lý | Khi đã thanh lý và hết hợp đồng hiệu lực, khách chỉ xem chứng từ thanh lý, hoàn cọc, nợ sau thanh lý, thông báo, nộp minh chứng nợ sau thanh lý và dùng chức năng khiếu nại nếu đã có. Backend dùng danh sách route cho phép. |
+| D13 | Xác nhận khóa | Chặn khóa khi còn hợp đồng hiệu lực khác. Nếu còn biên bản chưa hoàn tất, cọc chưa hoàn, nợ sau thanh lý hoặc tiền thừa chờ đối soát, cảnh báo và yêu cầu xác nhận kèm lý do lưu audit. |
+| D14 | Lịch nhắc khóa | Nhắc ngay, sau 3 ngày rồi mỗi 7 ngày theo cấu hình môi trường. Chỉ nhắc chủ trọ phụ trách căn. Tự hủy tác vụ khi có hợp đồng hiệu lực mới. |
+| D15 | Xử lý trả ngay | Chỉ chủ trọ sở hữu căn được xử lý yêu cầu đã duyệt. Lý do ít nhất 10 ký tự và lưu audit. Dùng ngày Việt Nam, từ chối ngày quá khứ và dùng chung nghiệp vụ với job để chống xử lý lặp. |
+| D16 | Tài khoản khóa từ trước | Giữ nguyên trạng thái. Chỉ đếm tài khoản đã khóa còn biên bản, cọc hoặc nợ sau thanh lý chưa giải quyết và ghi kết quả vào PROGRESS. |
+| D17 | Người đứng tên | Luồng khóa chỉ áp dụng tài khoản người đứng tên hợp đồng. Ghi câu hỏi riêng nếu phát hiện ảnh hưởng đến tài khoản người ở cùng. |
+| D18 | Xuất chứng từ | Chủ trọ có route trả HTML in được kèm biên bản và bảng quyết toán. Giới hạn quyền theo căn. |
 
 ---
 
@@ -136,7 +143,7 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] Xác minh từng khẳng định "hiện trạng" trong `confirm.md` với code; ghi chỗ lệch
 - [x] Xác minh và dùng lại cơ chế **audit log** dùng chung đã có (ai, làm gì, bản ghi nào, trước/sau, lúc nào)
 
-### Phase 1 — Công nợ và đối soát (P0)
+### Phase 1 — Công nợ và đối soát (P0) [x]
 
 - [x] Vẽ state machine giao dịch vào `docs/payment-lifecycle.md`
 - [x] Migration: unique `KhoanThu` theo `giao_dich_id`

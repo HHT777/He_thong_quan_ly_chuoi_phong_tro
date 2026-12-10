@@ -1,15 +1,19 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  HopDong, PhongTro, YeuCau, YeuCauTraPhong, ThongBao, AuditLog,
+  HopDong, PhongTro, YeuCau, YeuCauTraPhong, ThongBao, AuditLog, TaiKhoan,
 } = require("../src/models");
 const moveOutRequestService = require("../src/services/moveOutRequest.service");
+const { businessDate, addBusinessDays } = require("../src/utils/businessDate.util");
+const today = businessDate();
+const days = (offset) => addBusinessDays(today, offset);
+const at = (offset) => new Date(`${days(offset)}T12:00:00+07:00`);
 const { integration, request, headers, login, createFreshRental } = require("./helpers/integration-api");
 
 async function createMoveOut(fresh, date, earlyReturnReason) {
   return request("/api/v1/requests", {
     method: "POST", headers: headers(fresh.tenantToken), body: JSON.stringify({
-      type: "TRA_PHONG", content: "Yêu cầu trả phòng C.1", date, earlyReturnReason,
+      type: "TRA_PHONG", contractId: fresh.contract.ma_hop_dong, content: "Yêu cầu trả phòng C.1", date, earlyReturnReason,
     }),
   });
 }
@@ -24,7 +28,7 @@ async function approveMoveOut(landlord, requestId, payload = {}) {
 test("FR-109 approval schedules move-out and due cron is locked/idempotent", async () => {
   const landlord = await login(integration.landlord);
   const fresh = await createFreshRental(landlord, "scheduled-move-out");
-  const created = await createMoveOut(fresh, "2026-12-20");
+  const created = await createMoveOut(fresh, days(31));
   assert.equal(created.response.status, 201, JSON.stringify(created.body));
   const approved = await approveMoveOut(landlord, created.body.data.ma_yeu_cau);
   assert.equal(approved.response.status, 200, JSON.stringify(approved.body));
@@ -32,21 +36,22 @@ test("FR-109 approval schedules move-out and due cron is locked/idempotent", asy
     YeuCauTraPhong.findByPk(created.body.data.ma_yeu_cau),
     PhongTro.findByPk(fresh.room.ma_phong),
   ]);
-  assert.equal(detail.ngay_tra_da_duyet, "2026-12-20");
+  assert.equal(detail.ngay_tra_da_duyet, days(31));
   assert.equal(beforeDue.trang_thai, "DANG_THUE");
   const scheduledList = await request("/api/v1/move-outs", { headers: headers(landlord) });
   assert.equal(scheduledList.response.status, 200, JSON.stringify(scheduledList.body));
   const scheduledRow = scheduledList.body.data.find((row) => row.ma_yeu_cau === created.body.data.ma_yeu_cau);
-  assert.equal(scheduledRow?.ngay_tra_da_duyet, "2026-12-20");
+  assert.equal(scheduledRow?.ngay_tra_da_duyet, days(31));
   assert.equal(scheduledRow?.tinh_trang_xu_ly, "CHO_NGAY_TRA");
   assert.equal(scheduledRow?.co_the_quyet_toan, false);
 
-  const earlyRun = await moveOutRequestService.processDueMoveOuts({ now: new Date("2026-12-19T12:00:00+07:00") });
+  await detail.update({ ngay_tra_da_duyet: today });
+  const earlyRun = await moveOutRequestService.processDueMoveOuts({ now: at(-1) });
   assert.equal(earlyRun.processed, 0);
   assert.equal((await PhongTro.findByPk(fresh.room.ma_phong)).trang_thai, "DANG_THUE");
 
-  const firstRun = await moveOutRequestService.processDueMoveOuts({ now: new Date("2026-12-20T12:00:00+07:00") });
-  const secondRun = await moveOutRequestService.processDueMoveOuts({ now: new Date("2026-12-21T12:00:00+07:00") });
+  const firstRun = await moveOutRequestService.processDueMoveOuts({ now: at(0) });
+  const secondRun = await moveOutRequestService.processDueMoveOuts({ now: at(1) });
   assert.equal(firstRun.processed, 1);
   assert.equal(secondRun.processed, 0);
   assert.equal((await PhongTro.findByPk(fresh.room.ma_phong)).trang_thai, "DANG_XU_LY_TRA_PHONG");
@@ -62,9 +67,9 @@ test("FR-109 approval schedules move-out and due cron is locked/idempotent", asy
   assert.equal(audits, 1);
 
   const missed = await createFreshRental(landlord, "missed-move-out");
-  const missedRequest = await createMoveOut(missed, "2026-12-20");
+  const missedRequest = await createMoveOut(missed, days(31));
   assert.equal((await approveMoveOut(landlord, missedRequest.body.data.ma_yeu_cau)).response.status, 200);
-  const catchUpRun = await moveOutRequestService.processDueMoveOuts({ now: new Date("2026-12-23T12:00:00+07:00") });
+  const catchUpRun = await moveOutRequestService.processDueMoveOuts({ now: at(34) });
   assert.ok(catchUpRun.processed >= 1);
   assert.equal((await PhongTro.findByPk(missed.room.ma_phong)).trang_thai, "DANG_XU_LY_TRA_PHONG");
 });
@@ -72,7 +77,7 @@ test("FR-109 approval schedules move-out and due cron is locked/idempotent", asy
 test("FR-186 landlord revokes approval, tenant is forbidden, and rollback is atomic", async () => {
   const landlord = await login(integration.landlord);
   const fresh = await createFreshRental(landlord, "revoke-move-out");
-  const created = await createMoveOut(fresh, "2027-01-20");
+  const created = await createMoveOut(fresh, days(31));
   assert.equal(created.response.status, 201, JSON.stringify(created.body));
   assert.equal((await approveMoveOut(landlord, created.body.data.ma_yeu_cau)).response.status, 200);
 
@@ -102,12 +107,15 @@ test("FR-186 landlord revokes approval, tenant is forbidden, and rollback is ato
   assert.ok(audit);
 
   const rollbackRental = await createFreshRental(landlord, "revoke-rollback");
-  const rollbackRequest = await createMoveOut(rollbackRental, "2027-02-20");
+  const rollbackRequest = await createMoveOut(rollbackRental, days(31));
   assert.equal((await approveMoveOut(landlord, rollbackRequest.body.data.ma_yeu_cau)).response.status, 200);
-  await assert.rejects(
-    moveOutRequestService.revoke(rollbackRequest.body.data.ma_yeu_cau, "Kiểm tra rollback", null),
-    (error) => error.code === "INVALID_AUDIT_LOG",
-  );
+  const actor = await TaiKhoan.findOne({ where: { ten_dang_nhap: integration.landlord.username } });
+  AuditLog.addHook("beforeCreate", "revoke-fixture-error", () => { throw new Error("Fixture audit failure"); });
+  try {
+    await assert.rejects(moveOutRequestService.revoke(rollbackRequest.body.data.ma_yeu_cau, "Kiểm tra rollback", actor.ma_tai_khoan), /Fixture audit failure/);
+  } finally {
+    AuditLog.removeHook("beforeCreate", "revoke-fixture-error");
+  }
   assert.equal((await YeuCau.findByPk(rollbackRequest.body.data.ma_yeu_cau)).trang_thai, "DA_PHE_DUYET");
   assert.equal(await ThongBao.count({ where: { ma_tai_khoan: rollbackRental.account.ma_tai_khoan, loai_thong_bao: "RUT_DUYET_TRA_PHONG" } }), 0);
 });
@@ -115,13 +123,14 @@ test("FR-186 landlord revokes approval, tenant is forbidden, and rollback is ato
 test("BR-45 requires a reason for early approval and blocks revoke after liquidation", async () => {
   const landlord = await login(integration.landlord);
   const fresh = await createFreshRental(landlord, "early-move-out");
-  const created = await createMoveOut(fresh, "2026-10-20");
+  const created = await createMoveOut(fresh, days(1), "Khách đề nghị trả sớm");
+  assert.equal(created.response.status, 201, JSON.stringify(created.body));
   const rejected = await approveMoveOut(landlord, created.body.data.ma_yeu_cau);
-  assert.equal(rejected.response.status, 422, JSON.stringify(rejected.body));
+  assert.equal(rejected.response.status, 409, JSON.stringify(rejected.body));
   assert.equal(rejected.body.error?.code, "EARLY_MOVE_OUT_REASON_REQUIRED");
   const approved = await approveMoveOut(landlord, created.body.data.ma_yeu_cau, { earlyReturnReason: "Chủ trọ chấp thuận trả sớm" });
   assert.equal(approved.response.status, 200, JSON.stringify(approved.body));
-  await HopDong.update({ trang_thai: "DA_THANH_LY", ngay_thanh_ly: "2026-10-15" }, { where: { ma_hop_dong: fresh.contract.ma_hop_dong } });
+  await HopDong.update({ trang_thai: "DA_THANH_LY", ngay_thanh_ly: today }, { where: { ma_hop_dong: fresh.contract.ma_hop_dong } });
   const blocked = await request(`/api/v1/requests/${created.body.data.ma_yeu_cau}/revoke`, {
     method: "POST", headers: headers(landlord), body: JSON.stringify({ reason: "Không hợp lệ sau thanh lý" }),
   });

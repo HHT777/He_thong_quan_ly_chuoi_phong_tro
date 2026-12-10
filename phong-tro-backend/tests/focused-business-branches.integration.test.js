@@ -80,7 +80,7 @@ test("UC-15 move-out rejects incomplete input, settles once, and preserves lifec
   await confirmedReadings(fresh);
   const requestRow = await request("/api/v1/requests", {
     method: "POST", headers: headers(fresh.tenantToken),
-    body: JSON.stringify({ type: "TRA_PHONG", content: "Focused move-out", date: new Date().toISOString(), earlyReturnReason: "Đồng ý trả sớm" }),
+    body: JSON.stringify({ type: "TRA_PHONG", contractId: fresh.contract.ma_hop_dong, content: "Focused move-out", date: moveOutRequestService.dateOnly(), earlyReturnReason: "Đồng ý trả sớm" }),
   });
   assert.equal(requestRow.response.status, 201);
   const approval = await request(`/api/v1/requests/${requestRow.body.data.ma_yeu_cau}`, {

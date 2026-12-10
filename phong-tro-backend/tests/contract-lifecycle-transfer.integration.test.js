@@ -6,6 +6,7 @@ const {
 } = require("../src/models");
 const hopDongService = require("../src/services/hopDong.service");
 const billGenerationService = require("../src/services/billGeneration.service");
+const { businessDate, addBusinessDays } = require("../src/utils/businessDate.util");
 const { integration, request, headers, login, createBaseRental, createFreshRental } = require("./helpers/integration-api");
 
 async function createTargetRoom(landlord, label) {
@@ -23,9 +24,9 @@ test("FR-042 contract creation is recorded and history respects tenant ownership
     method: "PUT", headers: headers(landlord), body: JSON.stringify({ phi_dich_vu: 150000, reason: "Thỏa thuận phí dịch vụ" }),
   });
   assert.equal(updated.response.status, 200, JSON.stringify(updated.body));
-  await HopDong.update({ trang_thai: "SAP_HET_HAN" }, { where: { ma_hop_dong: fresh.contract.ma_hop_dong } });
+  await HopDong.update({ trang_thai: "SAP_HET_HAN", ngay_ket_thuc: addBusinessDays(businessDate(), 10) }, { where: { ma_hop_dong: fresh.contract.ma_hop_dong } });
   const renewalRequest = await request("/api/v1/requests", {
-    method: "POST", headers: headers(fresh.tenantToken), body: JSON.stringify({ type: "GIA_HAN", content: "Gia hạn 6 tháng", requestedEndDate: "2028-03-30" }),
+    method: "POST", headers: headers(fresh.tenantToken), body: JSON.stringify({ type: "GIA_HAN", content: "Gia hạn 6 tháng", contractId: fresh.contract.ma_hop_dong, packageMonths: 6 }),
   });
   assert.equal(renewalRequest.response.status, 201, JSON.stringify(renewalRequest.body));
   const approved = await request(`/api/v1/requests/${renewalRequest.body.data.ma_yeu_cau}`, {
@@ -44,12 +45,15 @@ test("FR-042 contract creation is recorded and history respects tenant ownership
 test("FR-108 rejects renewal approval unless the contract is SAP_HET_HAN", async () => {
   const landlord = await login(integration.landlord);
   const fresh = await createFreshRental(landlord, "renewal-status");
+  const endDate = addBusinessDays(businessDate(), 10);
+  await HopDong.update({ trang_thai: "SAP_HET_HAN", ngay_ket_thuc: endDate }, { where: { ma_hop_dong: fresh.contract.ma_hop_dong } });
   const renewalRequest = await request("/api/v1/requests", {
     method: "POST", headers: headers(fresh.tenantToken), body: JSON.stringify({
-      type: "GIA_HAN", content: "Gia hạn 6 tháng", requestedEndDate: "2028-03-30",
+      type: "GIA_HAN", content: "Gia hạn 6 tháng", contractId: fresh.contract.ma_hop_dong, packageMonths: 6,
     }),
   });
   assert.equal(renewalRequest.response.status, 201, JSON.stringify(renewalRequest.body));
+  await HopDong.update({ trang_thai: "DANG_HIEU_LUC" }, { where: { ma_hop_dong: fresh.contract.ma_hop_dong } });
   const approved = await request(`/api/v1/requests/${renewalRequest.body.data.ma_yeu_cau}`, {
     method: "PATCH", headers: headers(landlord), body: JSON.stringify({ status: "DA_DUYET", requestedEndDate: "2035-01-01" }),
   });
@@ -59,7 +63,7 @@ test("FR-108 rejects renewal approval unless the contract is SAP_HET_HAN", async
     HopDong.findByPk(fresh.contract.ma_hop_dong),
     YeuCau.findByPk(renewalRequest.body.data.ma_yeu_cau),
   ]);
-  assert.equal(contract.ngay_ket_thuc, "2027-09-30");
+  assert.equal(contract.ngay_ket_thuc, endDate);
   assert.equal(pending.trang_thai, "CHO_XU_LY");
 });
 
@@ -92,7 +96,7 @@ test("FR-183 creates the initial meter reading atomically with the contract", as
     ngay_ghi_nhan: new Date("2026-10-31T12:00:00Z"), nguoi_ghi_nhan_id: actor.ma_tai_khoan,
     nguoi_xac_nhan_id: actor.ma_tai_khoan, ngay_xac_nhan: new Date(), da_xoa: false,
   });
-  const generated = await billGenerationService.generate("2026-10", actor.ma_tai_khoan);
+  const generated = await billGenerationService.generate("2026-11", actor.ma_tai_khoan);
   const firstBill = generated.created.find((row) => row.ma_hop_dong === contract.ma_hop_dong);
   assert.ok(firstBill, JSON.stringify(generated.skipped));
   const electricityLine = await ChiTietThanhToan.findOne({ where: { ma_thanh_toan: firstBill.ma_thanh_toan, loai_khoan: "TIEN_DIEN" } });

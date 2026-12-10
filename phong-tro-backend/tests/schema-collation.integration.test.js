@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const sequelize = require("../src/config/database");
+const { requiredSchema } = require("../src/services/schemaReadiness.service");
 
 test("schema contract: every table and foreign-key string pair uses utf8mb4_unicode_ci", async () => {
   const [tables] = await sequelize.query(`
@@ -8,7 +9,7 @@ test("schema contract: every table and foreign-key string pair uses utf8mb4_unic
     FROM INFORMATION_SCHEMA.TABLES
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'
   `);
-  assert.equal(tables.length, 37, "all documented tables must exist");
+  for (const name of requiredSchema().keys()) assert.ok(tables.some((table) => table.TABLE_NAME === name), `Missing table ${name}`);
   for (const table of tables) {
     assert.equal(table.TABLE_COLLATION, "utf8mb4_unicode_ci", `table ${table.TABLE_NAME}`);
   }

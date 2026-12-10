@@ -84,8 +84,7 @@ test("KT-02 only owner reset to password 1 restricts tenant access until changed
     body: JSON.stringify({ currentPassword: integration.landlord.password, newPassword: "Kt02Owner1234" }),
   });
   assert.equal(ownerChanged.response.status, 200);
-  assert.equal(ownerChanged.body.data.user.vai_tro, "CHU_TRO");
-  assert.equal(ownerChanged.body.data.user.mustChangePassword, false);
+  assert.equal(ownerChanged.body.data.changed, true);
   assert.equal((await request("/api/auth/profile", { headers: headers(ownerToken) })).response.status, 401);
   assert.equal((await request("/api/auth/profile", { headers: headers(ownerChanged.body.data.token) })).response.status, 200);
   assert.ok(await login({ username: integration.landlord.username, password: "Kt02Owner1234" }));

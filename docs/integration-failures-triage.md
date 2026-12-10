@@ -1,0 +1,94 @@
+# Phân loại 66 lỗi integration trước Phase 2
+
+Nguồn là baseline MySQL 8.0.46 từ snapshot `567b4b1` với 47/113 test đạt. Các nhóm phản ánh lỗi đầu tiên quan sát được. Ca lỗi tại đăng nhập cần chạy lại vì các assertion phía sau chưa được thực thi.
+
+## Phiếu fixture chưa gửi (2)
+
+Dùng phiếu định kỳ đã gửi khi kiểm tra thu tiền hoặc xác nhận. Giữ nguyên điều kiện bảo vệ trong nghiệp vụ.
+
+- FR-073/079/164 owning landlord can confirm evidence and discount own bill (`tests/authz-owner-regression.integration.test.js:41:1`)
+- PHASE 1 AUTHZ: Landlord A cannot read or modify Landlord B finance/contract resources (`tests/authz-phase1.integration.test.js:55:1`)
+
+## Kỳ và ngày của fixture (7)
+
+Đối chiếu mốc thời gian trong báo lỗi. Dùng ngày Việt Nam tương đối cho API nhận yêu cầu hoặc mô phỏng mốc cố định khi test service tính tiền. Tái hiện lại ca OCR để phân biệt điều kiện ngày với cấu hình OCR.
+
+- FR-151 enabled automatic schedule creates one July draft and disabled schedule does not run (`tests/billing-lifecycle.integration.test.js:261:1`)
+- FR-166 detail is read-only and limited to owner and proposing tenant (`tests/co-tenant-detail.integration.test.js:9:1`)
+- FR-183 creates the initial meter reading atomically with the contract (`tests/contract-lifecycle-transfer.integration.test.js:66:1`)
+- UC-28 co-tenant proposal validates, deduplicates and admits only after approval (`tests/focused-business-branches.integration.test.js:23:1`)
+- KT-07 tenant image-only OCR signed scope oldest period replacement race and owner regression (`tests/kt07-meter-submission.integration.test.js:27:1`)
+- KT-08A every owner meter route rejects cross-building access without DB audit or upload effects; own flow and evidence survive TTL (`tests/kt08a-meter-ownership.integration.test.js:49:1`)
+- KT-08A real multipart uses session storage, rejects MIME and oversized files, isolates concurrent names and preserves owner OCR manual fallback (`tests/kt08a-upload-http.integration.test.js:39:1`)
+
+## Payload, phản hồi hoặc số bảng đã đổi (9)
+
+Đối chiếu phiên bản API hiện hành. Sửa fixture và assertion nếu kỳ vọng cũ. Giữ lại ca kiểm thử nếu có dấu hiệu sai nghiệp vụ.
+
+- FR-166 approval rejects each missing identity field and succeeds when complete (`tests/co-tenant-detail.integration.test.js:47:1`)
+- FR-042 contract creation is recorded and history respects tenant ownership (`tests/contract-lifecycle-transfer.integration.test.js:16:1`)
+- FR-108 rejects renewal approval unless the contract is SAP_HET_HAN (`tests/contract-lifecycle-transfer.integration.test.js:44:1`)
+- FR-036 new tenant and contract commit together; landlord adds one co-tenant within capacity (`tests/contract-tenant-flow.integration.test.js:8:1`)
+- UC-15 move-out rejects incomplete input, settles once, and preserves lifecycle state (`tests/focused-business-branches.integration.test.js:77:1`)
+- KT-02 only owner reset to password 1 restricts tenant access until changed (`tests/kt02-password-session.integration.test.js:5:1`)
+- KT11 HTTP owner scope masked PII duplicates capacity races review decision lifecycle and optional notice (`tests/kt11-co-tenant-proposal.integration.test.js:46:1`)
+- KT12 HTTP incident scope private multipart edit cancel race migration and owner regression (`tests/kt12-tenant-incidents.integration.test.js:44:1`)
+- schema contract: every table and foreign-key string pair uses utf8mb4_unicode_ci (`tests/schema-collation.integration.test.js:5:1`)
+
+## Tài khoản fixture dùng chung (46)
+
+Seed lại cùng schema test được duyệt trước từng file. Mỗi file có tiến trình backend, tiến trình test và thư mục upload riêng. KT02 có thể đổi mật khẩu chủ trọ của fixture mà không làm hỏng file kế tiếp.
+
+- KT-03 contracts and violations are scoped to the tenant and landlord; expiring is landlord-only (`tests/kt03-contract-read.integration.test.js:16:1`)
+- KT-04 tenant deposit ownership, ledger states, child FKs, whitelist and owner regression (`tests/kt04-tenant-deposit.integration.test.js:26:1`)
+- KT09 scoped renewal packages race legacy rejection revalidation and shared-request regression (`tests/kt09-renewal-request.integration.test.js:21:1`)
+- KT10 scoped move-out dates duplicates race mutual renewal conflicts decisions revoke notices and no liquidation (`tests/kt10-move-out-request.integration.test.js:20:1`)
+- FR-023/193 management validation, soft cancellation and building guards (`tests/management-integrity.integration.test.js:6:1`)
+- FR-038 management filters bills by building and protects linked assets (`tests/management-integrity.integration.test.js:26:1`)
+- FR-193 deactivation guards each occupied room state and allows an all-empty building (`tests/management-integrity.integration.test.js:41:1`)
+- FR-038 asset deletion blocks a settlement deduction link (`tests/management-integrity.integration.test.js:57:1`)
+- FR-065/183 history API returns four persisted reading types (`tests/meter-reading-types.integration.test.js:6:1`)
+- UC-09/UC-10 real API flow: OCR preview, submit, ownership, confirm and idempotency (`tests/meter-reading.integration.test.js:27:1`)
+- FR-109 approval schedules move-out and due cron is locked/idempotent (`tests/move-out-request-lifecycle.integration.test.js:24:1`)
+- FR-186 landlord revokes approval, tenant is forbidden, and rollback is atomic (`tests/move-out-request-lifecycle.integration.test.js:72:1`)
+- BR-45 requires a reason for early approval and blocks revoke after liquidation (`tests/move-out-request-lifecycle.integration.test.js:115:1`)
+- FR-187/188 Vietnam business day controls settlement, meter month and refund at UTC month boundary (`tests/move-out-settlement.integration.test.js:68:1`)
+- FR-096/187/188 settlement context, detailed deductions, debt offset and partial refund (`tests/move-out-settlement.integration.test.js:104:1`)
+- FR-189 zero/negative settlement is idempotent and post-liquidation debt remains collectible (`tests/move-out-settlement.integration.test.js:194:1`)
+- FR-190 settlement rolls back all lifecycle state after a mid-transaction failure (`tests/move-out-settlement.integration.test.js:253:1`)
+- FR-195 transfer then move-out in the same month uses the transferred-room reading (`tests/move-out-settlement.integration.test.js:272:1`)
+- UC-13/14/16/15 request approval and move-out settlement (`tests/move-out.integration.test.js:7:1`)
+- UC-02..07 real lifecycle: account, building, room, tenant, deposit and contract (`tests/mvp-lifecycle.integration.test.js:5:1`)
+- UC-26 contract race allows only one active rental (`tests/mvp-lifecycle.integration.test.js:29:1`)
+- FR-159 reservation expiry race creates exactly one event-key notification (`tests/notification-integrity.integration.test.js:15:1`)
+- FR-159 contract expiry race uses the event key and emits one notification per recipient (`tests/notification-integrity.integration.test.js:29:1`)
+- FR-159 broadcast retry with the same maBroadcast returns sent=0 and skipped=N (`tests/notification-integrity.integration.test.js:39:1`)
+- FR-159 only the owning landlord receives reservation, contract and broadcast notifications (`tests/notification-ownership.integration.test.js:11:1`)
+- FR-065 landlord OCR preview, manual fallback, monotonic reading, audit and RBAC (`tests/ocr-landlord.integration.test.js:13:1`)
+- UC-08/17/18/19/25 operations flow and ownership (`tests/operations.integration.test.js:10:1`)
+- FIX-05 PAY-01 through PAY-21 evidence, authorization, races, rollback and cancellation on MySQL (`tests/payment-evidence.integration.test.js:42:1`)
+- FIX-05 PAY-22/23 selected debt collections preserve partial success and the third bill (`tests/payment-evidence.integration.test.js:162:1`)
+- FIX-06 TEN-PAY-12–18 tenant reads pending, confirmed and cancelled amounts after owner actions (`tests/payment-evidence.integration.test.js:192:1`)
+- FR-167 reservation changes TRONG to DA_GIU and rejects a non-empty room (`tests/reservation-lifecycle.integration.test.js:11:1`)
+- FR-168 reservation extension records its history (`tests/reservation-lifecycle.integration.test.js:18:1`)
+- FR-169 cancellation returns agreed refund and records non-refundable income (`tests/reservation-lifecycle.integration.test.js:25:1`)
+- FR-168 expiry only notifies once and keeps room and hold DA_GIU (`tests/reservation-lifecycle.integration.test.js:32:1`)
+- FR-170 valid hold converts to contract and room becomes DANG_THUE (`tests/reservation-lifecycle.integration.test.js:41:1`)
+- FR-167 concurrent reservations have one winner and one conflict (`tests/reservation-lifecycle.integration.test.js:48:1`)
+- FR-167 reservation route is landlord-only (`tests/reservation-lifecycle.integration.test.js:54:1`)
+- FR-167 reservation creation writes exactly one audit row (`tests/reservation-lifecycle.integration.test.js:62:1`)
+- FR-168/169 protected history and quote reads have validation and no writes (`tests/reservation-read.integration.test.js:17:1`)
+- FR-169 stale refund quote rolls back and concurrent cancellation has one winner (`tests/reservation-read.integration.test.js:49:1`)
+- FR-024/026 owner sees only owned rooms and opaque 404 for foreign building or room (`tests/room-owner.integration.test.js:8:1`)
+- FR-200 lists only public settings and rejects tenant or unauthenticated access (`tests/system-config-screen.integration.test.js:7:1`)
+- FR-200 every setting validates, applies without restart, resets and audits exactly once (`tests/system-config-screen.integration.test.js:32:1`)
+- UI-2a insights scopes two landlords, partitions bills, reconciles six cashflow months and enforces roles (`tests/zz-dashboard-insights.integration.test.js:13:1`)
+- BE-1 dashboard summary partitions real rooms and periodic bills by landlord (`tests/zz-dashboard-summary.integration.test.js:13:1`)
+- FR-173 overdue list and debt match dashboard across Vietnam day boundary and owners (`tests/zz-overdue-sync.integration.test.js:11:1`)
+
+## Thông báo và snapshot cần xác minh riêng (2)
+
+Chạy từng file trên seed sạch và kiểm tra khóa sự kiện, đích đã xác minh và dữ liệu thay đổi trong lúc chụp snapshot.
+
+- KT13 HTTP recipient scope pagination unread read-all and read idempotency preserve foreign data (`tests/kt13-notifications.integration.test.js:36:1`)
+- KT13 HTTP legacy whitelist private content verified targets and expired JWT (`tests/kt13-notifications.integration.test.js:64:1`)

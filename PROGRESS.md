@@ -103,3 +103,11 @@ Log integration cục bộ nằm trong `tmp/phase1-frozen-baseline.log`, `tmp/ph
 - Cách bù hiện áp dụng toàn bộ khoản dư vào một phiếu kỳ sau đã gửi của cùng khách và còn đủ số nợ. Nếu cần chia khoản dư qua nhiều phiếu, cần chốt thêm quy tắc phân bổ.
 - “Ghi nhận đã hoàn” lưu quyết định và audit sau khi chủ trọ hoàn tiền ngoài hệ thống. Luồng chuyển hoàn tiền tự động thuộc tích hợp thanh toán.
 - Database MySQL đang dùng cần áp dụng 025–027 trước khi chạy backend mới. Chưa triển khai Phase 2.
+
+## Phase 2 — Trả phòng và khóa tài khoản
+
+- Phase 1 đã được duyệt. Bù tiền thừa vẫn áp dụng toàn bộ vào một phiếu kỳ sau. Chia qua nhiều phiếu được đưa vào backlog. Ghi nhận hoàn tiền vẫn thủ công, chỉ xem xét tự động hóa ở Phase 5.
+- Nhánh `feat/phase-2-moveout-account-lock` xuất phát từ `89e3bc4`. D12–D18 đã được ghi vào `CODEX_TASK.md`.
+- Phase 1 đổi `runNodeTests(..., { isolateFiles: true })` cho integration, chạy từng file trong tiến trình Node riêng với concurrency 1 và `--test-force-exit`. KT12 và KT13 thay import không tồn tại `approvedDisposableTarget` bằng `approvedTestTarget`. Diff `git diff 4be0968..HEAD -- phong-tro-backend/src/config/testDatabaseSafety.js` không có thay đổi.
+- Bằng chứng bảo vệ: `runIntegration()` gọi `safeDatabaseName()` trước khi seed. `safeDatabaseName()` gọi `approvedTestTarget(process.env, name)` để chặn tên được bảo vệ, yêu cầu hậu tố `_test`/`_ci`, tên khớp `TEST_DB_ALLOWED_NAME` và đúng `127.0.0.1:3307`. `assertAuthorizedDatabaseTarget()` được gọi ngay trước từng `DROP` hoặc `CREATE`. Khi chạy `node scripts/run-test-suite.js integration move-out` với `TEST_DB_NAME=phong_tro_copy_ci` và allowlist trùng, runner trả `Target is a protected database name`. Với tên `phongtro_wrong_test` và allowlist `phongtro_test`, runner trả `Target must exactly match TEST_DB_ALLOWED_NAME`. Cả hai thoát mã 1 và không có dòng `[TEST DB DROP]` hoặc `[TEST DB CREATE]`.
+- Phân loại đủ 66 lỗi trong `docs/integration-failures-triage.md`. Tách seed, API và uploads theo file để loại lỗi tài khoản dùng chung. Runner chỉ chấp nhận `TEST_BASE_URL` trỏ tới API test cục bộ cùng `TEST_PORT`.

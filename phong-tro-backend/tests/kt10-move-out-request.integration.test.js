@@ -68,7 +68,7 @@ test("KT10 scoped move-out dates duplicates race mutual renewal conflicts decisi
   const early = await call(a.tenantToken, "POST", url, payload(a, 29, { earlyReturnReason: "Tenant exception" }), 201); id = early.data.ma_yeu_cau;
   const noOwnerReason = await call(ownerA, "PATCH", `${url}/${id}`, { status: "DA_PHE_DUYET" }, 409); assert.equal(noOwnerReason.error.code, "EARLY_MOVE_OUT_REASON_REQUIRED");
   await call(ownerA, "PATCH", `${url}/${id}`, { status: "DA_PHE_DUYET", earlyReturnReason: "Owner agrees exception" }, 200);
-  await HopDong.update({ ngay_ket_thuc: days(today, 20) }, { where: { ma_hop_dong: a.contract.ma_hop_dong } });
+  await HopDong.update({ ngay_ket_thuc: days(today, 20), trang_thai: "SAP_HET_HAN" }, { where: { ma_hop_dong: a.contract.ma_hop_dong } });
   const renewal = { type: "GIA_HAN", contractId: a.contract.ma_hop_dong, packageMonths: 6, content: "Renewal" };
   const blockedRenew = await call(a.tenantToken, "POST", url, renewal, 409); assert.equal(blockedRenew.error.code, "CONTRACT_REQUEST_CONFLICT");
   await call(ownerA, "POST", `${url}/${id}/revoke`, { reason: "Điều chỉnh kế hoạch" }, 200);
@@ -86,7 +86,7 @@ test("KT10 scoped move-out dates duplicates race mutual renewal conflicts decisi
   assert.equal(JSON.stringify(await TienCoc.findAll({ where: { ma_hop_dong: a.contract.ma_hop_dong }, raw: true })), depositsBefore);
   const history = await call(a.tenantToken, "GET", url, null, 200); assert.ok(history.data.some((r) => r.ly_do_xu_ly === "Hợp đồng đổi ngày"));
   // Legacy concurrent decisions: both types existed before the new guards.
-  await HopDong.update({ ngay_ket_thuc: days(today, 10) }, { where: { ma_hop_dong: c.contract.ma_hop_dong } });
+  await HopDong.update({ ngay_ket_thuc: days(today, 10), trang_thai: "SAP_HET_HAN" }, { where: { ma_hop_dong: c.contract.ma_hop_dong } });
   const waitingMove = await call(c.tenantToken, "POST", url, payload(c, 1, { earlyReturnReason: "Reason" }), 201);
   const waitingRenew = await YeuCau.create({ ma_khach_thue: c.tenant.ma_khach_thue, loai_yeu_cau: "GIA_HAN", trang_thai: "CHO_XU_LY", noi_dung: "Legacy conflict" });
   await YeuCauGiaHan.create({ ma_yeu_cau: waitingRenew.ma_yeu_cau, ma_hop_dong: c.contract.ma_hop_dong, goi_gia_han_thang: 6, ngay_ket_thuc_de_xuat: require("../src/services/contractLifecycle.service").addRenewalMonths(days(today, 10), 6) });
@@ -103,5 +103,5 @@ test("KT10 scoped move-out dates duplicates race mutual renewal conflicts decisi
   await service.processDueMoveOuts({ now: dueDay, actorId: accountA.ma_tai_khoan });
   assert.equal(await ThongBao.count({ where: { khoa_su_kien: dueKey, ma_tai_khoan: accountA.ma_tai_khoan } }), 1);
   assert.equal((await PhongTro.findByPk(c.room.ma_phong)).trang_thai, "DANG_XU_LY_TRA_PHONG");
-  assert.equal((await HopDong.findByPk(c.contract.ma_hop_dong)).trang_thai, "DANG_HIEU_LUC");
+  assert.equal((await HopDong.findByPk(c.contract.ma_hop_dong)).trang_thai, "SAP_HET_HAN");
 });
