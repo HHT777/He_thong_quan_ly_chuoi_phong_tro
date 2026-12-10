@@ -64,11 +64,12 @@ test("KT09 scoped renewal packages race legacy rejection revalidation and shared
     assert.deepEqual(f.error, n.error); assert.equal(f.error.code, "RESOURCE_NOT_FOUND");
   }
   await call(a.tenantToken, "PATCH", `${url}/${id}`, { status: "DA_PHE_DUYET" }, 403);
+  await HopDong.update({ trang_thai: "SAP_HET_HAN" }, { where: { ma_hop_dong: b.contract.ma_hop_dong } });
   await call(ownerB, "PATCH", `${url}/${requestB.data.ma_yeu_cau}`, { status: "DA_PHE_DUYET" }, 200);
   assert.equal((await HopDong.findByPk(b.contract.ma_hop_dong)).ngay_ket_thuc, addRenewalMonths(end, 6));
   const old = (await HopDong.findByPk(a.contract.ma_hop_dong)).toJSON();
   const changedEnd = addBusinessDays(end, 1);
-  await HopDong.update({ ngay_ket_thuc: changedEnd }, { where: { ma_hop_dong: a.contract.ma_hop_dong } });
+  await HopDong.update({ ngay_ket_thuc: changedEnd, trang_thai: "SAP_HET_HAN" }, { where: { ma_hop_dong: a.contract.ma_hop_dong } });
   await call(ownerA, "PATCH", `${url}/${id}`, { status: "DA_PHE_DUYET", requestedEndDate: "2099-01-01" }, 200);
   const renewed = await HopDong.findByPk(a.contract.ma_hop_dong);
   assert.equal(renewed.ngay_ket_thuc, addRenewalMonths(changedEnd, 12));
@@ -77,6 +78,7 @@ test("KT09 scoped renewal packages race legacy rejection revalidation and shared
   const history = await LichSuGiaHanHopDong.findOne({ where: { ma_hop_dong: renewed.ma_hop_dong } }); assert.equal(history.so_thang, 12); assert.equal(history.ngay_ket_thuc_cu, changedEnd);
   await call(ownerA, "PATCH", `${url}/${id}`, { status: "DA_PHE_DUYET" }, 409);
   await YeuCauGiaHan.update({ goi_gia_han_thang: null }, { where: { ma_yeu_cau: requestC.data.ma_yeu_cau } });
+  await HopDong.update({ trang_thai: "SAP_HET_HAN" }, { where: { ma_hop_dong: c.contract.ma_hop_dong } });
   const legacy = await call(ownerA, "PATCH", `${url}/${requestC.data.ma_yeu_cau}`, { status: "DA_PHE_DUYET" }, 409); assert.equal(legacy.error.code, "LEGACY_RENEWAL_PACKAGE_MISSING");
   await call(ownerA, "PATCH", `${url}/${requestC.data.ma_yeu_cau}`, { status: "TU_CHOI" }, 400);
   await call(ownerA, "PATCH", `${url}/${requestC.data.ma_yeu_cau}`, { status: "TU_CHOI", reason: "Yêu cầu cũ thiếu gói" }, 200);

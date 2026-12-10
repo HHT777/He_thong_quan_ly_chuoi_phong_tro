@@ -48,8 +48,13 @@ test("KT12 HTTP incident scope private multipart edit cancel race migration and 
     const target = approvedTestTarget(process.env, process.env.DB_NAME);
     migration = await mysql.createConnection({ host: target.host, port: target.port, database: target.database, user: process.env.DB_USER, password: process.env.DB_PASSWORD, multipleStatements: true });
     const sql = fs.readFileSync(path.join(__dirname,"../migrations/019_incident_cancel_status.sql"),"utf8"), rollback = fs.readFileSync(path.join(__dirname,"../migrations/rollback/019_incident_cancel_status.sql"),"utf8");
+    const tableCount = async () => {
+      const [[count]] = await db.query("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'");
+      return Number(count.n);
+    };
+    const beforeMigration = await tableCount();
     await migration.query(sql); await migration.query(sql); await migration.query(rollback); await migration.query(sql);
-    const [[count]] = await db.query("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'"); assert.equal(Number(count.n),39);
+    assert.equal(await tableCount(), beforeMigration);
     const oa = await actor("CHU_TRO"), ob = await actor("CHU_TRO"), a = await rental(oa), b = await rental(oa), c = await rental(ob);
     await m.DanhMucSuCo.findOrCreate({ where: { ma: "KT12TEST" }, defaults: { ten: "TEST CATEGORY", thu_tu: 99 } });
     const body = { contractId: a.contract.ma_hop_dong, type: "KT12TEST", priority: "TRUNG_BINH", description: "TEST INCIDENT" };

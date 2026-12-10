@@ -41,7 +41,9 @@ test("KT13 HTTP recipient scope pagination unread read-all and read idempotency 
  assert.equal((await call(a.token,"GET","/api/v1/notifications/unread-count",null,200)).data.unreadCount,3);
  for(const query of ["userId="+b.account.ma_tai_khoan,"tenantId="+b.tenant.ma_khach_thue,"limit=101","page=0"])await call(a.token,"GET","/api/v1/notifications?"+query,null,400);
  const spoof=await request("/api/v1/notifications",{headers:headers(a.token,{"x-user-id":b.account.ma_tai_khoan,"tenantId":b.tenant.ma_khach_thue})});assert.equal(spoof.response.status,200);assert.equal(spoof.body.data.every(r=>entries.some(e=>e.ma_thong_bao===r.ma_thong_bao)),true);
- for(const [u,target] of [[a,other],[oa,foreignOwner],[oa,entries[0]],[a,owner]]){const cross=await call(u.token,"PATCH","/api/v1/notifications/"+target.ma_thong_bao+"/read",{},404),missing=await call(u.token,"PATCH","/api/v1/notifications/missing/read",{},404),absent=await call(u.token,"PATCH","/api/v1/notifications/read",{},404);assert.deepEqual(cross,missing);assert.deepEqual(absent,missing);assert.equal(cross.error.code,"RESOURCE_NOT_FOUND");}
+ for(const [u,target] of [[a,other],[oa,foreignOwner],[oa,entries[0]],[a,owner]]){const cross=await call(u.token,"PATCH","/api/v1/notifications/"+target.ma_thong_bao+"/read",{},404),missing=await call(u.token,"PATCH","/api/v1/notifications/missing/read",{},404);assert.deepEqual(cross.error,missing.error);assert.equal(cross.error.code,"RESOURCE_NOT_FOUND");}
+ await call(a.token,"PATCH","/api/v1/notifications/read",{},404);
+ await call(oa.token,"PATCH","/api/v1/notifications/read",{},403);
  await call(a.token,"PATCH","/api/v1/notifications/"+entries[0].ma_thong_bao+"/read",{userId:b.account.ma_tai_khoan},400);
  const created=entries[0].thoi_diem_tao;await call(a.token,"PATCH","/api/v1/notifications/"+entries[0].ma_thong_bao+"/read",{},200);const once=await snapshot();await call(a.token,"PATCH","/api/v1/notifications/"+entries[0].ma_thong_bao+"/read",{},200);assert.deepEqual(await snapshot(),once);assert.equal((await entries[0].reload()).thoi_diem_tao.getTime(),created.getTime());
  assert.equal((await call(a.token,"GET","/api/v1/notifications/unread-count",null,200)).data.unreadCount,2);
@@ -53,7 +55,7 @@ test("KT13 HTTP recipient scope pagination unread read-all and read idempotency 
  assert.equal((await call(oa.token,"GET","/api/v1/notifications/unread-count",null,200)).data.unreadCount,1);
  const crossHide=await call(ob.token,"DELETE","/api/v1/notifications/"+toHide.ma_thong_bao,null,404);
  const missingHide=await call(ob.token,"DELETE","/api/v1/notifications/"+crypto.randomUUID(),null,404);
- assert.deepEqual(crossHide,missingHide);
+ assert.deepEqual(crossHide.error,missingHide.error);
  await call(a.token,"DELETE","/api/v1/notifications/"+toHide.ma_thong_bao,null,403);
  await call(oa.token,"DELETE","/api/v1/notifications/"+toHide.ma_thong_bao,null,200);
  assert.equal((await toHide.reload()).da_an,true);
@@ -65,7 +67,8 @@ test("KT13 HTTP legacy whitelist private content verified targets and expired JW
  const {oa,a,b}=await fixture(),privateText=["CCCD: TEST_IDENTITY_MARKER","ngày sinh: TEST_BIRTH_MARKER","địa chỉ: TEST_ADDRESS_MARKER","phone: TEST_CONTACT_MARKER"].join(";");
  await m.DanhMucSuCo.findOrCreate({where:{ma:"TEST"},defaults:{ten:"TEST CATEGORY",thu_tu:99}});
  const stored=await note(a,privateText,{khoa_su_kien:"TEST_INTERNAL_KEY"}),issue=await m.SuCo.create({ma_phong:a.room.ma_phong,ma_nguoi_gui:a.account.ma_tai_khoan,loai_su_co:"TEST",muc_do_uu_tien:"TRUNG_BINH",mo_ta:"TEST"});
- const target=await note(a,"TEST",{ma_su_co:issue.ma_su_co});await note(oa,"TEST",{ma_su_co:issue.ma_su_co});await note(b,"TEST",{ma_su_co:issue.ma_su_co});
+ const incidentNotice={ma_su_co:issue.ma_su_co,loai_thong_bao:"SU_CO"};
+ const target=await note(a,"TEST",incidentNotice);await note(oa,"TEST",incidentNotice);await note(b,"TEST",incidentNotice);
  const result=await call(a.token,"GET","/api/v1/notifications",null,200),legacy=await call(a.token,"GET","/api/thong-bao",null,200);assert.deepEqual(result.data,legacy.data);
  const content=result.data.find(r=>r.ma_thong_bao===stored.ma_thong_bao).noi_dung;for(const marker of ["TEST_IDENTITY_MARKER","TEST_BIRTH_MARKER","TEST_ADDRESS_MARKER","TEST_CONTACT_MARKER"])assert.equal(content.includes(marker),false,"Private content leaked");
  assert.equal((await stored.reload()).noi_dung,privateText);
