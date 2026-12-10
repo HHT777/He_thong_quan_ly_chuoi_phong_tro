@@ -18,6 +18,7 @@ const phase2Routes = new Map([
 ]);
 const phase3Routes = new Set([
   "mvp.routes.js GET /supplier-costs/:buildingId/:period",
+  "mvp.routes.js GET /supplier-costs/:buildingId/:period/electricity-suggestion",
   "mvp.routes.js GET /supplier-costs/:buildingId/:period/:type/history",
   "mvp.routes.js POST /supplier-costs/:buildingId/:period/:type",
   "mvp.routes.js PUT /supplier-costs/:buildingId/:period/:type",

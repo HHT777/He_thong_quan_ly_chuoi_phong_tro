@@ -300,6 +300,7 @@ Guard xác thực kiểm tra trạng thái theo dữ liệu hiện tại trong M
 | File | HTTP | Route | Quyền và phạm vi |
 | --- | --- | --- | --- |
 | mvp.routes.js | GET | /supplier-costs/:buildingId/:period | Chủ trọ sở hữu căn theo buildingId. |
+| mvp.routes.js | GET | /supplier-costs/:buildingId/:period/electricity-suggestion | Chỉ chủ trọ sở hữu căn. Chỉ đọc, kể cả kỳ đã khóa. |
 | mvp.routes.js | GET | /supplier-costs/:buildingId/:period/:type/history | Chủ trọ sở hữu căn theo buildingId. |
 | mvp.routes.js | POST | /supplier-costs/:buildingId/:period/:type | Chủ trọ sở hữu căn theo buildingId. |
 | mvp.routes.js | PUT | /supplier-costs/:buildingId/:period/:type | Chủ trọ sở hữu căn theo buildingId. |

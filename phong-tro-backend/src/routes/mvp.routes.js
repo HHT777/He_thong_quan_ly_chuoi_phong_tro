@@ -64,6 +64,12 @@ router.get("/supplier-costs/:buildingId/:period", landlord, async (req, res, nex
   try { return data(res, await supplierCosts.list(req.user, req.params.buildingId, req.params.period)); }
   catch (error) { next(error); }
 });
+router.get("/supplier-costs/:buildingId/:period/electricity-suggestion", landlord, async (req, res, next) => {
+  try {
+    const { buildingId, period } = req.params;
+    return data(res, await require("../services/electricitySuggestion.service").getSuggestion(req.user, buildingId, period, req.query.totalMeterKwh));
+  } catch (error) { next(error); }
+});
 router.get("/supplier-costs/:buildingId/:period/:type/history", landlord, async (req, res, next) => {
   try { return data(res, await supplierCosts.list(req.user, req.params.buildingId, req.params.period, req.params.type)); }
   catch (error) { next(error); }

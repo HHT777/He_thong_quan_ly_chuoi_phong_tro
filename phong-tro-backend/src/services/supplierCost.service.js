@@ -29,7 +29,6 @@ const decision = Joi.object({
   reason: Joi.string().trim().min(1).max(1000).required(),
 });
 const scope = (buildingId, ky, loai) => ({ ma_can: buildingId, ky, ...(loai ? { loai } : {}) });
-
 const currentVersion = (rows) => rows.find((row) => row.ban_hien_hanh === 1);
 
 function validateScope(period, type) {
@@ -93,7 +92,7 @@ async function write(user, buildingId, period, type, action, body = {}) {
     if (action !== "create" && !old) throw notFoundError();
     const before = old?.get({ plain: true });
     if (old?.ngay_tra) await assertPeriodOpen(buildingId, old.ngay_tra, transaction);
-    const { reason, duplicateDecision, version, ...input } = body;
+    const { reason, duplicateDecision, version, electricitySuggestion, ...input } = body;
     if (old && version !== old.phien_ban) throw fail(409, "SUPPLIER_VERSION_CHANGED", "Bản hiện hành đã thay đổi. Tải lại dữ liệu.");
     const note = typeof reason === "string" ? reason.trim() : "";
     if (["replace", "cancel"].includes(action) && (!note || note.length > 1000)) throw fail(422, "SUPPLIER_REASON_REQUIRED", "Nhập lý do tối đa 1000 ký tự");
@@ -112,6 +111,8 @@ async function write(user, buildingId, period, type, action, body = {}) {
     } : input;
     const values = validateValues(candidateValues, type);
     if (values.ngay_tra) await assertPeriodOpen(buildingId, values.ngay_tra, transaction);
+    const suggestion = electricitySuggestion === undefined ? null
+      : await require("./electricitySuggestion.service").verifySuggestion(user, buildingId, period, type, action, electricitySuggestion, values, transaction);
     const expenses = await candidateExpenses(buildingId, period, type, transaction);
     const matches = expenses.length && action !== "pay" ? checkDuplicates(expenses, duplicateDecision) : null;
     const same = matches?.sameExpenseIds || (action === "pay" ? expenses.filter((item) => item.thay_the_boi === old.ma_chi_phi).map((item) => item.ma_khoan_chi) : []);
@@ -121,7 +122,9 @@ async function write(user, buildingId, period, type, action, body = {}) {
     if (old) await KhoanChi.update({ thay_the_boi: null }, { where: { thay_the_boi: old.ma_chi_phi }, transaction });
     if (same.length) await KhoanChi.update({ thay_the_boi: row.ma_chi_phi }, { where: { ma_khoan_chi: same }, transaction });
     await writeAuditLog({ transaction, actorId, action: `SUPPLIER_COST_${{ create: "CREATED", replace: "VERSIONED", pay: "PAID" }[action]}`,
-      entityType: "ChiPhiNhaCungCap", entityId: row.ma_chi_phi, before, after: { ...view(row), duplicateDecision: matches },
+      entityType: "ChiPhiNhaCungCap", entityId: row.ma_chi_phi, before, after: {
+        ...view(row), duplicateDecision: matches, ...(suggestion ? { electricitySuggestion: suggestion } : {}),
+      },
       reason: note || matches?.reason });
     return view(row);
   });
