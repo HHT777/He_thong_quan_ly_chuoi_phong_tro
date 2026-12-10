@@ -1,5 +1,5 @@
 ﻿const crypto = require("crypto");
-const { Op } = require("sequelize");
+const { Op, Transaction } = require("sequelize");
 const sequelize = require("../config/database");
 const { KhachThue, HopDong, PhongTro, TaiSan, ChiSoDien, ThanhToan, ChiTietThanhToan, GiaoDichThanhToan, TienCoc, ThanhVienPhong, YeuCau, YeuCauTraPhong, BienBanTraPhong, KhoanKhauTru, ChiPhiSuCoKhachThue, ViPhamHopDong, ThongBao, GiaoDichHoanCoc } = require("../models");
 const billService = require("./khoanPhaiThu.service");
@@ -53,7 +53,9 @@ async function getContext(contractId, actorId) {
 }
 async function settle(contractId, payload, actorId, { now = new Date() } = {}) {
   const other = validateChecklist(payload);
-  return sequelize.transaction(async (transaction) => {
+  return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
+    const owned = await assertOwned(ownerUser(actorId), "contract", contractId, { transaction });
+    const tenant = await KhachThue.findByPk(owned.ma_khach_thue, { transaction, lock: transaction.LOCK.UPDATE });
     const contract = await HopDong.findByPk(contractId, { transaction, lock: transaction.LOCK.UPDATE });
     await assertOwned(ownerUser(actorId), "contract", contractId, { transaction });
     if (!contract || contract.trang_thai === "DA_THANH_LY") throw fail(409, "Hợp đồng không còn hiệu lực", "CONTRACT_NOT_ACTIVE");
@@ -112,11 +114,11 @@ async function settle(contractId, payload, actorId, { now = new Date() } = {}) {
     const before = contract.get({ plain: true }); await contract.update({ trang_thai: "DA_THANH_LY", ngay_thanh_ly: settlementDate }, { transaction });
     await contractLifecycle.recordChange({ contract, before, after: contract, reason: payload.reason || "Thanh lý", actorId, transaction, action: "LIQUIDATED" }); await room.update({ trang_thai: "TRONG" }, { transaction });
     await writeAuditLog({ transaction, actorId, action: "MOVE_OUT_SETTLED", entityType: "BienBanTraPhong", entityId: report.ma_bien_ban, after: { totalDeduction, refund, postDebt } });
-    const tenant = await KhachThue.findByPk(contract.ma_khach_thue, { transaction });
     if (tenant?.ma_tai_khoan) await require("./notification.service").createIdempotent({
       loai_thong_bao: "THANH_LY_HOP_DONG", noi_dung: "Hợp đồng đã thanh lý.",
       thoi_diem_tao: now, ma_tai_khoan: tenant.ma_tai_khoan, khoa_su_kien: `THANH_LY_HOP_DONG:${contractId}`,
     }, { transaction });
+    await require("./accountLockTask.service").createAfterSettlement(tenant, contract, report, actorId, transaction, now);
     return { report, totalDeduction, refund, postDebt, snapshot };
   });
 }

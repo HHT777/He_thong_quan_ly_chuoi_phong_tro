@@ -46,6 +46,16 @@ async function ownerInboxItem(user, row) {
 async function dto(user, row) {
   let target = null;
   const key = String(row.khoa_su_kien || "");
+  if (user.vai_tro === "CHU_TRO" && row.loai_thong_bao === "CAN_KHOA_TAI_KHOAN") {
+    const ids = /^ACCOUNT_LOCK:([0-9a-f-]{36}):([0-9a-f-]{36}):\d+$/i.exec(key);
+    if (ids) {
+      try {
+        const tenantId = await require("./accountLockTask.service").verifyTarget(user, ids[1], ids[2]);
+        const params = new URLSearchParams({ tenantId, reportId: ids[2] });
+        target = { route: `/residents-contracts/accounts?${params}`, resourceType: "tenantAccount", verified: true };
+      } catch (error) { if (![403, 404].includes(error.status)) throw error; }
+    }
+  }
   if (user.vai_tro === "CHU_TRO" && row.loai_thong_bao === "THANH_TOAN") {
     const id = /^PAYMENT_PENDING_LONG:([0-9a-f-]{36})$/i.exec(key)?.[1];
     if (id) {

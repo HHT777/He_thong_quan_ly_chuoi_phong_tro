@@ -116,6 +116,10 @@ router.post("/accounts", landlord, async (req, res, next) => {
     return data(res, await tenantAccountService.create(req.body.tenantId, req.user.ma_tai_khoan), 201);
   } catch (e) { next(e); }
 });
+router.get("/accounts/lock-tasks", landlord, async (req, res, next) => {
+  try { return data(res, await require("../services/accountLockTask.service").list(req.user)); }
+  catch (error) { next(error); }
+});
 router.patch("/accounts/:id/status", landlord, async (req, res, next) => {
   try { return data(res, await tenantAccountService.updateStatus(req.params.id, req.body.status, req.user.ma_tai_khoan)); } catch (e) { next(e); }
 });

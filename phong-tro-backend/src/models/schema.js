@@ -290,4 +290,12 @@ const ChiPhiSuCoKhachThue = sequelize.define("ChiPhiSuCoKhachThue", {
   ngay_ghi_nhan: { type: DataTypes.DATE, field: "ngayGhiNhan", allowNull: false, defaultValue: DataTypes.NOW }, ngay_khau_tru: { type: DataTypes.DATE, field: "ngayKhauTru", allowNull: true },
 }, opts("ChiPhiSuCoKhachThue"));
 
-module.exports = { TaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, TienThuaThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu };
+const TacVuKhoaTaiKhoan = sequelize.define("TacVuKhoaTaiKhoan", {
+  ma_tai_khoan: { ...ref("maTaiKhoan"), primaryKey: true },
+  ma_bien_ban: ref("maBienBan"),
+  trang_thai: { type: DataTypes.STRING(20), field: "trangThai", allowNull: false },
+  lan_nhac: { type: DataTypes.INTEGER, field: "lanNhac", allowNull: false, defaultValue: 0 },
+  ngay_nhac_tiep: { type: DataTypes.DATE, field: "ngayNhacTiep", allowNull: true },
+}, opts("TacVuKhoaTaiKhoan"));
+
+module.exports = { TaiKhoan, TacVuKhoaTaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, TienThuaThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu };

@@ -36,7 +36,7 @@ class HopDongService {
       try { khachThue = await KhachThue.create(tenantData, { transaction }); }
       catch (error) { if (error.name === "SequelizeUniqueConstraintError") throw { status: 409, code: "TENANT_IDENTITY_EXISTS", message: "Giấy tờ đã có hồ sơ — dùng hồ sơ có sẵn?" }; throw error; }
     } else {
-      khachThue = await KhachThue.findByPk(data.ma_khach_thue, { transaction });
+      khachThue = await KhachThue.findByPk(data.ma_khach_thue, { transaction, lock: transaction.LOCK.UPDATE });
       if (!khachThue) throw { status: 404, message: "Khách thuê không tồn tại" };
       await assertOwned(ownerUser(actorId), "tenant", data.ma_khach_thue, { transaction });
     }
@@ -69,6 +69,10 @@ class HopDongService {
     // Create contract
     const { khachThue: _newTenant, tien_coc: tienCoc, ngay_nhan_coc: ngayNhanCoc, chi_so_dien_ban_dau: initialElectricityReading, ...contractData } = data;
     const hopDong = await HopDong.create({ ...contractData, ma_khach_thue: khachThue.ma_khach_thue, trang_thai: "DANG_HIEU_LUC" }, { transaction });
+    const lockTasks = require("./accountLockTask.service");
+    if (khachThue.ma_tai_khoan && await lockTasks.hasActiveContract(khachThue.ma_khach_thue, transaction)) {
+      await lockTasks.close(khachThue.ma_tai_khoan, "DA_HUY", transaction);
+    }
     const start = new Date(`${hopDong.ngay_bat_dau}T00:00:00Z`);
     await ChiSoDien.create({
       ma_phong: hopDong.ma_phong,

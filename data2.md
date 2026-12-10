@@ -1557,6 +1557,19 @@ create unique index `uq_ChiSoDien_nghiepVu` on `ChiSoDien` (`maPhong`, `loaiChiS
 update `BienBanTraPhong` b left join `TienCoc` c on c.`maHopDong`=b.`maHopDong`
 set b.`laDuLieuLegacy`=true, b.`tienCocBanDau`=c.`soTienCoc`;
 
+create table `TacVuKhoaTaiKhoan` (
+  `maTaiKhoan` varchar(36) NOT NULL PRIMARY KEY,
+  `maBienBan` varchar(36) NOT NULL,
+  `trangThai` varchar(20) NOT NULL,
+  `lanNhac` int NOT NULL DEFAULT 0,
+  `ngayNhacTiep` datetime NULL,
+  CONSTRAINT `fk_TacVuKhoaTaiKhoan_account` FOREIGN KEY (`maTaiKhoan`) REFERENCES `TaiKhoan` (`maTaiKhoan`),
+  CONSTRAINT `fk_TacVuKhoaTaiKhoan_report` FOREIGN KEY (`maBienBan`) REFERENCES `BienBanTraPhong` (`maBienBan`),
+  CONSTRAINT `ck_TacVuKhoaTaiKhoan_status` CHECK (`trangThai` IN ('CHO_XAC_NHAN','DA_KHOA','DA_HUY')),
+  INDEX `ix_TacVuKhoaTaiKhoan_due` (`trangThai`, `ngayNhacTiep`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
 -- 3. KIỂM TRA TỔNG QUAN
 select 'TaiKhoan' as bang, count(*) as so_ban_ghi from `TaiKhoan`
 union all

@@ -1,0 +1,10 @@
+SET @exists = EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='TacVuKhoaTaiKhoan');
+SET @n = 0;
+SET @sql = IF(@exists, 'SELECT COUNT(*) INTO @n FROM `TacVuKhoaTaiKhoan`', 'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+SET @sql = CASE WHEN @n > 0 THEN 'SELECT ''Rollback blocked: account lock tasks exist'' AS migration_status' WHEN @exists THEN 'DROP TABLE `TacVuKhoaTaiKhoan`' ELSE 'SELECT 1' END;
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
