@@ -27,6 +27,7 @@ test("FIX-04 validates both reported An Binh payloads and keeps the date unchang
 
 test("FIX-04 expense create enforces ownership and replays an immutable audit fingerprint", async (t) => {
   const tx = { LOCK: { UPDATE: "UPDATE" } };
+  t.mock.method(require("../src/models").KhoaKy, "findOne", async () => null);
   let row, audit, creates = 0, authorised = true;
   t.mock.method(db, "transaction", async (fn) => fn(tx));
   t.mock.method(ChuTro, "findOne", async () => ({ ma_chu_tro: "owner" }));

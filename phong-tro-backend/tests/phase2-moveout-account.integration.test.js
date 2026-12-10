@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const mysql = require("mysql2/promise");
 const { approvedTestTarget } = require("../src/config/testDatabaseSafety");
-const { TaiKhoan, ChuTro, HopDong, PhongTro, YeuCau, YeuCauTraPhong, ThongBao, TacVuKhoaTaiKhoan, ThanhToan, AuditLog } = require("../src/models");
+const { TaiKhoan, ChuTro, HopDong, PhongTro, YeuCau, YeuCauTraPhong, ThongBao, TacVuKhoaTaiKhoan, ThanhToan, ChiTietThanhToan, BienBanTraPhong, AuditLog } = require("../src/models");
 const { processDueMoveOuts, startToday } = require("../src/services/moveOutRequest.service");
 const { remind } = require("../src/services/accountLockTask.service");
 const { businessDate, addBusinessDays } = require("../src/utils/businessDate.util");
@@ -146,10 +146,15 @@ test("Phase 2 settlement access, notices, scoped print and tasks, reminders and 
   assert.equal((await json(rental.tenantToken, "PATCH", `/api/v1/notifications/${notice.ma_thong_bao}/read`)).response.status, 200);
   assert.equal((await json(rental.tenantToken, "GET", "/api/auth/profile")).body.data.settledReadOnly, true);
   assert.equal(code(await json(rental.tenantToken, "POST", "/api/v1/requests", {})), "SETTLED_TENANT_READ_ONLY");
+  assert.equal(code(await json(rental.tenantToken, "POST", "/api/v1/incidents", {})), "SETTLED_TENANT_READ_ONLY");
   assert.equal(code(await json(rental.tenantToken, "GET", "/api/hop-dong")), "SETTLED_TENANT_READ_ONLY");
   const records = (await json(rental.tenantToken, "GET", "/api/v1/me/move-out-settlements")).body.data;
   assert.equal(records[0].report.ma_bien_ban, task.ma_bien_ban);
   const billId = records[0].bills[0].ma_thanh_toan;
+  const regular = await ThanhToan.create({ ma_hop_dong: rental.contract.ma_hop_dong, thang: 11, nam: 2026,
+    loai_thanh_toan: "DINH_KY", tong_phai_tra: 10000, tong_da_thanh_toan: 0, so_tien_con_no: 10000, trang_thai: "CHUA_THANH_TOAN" });
+  await ChiTietThanhToan.create({ ma_thanh_toan: regular.ma_thanh_toan, loai_khoan: "TIEN_PHONG", so_tien: 10000, dien_giai: "Fixture A2" });
+  assert.equal(code(await json(rental.tenantToken, "POST", `/api/v1/me/bills/${regular.ma_thanh_toan}/evidence`, {})), "SETTLED_TENANT_READ_ONLY");
   assert.equal(code(await json(rental.tenantToken, "POST", `/api/v1/me/bills/${randomUUID()}/evidence`, {})), "SETTLED_TENANT_READ_ONLY");
   const proof = new FormData();
   proof.set("amount", "15000");
@@ -190,6 +195,42 @@ test("Phase 2 settlement access, notices, scoped print and tasks, reminders and 
   assert.equal(await ThongBao.count({ where: { loai_thong_bao: "CAN_KHOA_TAI_KHOAN", ma_tai_khoan: actorId, da_an: false } }), 0);
   assert.equal((await AuditLog.findOne({ where: { action: "ACCOUNT_LOCKED", entity_id: task.ma_tai_khoan } })).reason, reason);
   assert.equal((await json(rental.tenantToken, "GET", "/api/v1/notifications")).response.status, 401);
+  for (const [method, route] of [
+    ["GET", "/api/v1/me/move-out-settlements"], ["POST", "/api/v1/requests"], ["GET", "/api/auth/profile"],
+  ]) assert.equal((await json(rental.tenantToken, method, route, method === "POST" ? {} : undefined)).response.status, 401);
+  const reportSql = fs.readFileSync(path.join(__dirname, "../../docs/account-lock-legacy-report.sql"), "utf8");
+  const sequelize = require("../src/config/database");
+  const [[debt]] = await sequelize.query(reportSql);
+  assert.deepEqual({ ...debt }, { affected_accounts: 1, incomplete_records: 0, pending_refunds: 0, pending_debts: 1 });
+  await createOtherContract(owner, rental);
+  assert.equal((await json(owner, "PATCH", lockPath(rental), { status: "HOAT_DONG" })).response.status, 200);
+  assert.equal((await json(rental.tenantToken, "GET", "/api/auth/profile")).response.status, 200);
+  console.log("[A1] Original tenant JWT immediately rejected after lock and accepted after eligible unlock");
+});
+
+test("D16 counts incomplete and refundable legacy settlements once per locked account", async () => {
+  const owner = await login(integration.landlord);
+  const actor = await TaiKhoan.findOne({ where: { ten_dang_nhap: integration.landlord.username } });
+  const oldIncomplete = await createFreshRental(owner, "D16 incomplete and refund");
+  const oldComplete = await createFreshRental(owner, "D16 complete control");
+  const date = businessDate();
+  for (const [rental, incomplete] of [[oldIncomplete, true], [oldComplete, false]]) {
+    await HopDong.update({ trang_thai: "DA_THANH_LY", ngay_thanh_ly: date }, { where: { ma_hop_dong: rental.contract.ma_hop_dong } });
+    await BienBanTraPhong.create({ ma_hop_dong: rental.contract.ma_hop_dong, ngay_kiem_tra: date,
+      ngay_quyet_toan: incomplete ? null : date, tinh_trang_phong: "Fixture D16", tong_khoan_khau_tru: 0,
+      so_tien_coc_duoc_hoan: incomplete ? 300000 : 0, nguoi_lap_id: actor.ma_tai_khoan, la_du_lieu_legacy: true });
+  }
+  const settlement = await json(oldIncomplete.tenantToken, "GET", "/api/v1/me/move-out-settlements");
+  assert.equal(settlement.response.status, 200);
+  assert.equal(settlement.body.data.length, 1);
+  assert.equal(Number(settlement.body.data[0].report.so_tien_coc_duoc_hoan), 300000);
+  assert.equal(Number(settlement.body.data[0].deposit.so_tien_da_hoan), 0);
+  assert.notEqual(settlement.body.data[0].report.ma_hop_dong, oldComplete.contract.ma_hop_dong);
+  await TaiKhoan.update({ trang_thai: "DA_KHOA" }, { where: {
+    ma_tai_khoan: [oldIncomplete.account.ma_tai_khoan, oldComplete.account.ma_tai_khoan],
+  } });
+  const [[totals]] = await require("../src/config/database").query(fs.readFileSync(path.join(__dirname, "../../docs/account-lock-legacy-report.sql"), "utf8"));
+  assert.deepEqual({ ...totals }, { affected_accounts: 1, incomplete_records: 1, pending_refunds: 1, pending_debts: 0 });
 });
 
 test("Phase 2 another active contract suppresses the task and cancels an existing task", async () => {

@@ -49,6 +49,8 @@ test("FIX-03 linked expense cannot be edited or cancelled and foreign owner sees
 
 test("FIX-03 each completion branch uses the same transaction for finance, incident, notification and audit", async (t) => {
   const tx = { LOCK: { UPDATE: "UPDATE" } };
+  t.mock.method(CanTro, "findByPk", async () => ({ ma_can: "owned" }));
+  t.mock.method(require("../src/models").KhoaKy, "findOne", async () => null);
   const writes = [];
   const remember = (kind) => async (value, { transaction }) => {
     assert.equal(transaction, tx);
