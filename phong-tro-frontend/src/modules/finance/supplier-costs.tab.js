@@ -1,5 +1,6 @@
 import { escapeHtml, money, openFormModal, shellPage, confirmAction } from "../../shared/components/view.js";
 import { showToast } from "../../shared/components/toast.js";
+import { openElectricitySuggestion } from "./electricity-suggestion.js";
 
 const meta = { id: "supplier-costs", route: "/finance/supplier-costs", title: "Chi phí điện/nước", tabLabel: "Chi phí điện/nước", group: "finance", order: 44, roles: ["CHU_TRO"] };
 const types = { DIEN: "Điện", NUOC: "Nước" };
@@ -81,6 +82,7 @@ export default { ...meta, async render(context) {
       slot.innerHTML = `<header><h3>Kỳ ${escape(period)}</h3><p>${locked ? "Đã khóa" : "Đang mở"}</p>
         <button type="button" class="btn btn--secondary" data-lock-action ${!locked && period >= defaultPeriod ? "disabled" : ""}>${locked ? "Mở khóa kỳ" : "Khóa kỳ"}</button></header>
         <p>Đối chiếu điện/nước chung đã ghi trong Thu – chi. Khoản ghi ở mục Khác hoặc Toàn chuỗi cần tự đối chiếu.</p>
+        <button type="button" class="btn btn--secondary" data-electricity-suggestion>Gợi ý từ chỉ số điện</button>
         <div class="table-wrap"><table><thead><tr><th>Loại</th><th>Nguồn</th><th>Số tiền</th><th>Trạng thái trả</th><th>Thao tác</th></tr></thead><tbody>
         ${Object.entries(types).map(([type, label]) => {
           const row = data.costs.find((item) => item.loai === type);
@@ -100,6 +102,13 @@ export default { ...meta, async render(context) {
           try { await context.api.post(`/v1/period-locks/${scope}/lock`, {}); await load(); }
           catch (error) { showToast(error.message, "error"); }
         }
+      };
+      let selectedSuggestion;
+      slot.querySelector("[data-electricity-suggestion]").onclick = () => {
+        openElectricitySuggestion(context.api, base, locked, (suggestion) => {
+          selectedSuggestion = suggestion;
+          slot.querySelector('[data-type="DIEN"][data-action="edit"]')?.click();
+        });
       };
       slot.querySelectorAll("[data-type]").forEach((button) => button.onclick = async () => {
         const { type, action } = button.dataset;
@@ -125,8 +134,12 @@ export default { ...meta, async render(context) {
           return;
         }
         let editModal;
+        const suggestion = type === "DIEN" ? selectedSuggestion : null;
+        selectedSuggestion = null;
+        const initial = row || { nguon: "HOA_DON_NCC", trang_thai_tra: "CHUA_TRA" };
         openFormModal({ title: row ? "Sửa chi phí điện/nước" : "Thêm chi phí điện/nước", fields: editFields(Boolean(row)),
-          initial: row || { nguon: "HOA_DON_NCC", trang_thai_tra: "CHUA_TRA" }, onOpen: ({ overlay, form: editor }) => {
+          initial: suggestion ? { ...initial, nguon: initial.nguon === "UOC_TINH" ? "HOA_DON_NCC" : initial.nguon,
+            luong: suggestion.suggestedKwh, so_tien: "" } : initial, onOpen: ({ overlay, form: editor }) => {
             editModal = overlay;
             for (const field of editFields(Boolean(row)).filter((entry) => entry.type === "number")) {
               editor.elements[field.name].step = field.step;
@@ -137,6 +150,7 @@ export default { ...meta, async render(context) {
             const payload = { ...raw, ...(row ? { version: row.phien_ban } : {}),
               ...Object.fromEntries(["luong", "don_gia", "so_tien"].map((key) => [key, raw[key] === "" ? null : Number(raw[key])])),
               ngay_hoa_don: raw.ngay_hoa_don || null, ngay_tra: raw.ngay_tra || null };
+            if (suggestion) payload.electricitySuggestion = { fingerprint: suggestion.fingerprint, totalMeterKwh: suggestion.totalMeterKwh };
             const send = (body) => row ? context.api.put(path, body) : context.api.post(path, body);
             try { await send(payload); await load(); }
             catch (error) {
