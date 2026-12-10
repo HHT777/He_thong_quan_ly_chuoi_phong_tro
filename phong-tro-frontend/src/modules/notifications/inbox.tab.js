@@ -2,7 +2,7 @@ import { shellPage, escapeHtml, date, confirmAction } from "../../shared/compone
 import { go } from "../../core/router.js";
 import { routeAllowed } from "../../core/router.js";
 import { mountInbox } from "./inbox-view.mjs";
-import { ownerIncidentTarget } from "./notification-target.mjs";
+import { ownerAccountLockTarget, ownerIncidentTarget } from "./notification-target.mjs";
 import "./inbox.css";
 
 const TYPE_LABELS = {
@@ -23,6 +23,7 @@ const TYPE_LABELS = {
   BAT_DAU_TRA_PHONG: "Trả phòng & thanh lý",
   RUT_DUYET_TRA_PHONG: "Trả phòng",
   YEU_CAU_DAT_LAI_MAT_KHAU: "Tài khoản",
+  CAN_KHOA_TAI_KHOAN: "Cần xác nhận khóa",
 };
 
 async function getAll(api, path) {
@@ -51,6 +52,7 @@ function contractLabels(contracts = []) {
 }
 
 export function notificationTarget(row, contracts, role) {
+  if (role === "CHU_TRO" && row.loai_thong_bao === "CAN_KHOA_TAI_KHOAN") return ownerAccountLockTarget(row);
   if (role === "CHU_TRO" && row.loai_thong_bao === "THANH_TOAN" && row.target?.verified === true
     && row.target.resourceType === "paymentReconciliation" && /^\/finance\/reconciliation\?paymentId=[0-9a-f-]{36}$/i.test(row.target.route)) return row.target.route;
   const moveOutRoute = row.target?.route;

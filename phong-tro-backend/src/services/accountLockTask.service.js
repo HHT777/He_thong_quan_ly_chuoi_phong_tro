@@ -1,7 +1,7 @@
 const { Op, Transaction } = require("sequelize");
 const sequelize = require("../config/database");
 const { TaiKhoan, KhachThue, HopDong, PhongTro, TienCoc, ThanhToan, BienBanTraPhong, GiaoDichThanhToan, ThongBao,
-  TienThuaThanhToan, TacVuKhoaTaiKhoan } = require("../models");
+  TienThuaThanhToan, TacVuKhoaTaiKhoan, YeuCau, YeuCauTraPhong } = require("../models");
 const { businessDate } = require("../utils/businessDate.util");
 const { assertOwned, getLandlordAccountForRoom, getOwnedBuildingIds, notFoundError } = require("./ownership.service");
 const { writeAuditLog } = require("./auditLog.service");
@@ -25,15 +25,18 @@ async function limitedTenant(tenantId) {
 async function warnings(tenantId, transaction) {
   const contracts = await HopDong.findAll({ where: { ma_khach_thue: tenantId }, attributes: ["ma_hop_dong", "trang_thai"], transaction });
   const ids = contracts.filter((row) => row.trang_thai === "DA_THANH_LY").map((row) => row.ma_hop_dong);
-  const [reports, deposits, bills] = await Promise.all([
+  const allIds = contracts.map((row) => row.ma_hop_dong);
+  const [reports, deposits, bills, approved] = await Promise.all([
     BienBanTraPhong.findAll({ where: { ma_hop_dong: ids }, transaction }),
     TienCoc.findAll({ where: { ma_hop_dong: ids }, transaction }),
-    ThanhToan.findAll({ where: { ma_hop_dong: contracts.map((row) => row.ma_hop_dong) }, attributes: ["ma_thanh_toan", "ma_hop_dong", "loai_thanh_toan", "so_tien_con_no"], transaction }),
+    ThanhToan.findAll({ where: { ma_hop_dong: allIds }, attributes: ["ma_thanh_toan", "ma_hop_dong", "loai_thanh_toan", "so_tien_con_no"], transaction }),
+    YeuCauTraPhong.findOne({ where: { ma_hop_dong: allIds.filter((id) => !ids.includes(id)) }, attributes: ["ma_yeu_cau"],
+      include: [{ model: YeuCau, as: "yeuCau", required: true, attributes: [], where: { trang_thai: "DA_PHE_DUYET" } }], transaction }),
   ]);
   const payments = await GiaoDichThanhToan.findAll({ where: { ma_thanh_toan: bills.map((row) => row.ma_thanh_toan) }, attributes: ["ma_giao_dich"], transaction });
   const surplus = await TienThuaThanhToan.count({ where: { ma_giao_dich_nguon: payments.map((row) => row.ma_giao_dich), trang_thai: "CHO_DOI_SOAT" }, transaction });
   const result = [];
-  if (ids.some((id) => !reports.some((report) => report.ma_hop_dong === id && report.ngay_quyet_toan))) result.push("Biên bản thanh lý chưa hoàn tất");
+  if (approved || ids.some((id) => !reports.some((report) => report.ma_hop_dong === id && report.ngay_quyet_toan))) result.push("Biên bản thanh lý chưa hoàn tất");
   if (reports.some((report) => Number(report.so_tien_coc_duoc_hoan) > Number(deposits.find((deposit) => deposit.ma_hop_dong === report.ma_hop_dong)?.so_tien_da_hoan || 0))) result.push("Cọc chưa được hoàn đủ");
   if (bills.some((bill) => ids.includes(bill.ma_hop_dong) && bill.loai_thanh_toan === "SAU_THANH_LY" && Number(bill.so_tien_con_no) > 0)) result.push("Còn nợ sau thanh lý");
   if (surplus) result.push("Có tiền thừa chờ đối soát");
@@ -52,6 +55,8 @@ async function createAfterSettlement(tenant, contract, report, actorId, transact
   if (!tenant?.ma_tai_khoan || await hasActiveContract(tenant.ma_khach_thue, transaction)) return;
   const account = await TaiKhoan.findByPk(tenant.ma_tai_khoan, { transaction });
   if (account?.vai_tro !== "KHACH_THUE" || account.trang_thai !== "HOAT_DONG") return;
+  const existing = await TacVuKhoaTaiKhoan.findByPk(account.ma_tai_khoan, { transaction });
+  if (existing?.trang_thai === open) return;
   const values = { ma_tai_khoan: account.ma_tai_khoan, ma_bien_ban: report.ma_bien_ban,
     trang_thai: open, lan_nhac: 0, ngay_nhac_tiep: future(now, "ACCOUNT_LOCK_FIRST_REMINDER_DAYS", 3) };
   await TacVuKhoaTaiKhoan.upsert(values, { transaction });

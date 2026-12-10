@@ -38,6 +38,8 @@ services:
       JWT_EXPIRE: ${JWT_EXPIRE:-7d}
       PORT: "3001"
       OCR_BASE_URL: http://ocr:8000
+      ACCOUNT_LOCK_FIRST_REMINDER_DAYS: ${ACCOUNT_LOCK_FIRST_REMINDER_DAYS:-3}
+      ACCOUNT_LOCK_REPEAT_REMINDER_DAYS: ${ACCOUNT_LOCK_REPEAT_REMINDER_DAYS:-7}
       UPLOAD_DIR: /app/uploads
       TZ: Asia/Ho_Chi_Minh
     ports:

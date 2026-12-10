@@ -158,6 +158,7 @@ export default listTab({ id: "tenant-accounts", route: "/residents-contracts/acc
       run: async (context, row, { reason }) => {
         try {
           await context.api.patch(`/v1/accounts/${row.ma_tai_khoan}/status`, { status: "DA_KHOA", confirmed: true, reason });
+          window.dispatchEvent(new Event("isk19:notifications-changed"));
         } catch (error) {
           if (error.details?.warnings?.length) error.message += ` (${error.details.warnings.join(" · ")})`;
           throw error;
