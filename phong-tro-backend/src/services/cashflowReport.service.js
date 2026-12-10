@@ -94,7 +94,7 @@ function buildWhere(filters = {}, now = new Date()) {
   return { receiptWhere, expenseWhere, reportDate: date, buildingId: filters.buildingId };
 }
 
-async function getCashflow(filters) {
+async function getCashflow(filters, { includeAccrual = true } = {}) {
   const { receiptWhere, expenseWhere, reportDate, buildingId } = buildWhere(filters);
   filters = normalizeFilters(filters);
   const rowLimit = filters.maxDetailRows ? filters.maxDetailRows + 1 : undefined;
@@ -173,7 +173,7 @@ async function getCashflow(filters) {
   ].filter(Boolean))];
   const buildings = buildingIds.length ? await CanTro.findAll({ where: { ma_can: { [Op.in]: buildingIds } } }) : [];
   const result = summarizeCashflow({ receipts, expenses, reports, buildings, unassignedExpenses });
-  if (rowLimit) return result;
+  if (rowLimit || !includeAccrual) return result;
   return { ...result, ...await require("./accrualReport.service").getAccrual({ ...filters, expenseWhere }) };
 }
 

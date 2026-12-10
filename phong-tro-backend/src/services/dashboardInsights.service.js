@@ -31,14 +31,14 @@ async function getDashboardInsights(requester, query = {}, now = new Date()) {
   const empty = !ids.length;
   const inScope = (column) => `${column} IN (:ids)`;
   const cashflow6m = [];
-  // Bounded seven calls, independent of the number of buildings or contracts.
+  // The existing six cashflow summaries already include the comparison month.
   for (let offset = -5; offset <= 0; offset += 1) {
     const target = monthOffset(period, offset);
-    const report = await getCashflow({ periodType: "month", periodValue: target, ownedBuildingIds, ...(buildingId ? { buildingId } : {}) });
+    const report = await getCashflow({ periodType: "month", periodValue: target, ownedBuildingIds, ...(buildingId ? { buildingId } : {}) }, { includeAccrual: false });
     cashflow6m.push({ month: target, totalRevenue: report.totalRevenue, totalExpenses: report.totalExpenses,
       profit: report.profit, unassignedExpenses: report.unassignedExpenses });
   }
-  const previous = await getCashflow({ periodType: "month", periodValue: monthOffset(period, -1), ownedBuildingIds, ...(buildingId ? { buildingId } : {}) });
+  const previous = cashflow6m[4];
   const currentRevenue = cashflow6m[5].totalRevenue;
   const revenueChangePct = previous.totalRevenue > 0
     ? Math.round(((currentRevenue - previous.totalRevenue) / previous.totalRevenue) * 10000) / 100 : null;

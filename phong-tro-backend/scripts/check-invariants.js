@@ -41,11 +41,21 @@ const checks = {
   for (const owner of owners) {
     const [buildings] = await connection.query("SELECT maCan FROM CanTro WHERE maChuTro=?", [owner.maChuTro]);
     const ownedBuildingIds = buildings.map((row) => row.maCan);
-    const report = await getCashflow({ from: "1900-01-01", to: "2100-12-31", ownedBuildingIds });
+    const report = await getCashflow({ from: "1900-01-01", to: "2100-12-31", ownedBuildingIds }, { includeAccrual: false });
     if (Math.abs(report.totalRevenue - report.totalExpenses - report.profit) > 0.001) result.reportProfitArithmetic += 1;
     const [scope] = await connection.query(
-      "SELECT COALESCE(SUM(k.soTien),0) expected FROM KhoanChi k LEFT JOIN CanTro c ON c.maCan=k.maCan WHERE k.trangThai='HIEU_LUC' AND k.ngayPhatSinh BETWEEN '1900-01-01' AND '2100-12-31' AND (k.maCan IS NULL OR c.maChuTro=?)",
-      [owner.maChuTro],
+      `SELECT COALESCE(SUM(included.amount), 0) expected FROM (
+        SELECT k.soTien amount FROM KhoanChi k LEFT JOIN CanTro c ON c.maCan=k.maCan
+        WHERE k.trangThai='HIEU_LUC' AND k.thayTheBoi IS NULL
+          AND k.ngayPhatSinh BETWEEN '1900-01-01' AND '2100-12-31'
+          AND (k.maCan IS NULL OR c.maChuTro=?)
+        UNION ALL
+        SELECT n.soTien FROM ChiPhiNhaCungCap n JOIN CanTro c ON c.maCan=n.maCan
+        WHERE c.maChuTro=? AND n.banHienHanh=1 AND n.trangThai='DA_XAC_NHAN'
+          AND n.trangThaiTra='DA_TRA' AND n.nguon <> 'UOC_TINH'
+          AND n.ngayTra BETWEEN '1900-01-01' AND '2100-12-31'
+      ) included`,
+      [owner.maChuTro, owner.maChuTro],
     );
     if (Math.abs(report.totalExpenses + report.unassignedExpenses.total - Number(scope[0].expected)) > 0.001) result.reportExpenseAllocation += 1;
   }
