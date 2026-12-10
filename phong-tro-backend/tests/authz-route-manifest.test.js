@@ -28,6 +28,7 @@ const phase3Routes = new Set([
   "mvp.routes.js POST /period-locks/:buildingId/:period/unlock",
 ]);
 const phase4Routes = new Map([
+  ["mvp.routes.js GET /notifications/:id", null],
   ["mvp.routes.js POST /me/move-out-requests/:id/withdraw", "tenant"],
   ["mvp.routes.js POST /me/move-out-requests/:id/cancellation-proposals", "tenant"],
   ["mvp.routes.js GET /move-outs/cancellation-proposals", "landlord"],
@@ -80,7 +81,7 @@ test("move-out and account lock routes are documented and role-scoped", () => {
   const matrix = fs.readFileSync(path.resolve(__dirname, "../../docs/AUTHZ_MATRIX.md"), "utf8");
   for (const [signature, role] of [...phase2Routes, ...phase4Routes]) {
     const [file, method, route] = signature.split(" ");
-    assert.equal(source.split(`router.${method.toLowerCase()}("${route}", ${role},`).length, 2, signature);
+    assert.equal(source.split(`router.${method.toLowerCase()}("${route}", ${role ? `${role},` : "async"}`).length, 2, signature);
     assert.ok(matrix.includes(`| ${file} | ${method} | ${route} |`), signature);
   }
 });

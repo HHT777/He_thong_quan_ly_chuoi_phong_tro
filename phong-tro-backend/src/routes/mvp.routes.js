@@ -663,15 +663,14 @@ router.get("/notifications", async (req, res, next) => {
   } catch (e) { next(e); }
 });
 router.get("/notifications/unread-count", async (req, res, next) => { try { return data(res, await require("../services/notification.service").unreadCount(req.user, req.query, req.body)); } catch (e) { next(e); } });
+router.get("/notifications/:id", async (req, res, next) => {
+  try { return data(res, await require("../services/notification.service").detail(req.user, req.params.id, req.query, req.body)); } catch (e) { next(e); }
+});
 router.patch("/notifications/read-all", async (req, res, next) => { try { return data(res, await require("../services/notification.service").markAllRead(req.user, req.query, req.body)); } catch (e) { next(e); } });
 router.patch("/notifications/read", tenant, async (req, res, next) => { try { return data(res, await require("../services/notification.service").markRead(req.user, undefined, req.query, req.body)); } catch (e) { next(e); } });
 router.patch("/notifications/:id/read", async (req, res, next) => {
   try {
-    if (req.user.vai_tro === "KHACH_THUE") return data(res, await require("../services/notification.service").markRead(req.user, req.params.id, req.query, req.body));
-    const row = await ThongBao.findOne({ where: { ma_thong_bao: req.params.id, ma_tai_khoan: req.user.ma_tai_khoan } });
-    if (!row) throw fail(404, "Thông báo không tồn tại");
-    await row.update({ da_doc: true });
-    return data(res, row);
+    return data(res, await require("../services/notification.service").markRead(req.user, req.params.id, req.query, req.body));
   } catch (e) { next(e); }
 });
 router.delete("/notifications/:id", landlord, async (req, res, next) => {

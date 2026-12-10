@@ -2,6 +2,7 @@ const { ThanhToan, HopDong } = require("../models");
 
 const id = "[0-9a-f-]{36}";
 const notificationRead = new RegExp(`^/api/v1/notifications/${id}/read$`, "i");
+const notificationDetail = new RegExp(`^/api/v1/notifications/${id}$`, "i");
 const evidence = new RegExp(`^/api/v1/me/bills/(${id})/evidence$`, "i");
 const readPaths = new Set([
   "/api/auth/profile", "/api/v1/me/move-out-settlements",
@@ -10,7 +11,7 @@ const readPaths = new Set([
 
 async function allowed(req, tenantId) {
   const path = req.originalUrl.split("?")[0].replace(/\/$/, "");
-  if (req.method === "GET") return readPaths.has(path);
+  if (req.method === "GET") return readPaths.has(path) || notificationDetail.test(path);
   if (req.method === "PATCH") {
     return ["/api/v1/notifications/read", "/api/v1/notifications/read-all"].includes(path) || notificationRead.test(path);
   }
