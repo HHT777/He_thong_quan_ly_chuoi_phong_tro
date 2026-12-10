@@ -409,6 +409,7 @@ router.patch("/requests/:id", landlord, async (req, res, next) => {
         if (!detail?.ngay_ket_thuc_de_xuat) throw fail(422, "Yêu cầu gia hạn thiếu ngày kết thúc đề xuất");
         const contract = await HopDong.findByPk(detail.ma_hop_dong, { transaction, lock: transaction.LOCK.UPDATE });
         if (!contract || contract.trang_thai !== "SAP_HET_HAN") throw fail(409, "Chỉ có thể gia hạn hợp đồng sắp hết hạn", "CONTRACT_NOT_EXPIRING");
+        await require("../services/requestConflict.service").assertNoConflict(contract.ma_hop_dong, "GIA_HAN", { transaction });
         if (String(detail.ngay_ket_thuc_de_xuat) <= String(contract.ngay_ket_thuc)) throw fail(422, "Ngày gia hạn phải sau ngày kết thúc hiện tại");
         const oldEndDate = contract.ngay_ket_thuc;
         const months = detail.goi_gia_han_thang == null
