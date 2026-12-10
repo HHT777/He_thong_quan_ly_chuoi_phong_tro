@@ -42,6 +42,7 @@ unique key `uq_TaiKhoan_tenDangNhap` (`tenDangNhap`),
 `vaiTro` varchar(30) not null,
 `trangThai` varchar(30) not null default 'HOAT_DONG',
 `batBuocDoiMatKhau` boolean not null default true,
+`phienHopLeTu` datetime(3) null,
 primary key (`maTaiKhoan`),
 constraint `ck_TaiKhoan_1` check (`vaiTro` in ('CHU_TRO', 'KHACH_THUE')),
 constraint `ck_TaiKhoan_2` check (`trangThai` in ('HOAT_DONG', 'DA_KHOA'))

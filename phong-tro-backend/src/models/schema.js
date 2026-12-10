@@ -14,6 +14,7 @@ const TaiKhoan = sequelize.define("TaiKhoan", {
   vai_tro: { type: DataTypes.STRING(30), field: "vaiTro", allowNull: false },
   trang_thai: { type: DataTypes.STRING(30), field: "trangThai", allowNull: false, defaultValue: "HOAT_DONG" },
   bat_buoc_doi_mat_khau: { type: DataTypes.BOOLEAN, field: "batBuocDoiMatKhau", allowNull: false, defaultValue: true },
+  phien_hop_le_tu: { type: DataTypes.DATE(3), field: "phienHopLeTu", allowNull: true },
 }, opts("TaiKhoan"));
 const ChuTro = sequelize.define("ChuTro", {
   ma_chu_tro: id("maChuTro"), ho_ten: { type: DataTypes.STRING(100), field: "hoTen", allowNull: false },

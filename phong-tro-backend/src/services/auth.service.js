@@ -32,7 +32,11 @@ class AuthService {
       passwordFingerprint: this.passwordFingerprint(account.mat_khau),
     };
     const { passwordFingerprint, ...user } = claims;
-    return { token: jwt.sign(claims, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRE }), user };
+    // JWT NumericDate supports fractions of a second. Keep milliseconds so a
+    // token issued after reopening in the same second survives the cutoff.
+    const tenantSessionCutoff = account.phien_hop_le_tu?.getTime() ?? null;
+    const iat = Math.max(Date.now(), tenantSessionCutoff ?? 0) / 1000;
+    return { token: jwt.sign({ ...claims, iat, tenantSessionCutoff }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRE }), user };
   }
 
   async changeTenantPassword(accountId, currentPassword, newPassword) {

@@ -18,13 +18,18 @@ const authMiddleware = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     if (decoded.vai_tro === "KHACH_THUE") {
       const account = await TaiKhoan.findByPk(decoded.ma_tai_khoan, {
-        attributes: ["ma_tai_khoan", "ten_dang_nhap", "vai_tro", "trang_thai", "bat_buoc_doi_mat_khau", "mat_khau"],
+        attributes: ["ma_tai_khoan", "ten_dang_nhap", "vai_tro", "trang_thai", "bat_buoc_doi_mat_khau", "mat_khau", "phien_hop_le_tu"],
         include: [{ model: KhachThue, as: "khachThue", attributes: ["ma_khach_thue"], required: false }],
       });
       const tenantId = account?.khachThue?.ma_khach_thue;
+      const cutoff = account?.phien_hop_le_tu?.getTime();
+      const issuedAt = Math.round(decoded.iat * 1000);
+      const revoked = cutoff != null && (!Number.isFinite(issuedAt) || issuedAt < cutoff
+        || (issuedAt === cutoff && decoded.tenantSessionCutoff !== cutoff));
       if (!account || account.trang_thai !== "HOAT_DONG" || account.vai_tro !== "KHACH_THUE"
         || !tenantId || String(tenantId) !== String(decoded.ma_khach_thue)
-        || !decoded.passwordFingerprint || decoded.passwordFingerprint !== authService.passwordFingerprint(account.mat_khau)) {
+        || !decoded.passwordFingerprint || decoded.passwordFingerprint !== authService.passwordFingerprint(account.mat_khau)
+        || revoked) {
         return res.status(401).json({ success: false, message: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn" });
       }
       const settledReadOnly = await limitedTenant(tenantId);
