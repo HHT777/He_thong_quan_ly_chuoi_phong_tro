@@ -69,7 +69,7 @@ class AuthController {
 
       res.json({
         success: true,
-        data: req.user.settledReadOnly ? { ...profile, settledReadOnly: true, mustChangePassword: false, bat_buoc_doi_mat_khau: false } : profile,
+        data: req.user.settledReadOnly ? { ...profile, settledReadOnly: true } : profile,
         message: "Lấy thông tin tài khoản thành công",
       });
     } catch (error) {

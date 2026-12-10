@@ -40,8 +40,8 @@ test("CT-010 status and reset routes use guarded tenant account operations", () 
   const route = source("routes/mvp.routes.js");
   assert.match(accountService, /async function requireTenantAccount/);
   assert.match(accountService, /assertTenantRole\(account\)/);
-  assert.match(accountService, /where: \{ ma_tai_khoan: account\.ma_tai_khoan \}/);
+  assert.match(accountService, /where: \{ ma_tai_khoan: accountId \}/);
   assert.match(accountService, /status === "HOAT_DONG".*requireRentalEligibility/);
-  assert.match(route, /tenantAccountService\.updateStatus\(req\.params\.id, req\.body\.status, req\.user\.ma_tai_khoan\)/);
+  assert.match(route, /tenantAccountService\.updateStatus\(req\.params\.id, req\.body\.status, req\.user\.ma_tai_khoan, req\.body\)/);
   assert.match(route, /tenantAccountService\.resetPassword\(req\.body\.tenantId, req\.user\.ma_tai_khoan\)/);
 });

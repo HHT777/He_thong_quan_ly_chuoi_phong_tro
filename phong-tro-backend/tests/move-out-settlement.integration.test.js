@@ -228,7 +228,7 @@ test("FR-189 zero/negative settlement is idempotent and post-liquidation debt re
   assert.equal(Number(negative.body.data.refund), 0);
   const postBills = await ThanhToan.findAll({ where: { ma_hop_dong: negativeRental.contract.ma_hop_dong, loai_thanh_toan: "SAU_THANH_LY" } });
   assert.equal(postBills.length, 1);
-  assert.equal((await TaiKhoan.findByPk(negativeRental.account.ma_tai_khoan)).trang_thai, "DA_KHOA");
+  assert.equal((await TaiKhoan.findByPk(negativeRental.account.ma_tai_khoan)).trang_thai, "HOAT_DONG");
 
   const debt = await request("/api/v1/debt", { headers: headers(landlord) });
   assert.equal(debt.response.status, 200);

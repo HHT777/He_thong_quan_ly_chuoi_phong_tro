@@ -38,10 +38,11 @@ test("CT-004 settlement coordinates every lifecycle write in one transaction", (
     "ThanhVienPhong.update",
     "contract.update",
     "room.update",
-    "TaiKhoan.update",
+    "createAfterSettlement",
     "createIdempotent",
   ]) assert.match(service, new RegExp(operation.replace(".", "\\.")), operation);
   assert.match(route, /moveOutService\.settle/);
+  assert.doesNotMatch(service, /TaiKhoan\.update/);
   assert.doesNotMatch(route, /BienBanTraPhong\.create/);
 });
 

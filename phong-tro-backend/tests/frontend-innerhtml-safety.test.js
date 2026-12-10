@@ -78,7 +78,7 @@ const reviewedExceptions = new Map([
   ["finance/bills-v2.js:420", "Building select emits static selected attributes and escaped names"],
   ["finance/debts.tab.js:138", "selectedRows.length is an array count"],
   ["finance/debts.tab.js:206", "today() returns a fixed YYYY-MM-DD string"],
-  ["operations/move-outs.tab.js:80", "rows.length is an array count"],
+  ["operations/move-outs.tab.js:82", "rows.length is an array count"],
   ["residents-contracts/co-tenants.tab.js:50", "Request selection emits static labels and pending.length is a count"],
   ["residents-contracts/co-tenants.tab.js:51", "Request selection emits static markup and labels"],
   ["residents-contracts/co-tenants.tab.js:84", "Missing fields condition emits only a static disabled attribute"],

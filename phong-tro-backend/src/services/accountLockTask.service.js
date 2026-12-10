@@ -1,6 +1,6 @@
 const { Op, Transaction } = require("sequelize");
 const sequelize = require("../config/database");
-const { TaiKhoan, KhachThue, HopDong, PhongTro, TienCoc, ThanhToan, BienBanTraPhong, GiaoDichThanhToan,
+const { TaiKhoan, KhachThue, HopDong, PhongTro, TienCoc, ThanhToan, BienBanTraPhong, GiaoDichThanhToan, ThongBao,
   TienThuaThanhToan, TacVuKhoaTaiKhoan } = require("../models");
 const { businessDate } = require("../utils/businessDate.util");
 const { assertOwned, getLandlordAccountForRoom, getOwnedBuildingIds, notFoundError } = require("./ownership.service");
@@ -60,8 +60,12 @@ async function createAfterSettlement(tenant, contract, report, actorId, transact
 }
 
 async function close(accountId, state, transaction) {
-  if (accountId) await TacVuKhoaTaiKhoan.update({ trang_thai: state, ngay_nhac_tiep: null },
+  if (!accountId) return;
+  const [changed] = await TacVuKhoaTaiKhoan.update({ trang_thai: state, ngay_nhac_tiep: null },
     { where: { ma_tai_khoan: accountId, trang_thai: open }, transaction });
+  if (changed) await ThongBao.update({ da_an: true }, { where: {
+    loai_thong_bao: "CAN_KHOA_TAI_KHOAN", khoa_su_kien: { [Op.like]: `ACCOUNT_LOCK:${accountId}:%` },
+  }, transaction });
 }
 
 async function list(user) {

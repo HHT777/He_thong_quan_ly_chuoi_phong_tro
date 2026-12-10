@@ -286,6 +286,7 @@ Danh sách trắng của khách đã thanh lý và hết hợp đồng hiệu l�
 | HTTP | Đường dẫn | Giới hạn dữ liệu |
 | --- | --- | --- |
 | GET | /api/auth/profile | Hồ sơ phiên của chính tài khoản, dùng để mở giao diện giới hạn |
+| PATCH | /api/v1/account/password | Chỉ hoàn tất khôi phục phiên khi tài khoản đang bị bắt buộc đổi mật khẩu tạm |
 | GET | /api/v1/me/move-out-settlements | Biên bản, chi tiết quyết toán, hoàn cọc và công nợ sau thanh lý của khách đứng tên |
 | POST | /api/v1/me/bills/:id/evidence | Minh chứng cho khoản SAU_THANH_LY của hợp đồng DA_THANH_LY đứng tên khách |
 | GET | /api/v1/notifications, /api/v1/notifications/unread-count | Thông báo của chính tài khoản |
