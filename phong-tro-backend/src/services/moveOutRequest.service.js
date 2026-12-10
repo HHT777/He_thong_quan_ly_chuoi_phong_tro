@@ -135,6 +135,7 @@ async function revoke(requestId, reasonValue, actorId) {
     const room = await PhongTro.findByPk(contract.ma_phong, { transaction, lock: transaction.LOCK.UPDATE });
     const before = request.get({ plain: true });
     await request.update({ trang_thai: "DA_RUT", ly_do_xu_ly: reason, ngay_rut_duyet: new Date(), nguoi_xu_ly_id: actorId }, { transaction });
+    await require("./moveOutCancellation.service").expireOpen(request, actorId, "Đề nghị hết hiệu lực vì yêu cầu đã được rút duyệt.", transaction);
     if (room && room.trang_thai !== "DANG_THUE") await room.update({ trang_thai: "DANG_THUE" }, { transaction });
     const tenant = await KhachThue.findByPk(request.ma_khach_thue, { transaction });
     if (tenant?.ma_tai_khoan) {
@@ -158,6 +159,7 @@ async function processOneDueRequest(requestId, today, actorId, now, manual = nul
     if (manual) await assertOwned({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId }, "request", requestId, { transaction });
     const request = await YeuCau.findByPk(requestId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!request || request.loai_yeu_cau !== "TRA_PHONG" || request.trang_thai !== "DA_PHE_DUYET") {
+      if (manual && request?.trang_thai === "DA_RUT") throw fail(409, "Yêu cầu đã được rút hoặc hủy.", "MOVE_OUT_REQUEST_CANCELLED");
       if (manual) throw fail(409, "Yêu cầu trả phòng phải được duyệt", "MOVE_OUT_NOT_APPROVED");
       return false;
     }
@@ -179,6 +181,8 @@ async function processOneDueRequest(requestId, today, actorId, now, manual = nul
     const previousDate = detail.ngay_tra_da_duyet;
     if (manual) await detail.update({ ngay_tra_da_duyet: today }, { transaction });
     await room.update({ trang_thai: "DANG_XU_LY_TRA_PHONG" }, { transaction });
+    const ownerId = await getLandlordAccountForRoom(contract.ma_phong, transaction);
+    await require("./moveOutCancellation.service").expireOpen(request, ownerId, "Đề nghị hết hiệu lực vì phòng đã vào xử lý trả phòng.", transaction);
     const tenant = await KhachThue.findByPk(request.ma_khach_thue, { transaction });
     if (tenant?.ma_tai_khoan) {
       await require("./notification.service").createIdempotent({
@@ -188,7 +192,6 @@ async function processOneDueRequest(requestId, today, actorId, now, manual = nul
         khoa_su_kien: `BAT_DAU_TRA_PHONG:${request.ma_yeu_cau}:${detail.ngay_tra_da_duyet}`,
       }, { transaction });
     }
-    const ownerId = await getLandlordAccountForRoom(contract.ma_phong, transaction);
     if (ownerId) await require("./notification.service").createIdempotent({
       loai_thong_bao: "BAT_DAU_TRA_PHONG", noi_dung: "Phòng đã đến ngày trả được duyệt. Mở quyết toán để thanh lý hợp đồng.",
       thoi_diem_tao: now, ma_tai_khoan: ownerId,
@@ -219,6 +222,7 @@ async function processDueMoveOuts({ now = new Date(), actorId } = {}) {
   if (!systemActor) throw fail(409, "Không có tài khoản chủ trọ cho tác vụ", "CRON_ACTOR_NOT_FOUND");
   const due = await YeuCauTraPhong.findAll({
     where: { ngay_tra_da_duyet: { [Op.lte]: today } }, attributes: ["ma_yeu_cau"], order: [["ngay_tra_da_duyet", "ASC"]],
+    include: [{ model: YeuCau, as: "yeuCau", required: true, attributes: [], where: { trang_thai: "DA_PHE_DUYET" } }],
   });
   let processed = 0;
   for (const detail of due) {

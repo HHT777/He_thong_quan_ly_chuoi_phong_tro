@@ -142,4 +142,16 @@ async function attachTenantHistory(requests) {
   });
 }
 
-module.exports = { withdraw, propose, decide, listOwner, attachTenantHistory };
+async function expireOpen(request, actorId, reason, transaction) {
+  const proposal = await DeNghiHuyTraPhong.findOne({ where: { ma_yeu_cau: request.ma_yeu_cau, dang_mo: 1 }, transaction, lock: transaction.LOCK.UPDATE });
+  if (!proposal) return;
+  await proposal.update({ trang_thai: "HET_HIEU_LUC", dang_mo: null, ngay_xu_ly: new Date(), nguoi_xu_ly_id: actorId, ly_do_xu_ly: reason }, { transaction });
+  const tenant = await KhachThue.findByPk(request.ma_khach_thue, { transaction });
+  for (const accountId of new Set([tenant?.ma_tai_khoan, actorId])) {
+    await notify(accountId, "KET_QUA_HUY_TRA_PHONG", proposal.ma_de_nghi, reason, transaction);
+  }
+  await writeAuditLog({ transaction, actorId, action: "MOVE_OUT_CANCELLATION_EXPIRED", entityType: "DeNghiHuyTraPhong",
+    entityId: proposal.ma_de_nghi, after: { requestId: request.ma_yeu_cau }, reason });
+}
+
+module.exports = { withdraw, propose, decide, listOwner, attachTenantHistory, expireOpen };
