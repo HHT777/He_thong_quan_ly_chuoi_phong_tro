@@ -6,12 +6,16 @@ const billService = require("./khoanPhaiThu.service");
 const { writeAuditLog } = require("./auditLog.service");
 const { buildSnapshot } = require("./receiptSnapshot.service");
 const { assertOwned, notFoundError } = require("./ownership.service");
+const { businessDate } = require("../utils/businessDate.util");
+const { assertPeriodOpen } = require("./periodLock.service");
 const ownerUser = (actorId) => ({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId });
 
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 function deterministicUuid(value) { const hex = crypto.createHash("sha256").update(value).digest("hex").slice(0, 32).split(""); hex[12] = "4"; hex[16] = ((parseInt(hex[16], 16) & 3) | 8).toString(16); return `${hex.slice(0, 8).join("")}-${hex.slice(8, 12).join("")}-${hex.slice(12, 16).join("")}-${hex.slice(16, 20).join("")}-${hex.slice(20).join("")}`; }
 
 async function recordConfirmedCash({ bill, amount, payment, paymentId, buildingId, recordedAt, note, replacesPaymentId }, transaction) {
+  const receiptDate = businessDate(recordedAt);
+  if (amount > 0) await assertPeriodOpen(buildingId, receiptDate, transaction);
   const values = { so_tien: amount, trang_thai_xac_nhan: "DA_XAC_NHAN", thoi_diem_xac_nhan: new Date() };
   if (payment) await payment.update(values, { transaction });
   else payment = await GiaoDichThanhToan.create({
@@ -20,7 +24,7 @@ async function recordConfirmedCash({ bill, amount, payment, paymentId, buildingI
     ...(replacesPaymentId ? { ma_giao_dich_goc: replacesPaymentId } : {}),
   }, { transaction });
   if (amount > 0) await KhoanThu.create({
-    loai_khoan_thu: "THANH_TOAN", so_tien: amount, ngay_ghi_nhan: recordedAt,
+    loai_khoan_thu: "THANH_TOAN", so_tien: amount, ngay_ghi_nhan: receiptDate,
     ghi_chu: note, trang_thai_ghi_nhan: "HIEU_LUC", ma_giao_dich_thanh_toan: payment.ma_giao_dich,
     ma_can: buildingId, ...await buildSnapshot(bill, amount, transaction),
   }, { transaction });
@@ -207,6 +211,7 @@ async function cancel(paymentId, reason, actorId) {
     if (payment.trang_thai_xac_nhan === "DA_HUY") throw fail(409, "Lần thu đã bị hủy", "PAYMENT_ALREADY_CANCELLED");
     if (payment.trang_thai_xac_nhan !== "DA_XAC_NHAN") throw fail(409, "Chỉ được hủy lần thu đã xác nhận", "PAYMENT_NOT_CONFIRMED");
     const receipt = await KhoanThu.findOne({ where: { ma_giao_dich_thanh_toan: paymentId }, transaction, lock: transaction.LOCK.UPDATE }); const now = new Date();
+    if (receipt?.trang_thai_ghi_nhan === "HIEU_LUC") await assertPeriodOpen(receipt.ma_can, receipt.ngay_ghi_nhan, transaction);
     await payment.update({ trang_thai_xac_nhan: "DA_HUY", ly_do_huy: reason, ngay_huy: now, nguoi_huy_id: actorId }, { transaction });
     if (receipt?.trang_thai_ghi_nhan === "HIEU_LUC") await receipt.update({ trang_thai_ghi_nhan: "DA_HUY", ly_do_huy: reason, ngay_huy: now }, { transaction });
     const appliedSurplus = await TienThuaThanhToan.findOne({ where: { ma_giao_dich_bu: paymentId }, transaction, lock: transaction.LOCK.UPDATE });

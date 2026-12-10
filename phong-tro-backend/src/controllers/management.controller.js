@@ -7,6 +7,7 @@ const { writeAuditLog } = require("../services/auditLog.service");
 const { getOwnedBuildingIds, assertOwned } = require("../services/ownership.service");
 const { Op } = require("sequelize");
 const { isDuplicate } = require("../services/notification.service");
+const { assertPeriodOpen } = require("../services/periodLock.service");
 
 function notFound(message) {
   return { status: 404, message };
@@ -36,6 +37,16 @@ async function validateExpenseScope(value, user, transaction) {
 async function assertExpenseAccess(user, row, transaction) {
   if (row.ma_can || row.ma_su_co) await assertOwned(user, "expense", row.ma_khoan_chi, { transaction });
   else await requireSingleOwnerChain(user, transaction);
+}
+
+async function assertExpensePeriodsOpen(user, entries, transaction) {
+  const checks = [];
+  for (const row of entries) {
+    const buildingIds = row.ma_can ? [row.ma_can] : await getOwnedBuildingIds(user, transaction);
+    for (const buildingId of buildingIds) checks.push([buildingId, row.ngay_phat_sinh]);
+  }
+  checks.sort(([a], [b]) => a.localeCompare(b));
+  for (const [buildingId, date] of checks) await assertPeriodOpen(buildingId, date, transaction);
 }
 
 function expenseRequestId(actorId, key) {
@@ -251,6 +262,7 @@ class ManagementController {
       try {
         created = await sequelize.transaction(async (transaction) => {
           const scoped = await validateExpenseScope(value, req.user, transaction);
+          await assertExpensePeriodsOpen(req.user, [scoped], transaction);
           const row = await KhoanChi.create({ ...scoped, ...(id ? { ma_khoan_chi: id } : {}), trang_thai: "HIEU_LUC" }, { transaction });
           await writeAuditLog({
             transaction, actorId: req.user.ma_tai_khoan, action: "EXPENSE_CREATED", entityType: "KhoanChi",
@@ -282,6 +294,7 @@ class ManagementController {
         const row = await lockManualExpense(req, transaction);
         const before = row.get({ plain: true });
         const merged = await validateExpenseScope({ ...before, ...patch }, req.user, transaction);
+        await assertExpensePeriodsOpen(req.user, [before, merged], transaction);
         await row.update({ ...patch, ma_can: merged.ma_can }, { transaction });
         await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "EXPENSE_UPDATED", entityType: "KhoanChi", entityId: row.ma_khoan_chi, before, after: row });
         return row;
@@ -303,6 +316,7 @@ class ManagementController {
       await sequelize.transaction(async (transaction) => {
         const item = await lockManualExpense(req, transaction);
         const before = item.get({ plain: true });
+        await assertExpensePeriodsOpen(req.user, [before], transaction);
         await item.update({ trang_thai: "DA_HUY", ly_do_huy: reason, ngay_huy: new Date(), nguoi_huy_id: req.user.ma_tai_khoan }, { transaction });
         await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "EXPENSE_CANCELLED", entityType: "KhoanChi", entityId: item.ma_khoan_chi, before, after: item, reason });
       });

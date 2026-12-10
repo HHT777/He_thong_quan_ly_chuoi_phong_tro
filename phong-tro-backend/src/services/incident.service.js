@@ -174,10 +174,12 @@ async function createFinancialBranch(incident, payload, transaction) {
   if (payload.responsible === "CHU_TRO") {
     const room = await PhongTro.findByPk(incident.ma_phong, { transaction, lock: transaction.LOCK.UPDATE });
     if (!room) throw fail(404, "Phòng của sự cố không tồn tại", "INCIDENT_ROOM_NOT_FOUND");
+    const expenseDate = require("../utils/businessDate.util").businessDate();
+    await require("./periodLock.service").assertPeriodOpen(room.ma_can, expenseDate, transaction);
     return KhoanChi.create({
       loai_khoan_chi: "SUA_CHUA",
       so_tien: cost,
-      ngay_phat_sinh: dateOnly(),
+      ngay_phat_sinh: expenseDate,
       pham_vi: "CAN_TRO",
       ghi_chu: payload.note,
       ma_can: room.ma_can,

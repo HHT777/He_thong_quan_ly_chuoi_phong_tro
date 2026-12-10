@@ -102,7 +102,11 @@ async function cancel(id, payload, actorId, user) {
     const room = await PhongTro.findByPk(reservation.ma_phong, { transaction, lock: transaction.LOCK.UPDATE });
     const refund = amounts.refundAmount;
     const retained = amounts.nonRefundAmount;
-    if (cents(retained) > 0n) await KhoanThu.create({ loai_khoan_thu: "GIU_PHONG_KHONG_HOAN", so_tien: retained, ngay_ghi_nhan: new Date(), ghi_chu: `Hủy giữ phòng: ${reason}`, trang_thai_ghi_nhan: "HIEU_LUC", ma_can: room.ma_can }, { transaction });
+    if (cents(retained) > 0n) {
+      const date = require("../utils/businessDate.util").businessDate();
+      await require("./periodLock.service").assertPeriodOpen(room.ma_can, date, transaction);
+      await KhoanThu.create({ loai_khoan_thu: "GIU_PHONG_KHONG_HOAN", so_tien: retained, ngay_ghi_nhan: date, ghi_chu: `Hủy giữ phòng: ${reason}`, trang_thai_ghi_nhan: "HIEU_LUC", ma_can: room.ma_can }, { transaction });
+    }
     await reservation.update({ trang_thai: "DA_HUY", so_tien_hoan: refund, ly_do_huy: reason, ngay_huy: new Date(), nguoi_thuc_hien_id: actorId }, { transaction });
     await room.update({ trang_thai: "TRONG" }, { transaction });
     await writeAuditLog({ transaction, actorId, action: "ROOM_RESERVATION_CANCELLED", entityType: "DatGiuPhong", entityId: id, after: { refund, retained }, reason });
