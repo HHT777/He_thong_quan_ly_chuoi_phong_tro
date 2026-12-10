@@ -1,4 +1,6 @@
-require("dotenv").config();
+const mode = process.argv[2];
+if (require.main === module && mode === "unit") require("./unit-test-isolation");
+else if (require.main === module && mode === "integration") require("dotenv").config();
 
 const fs = require("node:fs");
 const os = require("node:os");
@@ -13,7 +15,6 @@ const { createUploadContext } = require("../src/config/uploadFilesystem");
 
 const root = path.resolve(__dirname, "..");
 const testsDir = path.join(root, "tests");
-const mode = process.argv[2];
 
 function testFiles(integration, filter = process.argv[3]) {
   const excluded = filter?.startsWith("!") ? filter.slice(1) : null;

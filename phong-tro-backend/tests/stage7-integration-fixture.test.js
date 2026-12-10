@@ -20,7 +20,7 @@ test("CT-016 main test command includes regression and integration suites", () =
   const pkg = JSON.parse(read("package.json"));
   assert.match(pkg.scripts.test, /test:unit/);
   assert.match(pkg.scripts.test, /test:integration/);
-  assert.equal(pkg.scripts["test:unit"], "node scripts/run-test-suite.js unit");
+  assert.equal(pkg.scripts["test:unit"], "node --require ./scripts/unit-test-isolation.js scripts/run-test-suite.js unit");
   assert.equal(pkg.scripts["test:integration"], "node scripts/run-test-suite.js integration");
 });
 
