@@ -14,6 +14,7 @@ const phase2Routes = new Map([
   ["mvp.routes.js GET /accounts/lock-tasks", "landlord"],
   ["mvp.routes.js GET /accounts/:id/lock-preview", "landlord"],
   ["mvp.routes.js GET /me/move-out-settlements", "tenant"],
+  ["mvp.routes.js GET /move-outs/:contractId/print", "landlord"],
 ]);
 const phase1 = [
   "hopDong.routes.js POST /", "hopDong.routes.js GET /:id", "hopDong.routes.js PUT /:id",

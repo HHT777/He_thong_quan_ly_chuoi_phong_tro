@@ -279,6 +279,7 @@ Chạy `AUTHZ_ROUTE=<tên route>` cùng `AUTHZ_MUTATION_ROUTE=<tên route>` và 
 | mvp.routes.js | GET | /accounts/lock-tasks | Chủ trọ của căn chứa biên bản thanh lý tạo tác vụ |
 | mvp.routes.js | GET | /accounts/:id/lock-preview | Chủ trọ có quyền với tài khoản và biên bản của tác vụ đang mở, nếu có |
 | mvp.routes.js | GET | /me/move-out-settlements | Khách thuê đứng tên hợp đồng đã thanh lý |
+| mvp.routes.js | GET | /move-outs/:contractId/print | Chủ trọ của căn chứa hợp đồng đã thanh lý và có biên bản |
 
 Danh sách trắng của khách đã thanh lý và hết hợp đồng hiệu lực
 

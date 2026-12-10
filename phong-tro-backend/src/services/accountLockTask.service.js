@@ -66,17 +66,19 @@ async function close(accountId, state, transaction) {
 
 async function list(user) {
   const buildingIds = await getOwnedBuildingIds(user);
-  const reports = await BienBanTraPhong.findAll({ attributes: ["ma_bien_ban"], include: [{
+  const reports = await BienBanTraPhong.findAll({ attributes: ["ma_bien_ban", "ma_hop_dong"], include: [{
     model: HopDong, as: "hopDong", attributes: [], required: true, include: [{
       model: PhongTro, as: "phongTro", attributes: [], required: true, where: { ma_can: buildingIds },
     }],
   }] });
+  const contractsByReport = new Map(reports.map((report) => [report.ma_bien_ban, report.ma_hop_dong]));
   const tasks = await TacVuKhoaTaiKhoan.findAll({ where: { trang_thai: open, ma_bien_ban: reports.map((report) => report.ma_bien_ban) } });
   const result = [];
   for (const task of tasks) {
     const tenant = await KhachThue.findOne({ where: { ma_tai_khoan: task.ma_tai_khoan } });
     if (tenant && !(await hasActiveContract(tenant.ma_khach_thue))) result.push({
-      accountId: task.ma_tai_khoan, reportId: task.ma_bien_ban, tenantId: tenant.ma_khach_thue, name: tenant.ho_ten,
+      accountId: task.ma_tai_khoan, reportId: task.ma_bien_ban, contractId: contractsByReport.get(task.ma_bien_ban),
+      tenantId: tenant.ma_khach_thue, name: tenant.ho_ten,
     });
   }
   return result;
@@ -109,7 +111,7 @@ async function verifyTarget(user, accountId, reportId) {
   const contract = report && await HopDong.findByPk(report.ma_hop_dong);
   const tenant = contract && await KhachThue.findByPk(contract.ma_khach_thue);
   if (!tenant || tenant.ma_tai_khoan !== accountId) throw notFoundError();
-  return tenant.ma_khach_thue;
+  return { tenantId: tenant.ma_khach_thue, contractId: contract.ma_hop_dong };
 }
 
 module.exports = { hasActiveContract, limitedTenant, warnings, createAfterSettlement, close, list, remind, verifyTarget, assertTaskOwner };

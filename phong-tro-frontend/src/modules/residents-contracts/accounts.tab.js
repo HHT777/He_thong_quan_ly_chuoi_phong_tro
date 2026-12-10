@@ -2,6 +2,7 @@ import { listTab } from "../../shared/components/tab-factory.js";
 import { openFormModal } from "../../shared/components/view.js";
 import { showToast } from "../../shared/components/toast.js";
 import { loadBuildingScope } from "./building-scope.js";
+import { openSettlementPrint } from "../operations/settlement-print.js";
 import "./accounts.css";
 import "./residents.css";
 export default listTab({ id: "tenant-accounts", route: "/residents-contracts/accounts", title: "Tài khoản khách thuê", tabLabel: "Tài khoản", group: "residents-contracts", order: 30.5, roles: ["CHU_TRO"] }, {
@@ -35,7 +36,7 @@ export default listTab({ id: "tenant-accounts", route: "/residents-contracts/acc
         for (const task of tasks) {
           const row = document.createElement("p");
           const account = document.createElement("a");
-          account.href = `#/residents-contracts/accounts?${new URLSearchParams({ tenantId: task.tenantId, reportId: task.reportId })}`;
+          account.href = `#/residents-contracts/accounts?${new URLSearchParams({ tenantId: task.tenantId, reportId: task.reportId, contractId: task.contractId })}`;
           account.textContent = task.name;
           account.addEventListener("click", () => modal.close());
           row.append(account);
@@ -117,6 +118,15 @@ export default listTab({ id: "tenant-accounts", route: "/residents-contracts/acc
     { label: "Trạng thái", className: "tenant-account-status", format: (row) => row.taiKhoan?.trang_thai || "CHUA_CAP" },
   ],
   rowActions: [
+    {
+      id: "print-settlement",
+      label: "Xem biên bản thanh lý",
+      visible: (row) => {
+        const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+        return params.get("tenantId") === row.ma_khach_thue && params.has("contractId");
+      },
+      run: (context) => openSettlementPrint(context.api, new URLSearchParams(window.location.hash.split("?")[1] || "").get("contractId")),
+    },
     {
       id: "create",
       label: "Tạo tài khoản",

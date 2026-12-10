@@ -3,6 +3,7 @@ import { showToast } from "../../shared/components/toast.js";
 import { createRequestKeyStore, integerVnd, requiredText } from "../../core/idempotency.js";
 import { loadAllPages } from "./incident-form.mjs";
 import { approvedMoveOutRequests, moveOutStatus } from "./move-outs.model.mjs";
+import { openSettlementPrint } from "./settlement-print.js";
 import "./move-outs.css";
 
 const meta = { id: "move-outs", route: "/operations/move-outs", title: "Trả phòng & thanh lý", tabLabel: "Trả phòng", group: "move-outs", order: 52, roles: ["CHU_TRO"] };
@@ -54,6 +55,7 @@ function resultMarkup(result) {
   const lines = result.snapshot?.lines || [];
   return `<section class="panel settlement-result" data-settlement-result>
     <header><span class="settlement-eyebrow">HOÀN TẤT</span><h2>Biên bản quyết toán</h2></header>
+    <button type="button" class="btn btn--secondary" data-print-settlement>Xem bản in</button>
     <p>Biên bản đã được tạo.</p>
     <p>Tổng khấu trừ: <strong>${money(result.totalDeduction)}</strong> · Cọc được hoàn: <strong>${money(result.refund)}</strong> · Nợ sau thanh lý: <strong>${money(result.postDebt)}</strong></p>
     <div class="table-wrap"><table><thead><tr><th>Khoản</th><th>Lý do</th><th>Số tiền</th></tr></thead><tbody>${lines.map((line) => `<tr><td>${escapeHtml(line.type)}</td><td>${escapeHtml(line.reason)}</td><td>${money(line.amount)}</td></tr>`).join("")}</tbody></table></div>
@@ -117,6 +119,9 @@ async function render(context, openRequestId) {
             const payload = { inspectionDate: raw.inspectionDate, finalElectricityReading: integerVnd(raw.finalElectricityReading, "Chỉ số điện cuối"), roomCondition: requiredText(raw.roomCondition, "Tình trạng phòng"), assetsChecked: raw.assetsChecked === "on", debtReviewed: raw.debtReviewed === "on", deduction: integerVnd(raw.deduction, "Khấu trừ khác"), reason: raw.reason.trim() || undefined, assetDeductions, violationDeductions, moveOutRequestId: row.ma_yeu_cau };
             const settled = (await context.api.post(`/v1/move-outs/${row.ma_hop_dong}/settle`, payload)).data;
             workspace.innerHTML = resultMarkup(settled);
+            workspace.querySelector("[data-print-settlement]").onclick = () => {
+              openSettlementPrint(context.api, row.ma_hop_dong).catch((error) => showToast(error.message, "error"));
+            };
             button.closest(".moveout-request").remove();
             const remaining = content.querySelectorAll(".moveout-request").length;
             if (remaining) content.querySelector(".moveout-count").textContent = `${remaining} yêu cầu`;

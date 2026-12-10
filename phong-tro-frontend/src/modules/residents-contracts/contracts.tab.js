@@ -4,6 +4,7 @@ import { statusLabel } from "../../shared/components/status-labels.mjs";
 import { integerVnd, requiredText } from "../../core/idempotency.js";
 import { CONTRACT_MONEY_FIELDS, formatVnd, parseVnd, contractDraftFeedback, contractServerErrors } from "./contract-form.js";
 import { loadBuildingScope } from "./building-scope.js";
+import { openSettlementPrint } from "../operations/settlement-print.js";
 import { defaultContractTerms, readableContractTerms } from "./contract-terms.js";
 import "./contracts.css";
 const reservationPrefill = () => {
@@ -266,6 +267,11 @@ export default listTab({ id: "contracts", route: "/residents-contracts/contracts
     map: (raw) => { const result = numericContractValues(raw); if (!result.ma_dat_giu) delete result.ma_dat_giu; delete result.tenantSearch; delete result.tenantMode; if (raw.tenantMode === "new") { result.khachThue = { ho_ten: raw.khach_ho_ten.trim(), so_dien_thoai: raw.khach_so_dien_thoai.trim(), cccd_giay_to: raw.khach_cccd_giay_to.trim() }; delete result.ma_khach_thue; } for (const name of ["khach_ho_ten", "khach_so_dien_thoai", "khach_cccd_giay_to"]) delete result[name]; return result; },
   },
   rowActions: [{
+    id: "print-settlement",
+    label: "In biên bản thanh lý",
+    visible: (row) => row.trang_thai === "DA_THANH_LY",
+    run: (context, row) => openSettlementPrint(context.api, row.ma_hop_dong),
+  }, {
     id: "detail", label: "Chi tiết", openDetail: true,
   }, {
     id: "move-out", label: "Trả phòng / thanh lý", visible: (row) => ["DANG_HIEU_LUC", "SAP_HET_HAN", "HET_HAN"].includes(row.trang_thai),

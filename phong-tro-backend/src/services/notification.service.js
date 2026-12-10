@@ -50,8 +50,8 @@ async function dto(user, row) {
     const ids = /^ACCOUNT_LOCK:([0-9a-f-]{36}):([0-9a-f-]{36}):\d+$/i.exec(key);
     if (ids) {
       try {
-        const tenantId = await require("./accountLockTask.service").verifyTarget(user, ids[1], ids[2]);
-        const params = new URLSearchParams({ tenantId, reportId: ids[2] });
+        const idsForTarget = await require("./accountLockTask.service").verifyTarget(user, ids[1], ids[2]);
+        const params = new URLSearchParams({ ...idsForTarget, reportId: ids[2] });
         target = { route: `/residents-contracts/accounts?${params}`, resourceType: "tenantAccount", verified: true };
       } catch (error) { if (![403, 404].includes(error.status)) throw error; }
     }
