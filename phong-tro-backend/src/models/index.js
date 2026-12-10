@@ -78,6 +78,7 @@ YeuCau.belongsTo(KhachThue, { foreignKey: "ma_khach_thue", as: "khachThue" });
 YeuCauGiaHan.belongsTo(HopDong, { foreignKey: "ma_hop_dong", as: "hopDong" });
 YeuCauTraPhong.belongsTo(HopDong, { foreignKey: "ma_hop_dong", as: "hopDong" });
 YeuCauTraPhong.belongsTo(YeuCau, { foreignKey: "ma_yeu_cau", as: "yeuCau" });
+models.DeNghiHuyTraPhong.belongsTo(YeuCauTraPhong, { foreignKey: "ma_yeu_cau", as: "moveOut" });
 DeXuatBanCungPhong.belongsTo(PhongTro, { foreignKey: "ma_phong", as: "phongTro" });
 HopDong.hasMany(ThanhToan, { foreignKey: "ma_hop_dong", as: "thanhToans" });
 ThanhToan.belongsTo(HopDong, { foreignKey: "ma_hop_dong", as: "hopDong" });

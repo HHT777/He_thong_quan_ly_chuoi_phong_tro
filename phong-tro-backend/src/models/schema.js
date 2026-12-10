@@ -157,6 +157,16 @@ const YeuCauTraPhong = sequelize.define("YeuCauTraPhong", {
   ma_yeu_cau: id("maYeuCau"), ma_hop_dong: ref("maHopDong"), ngay_tra_du_kien: { type: DataTypes.DATEONLY, field: "ngayTraDuKien", allowNull: true },
   ngay_tra_da_duyet: { type: DataTypes.DATEONLY, field: "ngayTraDaDuyet", allowNull: true }, ly_do_tra_som: { type: DataTypes.STRING(1000), field: "lyDoTraSom", allowNull: true },
 }, opts("YeuCauTraPhong"));
+const DeNghiHuyTraPhong = sequelize.define("DeNghiHuyTraPhong", {
+  ma_de_nghi: id("maDeNghi"), ma_yeu_cau: ref("maYeuCau"),
+  trang_thai: { type: DataTypes.STRING(30), field: "trangThai", allowNull: false, defaultValue: "CHO_XU_LY" },
+  dang_mo: { type: DataTypes.TINYINT, field: "dangMo", defaultValue: 1 },
+  ly_do_de_nghi: { type: DataTypes.STRING(1000), field: "lyDoDeNghi", allowNull: false },
+  ly_do_xu_ly: { type: DataTypes.STRING(1000), field: "lyDoXuLy" },
+  ngay_tao: { type: DataTypes.DATE(3), field: "ngayTao", allowNull: false, defaultValue: DataTypes.NOW },
+  ngay_xu_ly: { type: DataTypes.DATE(3), field: "ngayXuLy" },
+  nguoi_xu_ly_id: ref("nguoiXuLyId", true),
+}, opts("DeNghiHuyTraPhong"));
 const DeXuatBanCungPhong = sequelize.define("DeXuatBanCungPhong", {
   ma_yeu_cau: id("maYeuCau"), ho_ten_nguoi_de_xuat: { type: DataTypes.STRING(255), field: "hoTenNguoiDeXuat", allowNull: false },
   so_dien_thoai_nguoi_de_xuat: { type: DataTypes.STRING(15), field: "soDienThoaiNguoiDeXuat", allowNull: false },
@@ -323,4 +333,4 @@ const KhoaKy = sequelize.define("KhoaKy", {
   ly_do_mo: supplierText("lyDoMo", 1000, true),
 }, opts("KhoaKy"));
 
-module.exports = { TaiKhoan, TacVuKhoaTaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, TienThuaThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu, ChiPhiNhaCungCap, KhoaKy };
+module.exports = { TaiKhoan, TacVuKhoaTaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeNghiHuyTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, TienThuaThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu, ChiPhiNhaCungCap, KhoaKy };

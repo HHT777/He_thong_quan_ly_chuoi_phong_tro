@@ -51,3 +51,27 @@ if ($LASTEXITCODE -ne 0) { throw 'Không chép được script' }
 docker compose exec -T mysql sh /tmp/qlpt-migration-030.sh
 if ($LASTEXITCODE -ne 0) { throw 'Migration thất bại' }
 ```
+
+## 031 — Lịch sử đề nghị hủy trả phòng
+
+Up: `phong-tro-backend/migrations/031_move_out_cancellation.sql`. Down: `phong-tro-backend/migrations/rollback/031_move_out_cancellation.sql`. Down giữ bảng nếu đã có đề nghị. D32 và D33 tiếp tục dùng cột của migration 030.
+
+Chạy từ thư mục gốc bằng PowerShell 5. Chọn đường dẫn rollback cho `$sql` khi chạy down và đọc trạng thái trả về.
+
+```powershell
+$sql = 'phong-tro-backend/migrations/031_move_out_cancellation.sql'
+$tempScript = Join-Path ([System.IO.Path]::GetTempPath()) 'qlpt-migration-031.sh'
+$script = @'
+#!/bin/sh
+set -eu
+export MYSQL_PWD="$MYSQL_PASSWORD"
+exec mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" < /tmp/qlpt-migration-031.sql
+'@
+[System.IO.File]::WriteAllText($tempScript, ($script -replace "`r`n", "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
+docker compose cp $sql mysql:/tmp/qlpt-migration-031.sql
+if ($LASTEXITCODE -ne 0) { throw 'Không chép được migration' }
+docker compose cp $tempScript mysql:/tmp/qlpt-migration-031.sh
+if ($LASTEXITCODE -ne 0) { throw 'Không chép được script' }
+docker compose exec -T mysql sh /tmp/qlpt-migration-031.sh
+if ($LASTEXITCODE -ne 0) { throw 'Migration thất bại' }
+```
