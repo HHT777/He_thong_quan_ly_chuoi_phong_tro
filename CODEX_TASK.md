@@ -53,6 +53,13 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 | D16 | Tài khoản khóa từ trước | Giữ nguyên trạng thái. Chỉ đếm tài khoản đã khóa còn biên bản, cọc hoặc nợ sau thanh lý chưa giải quyết và ghi kết quả vào PROGRESS. |
 | D17 | Người đứng tên | Luồng khóa chỉ áp dụng tài khoản người đứng tên hợp đồng. Ghi câu hỏi riêng nếu phát hiện ảnh hưởng đến tài khoản người ở cùng. |
 | D18 | Xuất chứng từ | Chủ trọ có route trả HTML in được kèm biên bản và bảng quyết toán. Giới hạn quyền theo căn. |
+| D19 | Người ở cùng | Chưa có tài khoản riêng. Khi có, quyền và tác vụ khóa theo tư cách thành viên hợp đồng hiệu lực của từng tài khoản. |
+| D20 | Kỳ và ngày trả NCC | Kỳ tháng Việt Nam YYYY-MM do chủ trọ chọn. DA_TRA cần ngày trả không ở tương lai. Dòng tiền theo ngày trả, phát sinh theo kỳ. |
+| D21 | Chi phí NCC | Một bản hiện hành mỗi căn/kỳ/loại, unique với cờ nullable. Sửa theo phiên bản và audit, hủy giữ lịch sử. Số hóa đơn thực tế là nguồn sự thật, sai lệch đơn giá chỉ cảnh báo. |
+| D22 | Khoản chi cùng kỳ | Dùng phân loại tin cậy để yêu cầu quyết định cùng khoản hoặc khác khoản kèm lý do. Không suy đoán theo nội dung ghi chú. |
+| D23 | Ước tính | Hiển thị riêng trong báo cáo kỳ, loại khỏi dòng tiền. Chuyển sang hóa đơn thật bằng phiên bản mới. |
+| D24 | Khóa kỳ | Theo căn/tháng Việt Nam đã kết thúc. Mở bằng lý do từ 10 ký tự. Chặn ghi và đảo khoản chi/thu theo các kỳ liên quan bằng guard dùng chung. |
+| D25 | Báo cáo | Giữ trường dòng tiền hiện tại, cộng chi phí NCC thực trả. Thêm phải thu/phải trả theo kỳ, biên điện/nước và cảnh báo. |
 
 ---
 
@@ -154,7 +161,7 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] Màn hình/endpoint đối soát theo mã phiếu + mã giao dịch
 - [x] **Test**: đẳng thức đối soát đúng sau các kịch bản thanh toán; hai xác nhận đồng thời chỉ tạo một `KhoanThu`; hủy rồi xác nhận bằng giao dịch thay thế
 
-### Phase 2 — Trả phòng và khóa tài khoản (P0)
+### Phase 2 — Trả phòng và khóa tài khoản (P0) [x]
 
 - [ ] Tách trạng thái quy trình trả phòng khỏi trạng thái hợp đồng; hiển thị "Đã duyệt, chờ trả phòng"
 - [ ] Nút "Xử lý ngay hôm nay", dùng chung service với job; chặn ngày quá khứ
@@ -165,7 +172,7 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [ ] Khách chưa bị khóa chỉ xem read-only dữ liệu thanh lý; có cách xuất chứng từ cho khách đã khóa
 - [ ] **Test**: không khóa khi còn hợp đồng hiệu lực khác; tác vụ chỉ biến mất khi `DA_KHOA`; trả ngay chạy đủ bước tài chính
 
-### Phase 3 — Chi phí điện/nước và lợi nhuận (P0)
+### Phase 3A — Chi phí điện/nước nhà cung cấp, lợi nhuận và khóa kỳ (P0)
 
 - [ ] Migration + model `ChiPhiNhaCungCap` với unique `(buildingId, ky, loai)` và phiên bản
 - [ ] 3a: API + UI nhập tay hóa đơn điện/nước theo căn/kỳ (có nguồn `HOA_DON_NCC` / `DONG_HO_TONG` / `UOC_TINH`)
@@ -173,8 +180,11 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [ ] Báo cáo tách: thực thu, thực chi, lợi nhuận dòng tiền, phải thu/phải trả theo kỳ
 - [ ] Gắn nhãn "ước tính" cho nguồn `UOC_TINH`
 - [ ] Khóa kỳ báo cáo + điều chỉnh có lịch sử
-- [ ] 3b: tổng hợp kWh theo căn từ chỉ số đã xác nhận, đề xuất chi phí, đối soát đồng hồ tổng, chờ xác nhận
 - [ ] **Test**: giá bán điện không ảnh hưởng chi phí; chặn ghi trùng căn/kỳ/loại; báo cáo khớp số kỳ vọng
+
+### Phase 3B — Tổng hợp chỉ số và đề xuất chi phí (P0)
+
+- [ ] Sau khi duyệt 3A, tổng hợp kWh theo căn từ chỉ số đã xác nhận, đề xuất chi phí, đối soát đồng hồ tổng và chờ xác nhận.
 
 ### Phase 4 — Rút yêu cầu và thông báo (P1)
 
