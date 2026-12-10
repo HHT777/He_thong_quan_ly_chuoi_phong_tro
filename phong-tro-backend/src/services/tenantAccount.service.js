@@ -144,11 +144,12 @@ async function updateStatus(accountId, status, actorId, options = {}) {
     }
     const before = accountDto(account);
     const previousCutoff = account.phien_hop_le_tu?.getTime() ?? 0;
-    const cutoff = status === "DA_KHOA" ? new Date(Math.max(Date.now(), previousCutoff + 1)) : null;
-    await account.update({ trang_thai: status, ...(cutoff ? { phien_hop_le_tu: cutoff } : {}) }, { transaction });
-    await writeAuditLog({ transaction, actorId, action: status === "DA_KHOA" ? "ACCOUNT_LOCKED" : "ACCOUNT_UNLOCKED", entityType: "TaiKhoan", entityId: accountId, before,
+    const cutoff = new Date(Math.max(Date.now(), previousCutoff + 1));
+    await account.update({ trang_thai: status, phien_hop_le_tu: cutoff }, { transaction });
+    await writeAuditLog({ transaction, actorId, action: status === "DA_KHOA" ? "ACCOUNT_LOCKED" : "ACCOUNT_UNLOCKED", entityType: "TaiKhoan", entityId: accountId,
+      before: { ...before, phienHopLeTu: previousCutoff ? new Date(previousCutoff) : null },
       reason: warnings.length ? reason : undefined, after: { ...accountDto(account),
-        ...(cutoff ? { phienHopLeTu: cutoff } : {}), ...(warnings.length ? { warnings } : {}) } });
+        phienHopLeTu: cutoff, ...(warnings.length ? { warnings } : {}) } });
     return accountDto(account);
   });
 }

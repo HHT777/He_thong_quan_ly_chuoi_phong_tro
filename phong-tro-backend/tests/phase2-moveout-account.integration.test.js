@@ -146,7 +146,7 @@ test("030 preserves token cutoff precision and rejects pre-lock JWT after a same
       await account.reload();
       newToken = auth.issueTenantSession(account, rental.tenant.ma_khach_thue).token;
     } finally { t.mock.timers.reset(); }
-    assert.equal(account.phien_hop_le_tu.getTime(), second + 500);
+    assert.equal(account.phien_hop_le_tu.getTime(), second + 750);
     assert.equal(Math.floor(jwt.decode(oldToken).iat), Math.floor(jwt.decode(newToken).iat));
     assert.equal((await json(oldToken, "GET", "/api/auth/profile")).response.status, 401);
     assert.equal((await json(tiedToken, "GET", "/api/auth/profile")).response.status, 401);
@@ -158,6 +158,20 @@ test("030 preserves token cutoff precision and rejects pre-lock JWT after a same
     if (!(await columns()).length) await db.query(sql(name));
     await db.end();
   }
+});
+
+test("D32 opening a legacy locked account rejects its pre-lock JWT", async () => {
+  const { owner, rental } = await fixture("D32 legacy lock");
+  const account = await TaiKhoan.findByPk(rental.account.ma_tai_khoan);
+  await account.update({ trang_thai: "DA_KHOA", phien_hop_le_tu: null });
+  assert.equal((await json(rental.tenantToken, "GET", "/api/auth/profile")).response.status, 401);
+  const opened = await json(owner, "PATCH", lockPath(rental), { status: "HOAT_DONG" });
+  assert.equal(opened.response.status, 200, JSON.stringify(opened.body));
+  await account.reload();
+  assert.ok(account.phien_hop_le_tu instanceof Date);
+  assert.equal((await json(rental.tenantToken, "GET", "/api/auth/profile")).response.status, 401);
+  const newToken = await login({ username: rental.unique.phone, password: integration.newAccountPassword });
+  assert.equal((await json(newToken, "GET", "/api/auth/profile")).response.status, 200);
 });
 
 test("Phase 2 settlement access, notices, scoped print and tasks, reminders and transactional lock", async () => {
