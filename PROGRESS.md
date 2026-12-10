@@ -163,3 +163,45 @@ Các log cục bộ nằm trong `tmp/phase2-full-stabilized.log`, `tmp/phase2-fu
 - Chế độ giới hạn tiếp tục cho khách hoàn tất đổi mật khẩu tạm nếu tài khoản đang bị bắt buộc đổi. Khi bootstrap xong khách chỉ còn quyền theo danh sách trắng. Chưa tìm thấy luồng khiếu nại trong hệ thống.
 - D17. `ThanhVienPhong` đang lưu thông tin người ở cùng, không thấy liên kết tài khoản riêng nên chỉ áp dụng tác vụ cho tài khoản người đứng tên. Nếu sau này người ở cùng có tài khoản riêng, quyền của họ có tiếp tục theo hợp đồng khác hoặc cần xác nhận khóa riêng?
 - Trước khi chạy backend Phase 2 trên DB đang dùng, phải áp dụng migration 028. Chờ duyệt Phase 2 trước khi sang Phase 3.
+
+## Phase 3A — Chi phí điện/nước NCC, lợi nhuận và khóa kỳ
+
+Nhánh `feat/phase-3a-supplier-costs` từ `ef31c04`. D19–D25 ở `CODEX_TASK.md`. D19, KT03, chia tiền thừa qua nhiều phiếu, tổng hợp tự động 3B và Phase 4 nằm ngoài đợt này.
+
+### Điều kiện Phase 2
+
+- **A1.** MySQL test và API thật trả 401 ngay cho hồ sơ thanh lý, route ghi yêu cầu và auth profile khi dùng token có trước lúc khóa. Sau khi có hợp đồng mới và mở khóa hợp lệ, token cũ lại truy cập được. Auth khách kiểm tra trạng thái và dấu vân tay mật khẩu mỗi request, nhưng khóa/mở không đổi dấu vân tay và chưa có phiên bản phiên khóa. Test đã đạt với hành vi hiện tại nên giữ nguyên. Đề xuất sau này vô hiệu hóa token cũ vĩnh viễn khi khóa. KT02 là lỗi khác vì token của chủ trọ vẫn dùng được sau đổi mật khẩu.
+- **A2.** Đã đối chiếu các route trong `docs/AUTHZ_MATRIX.md`. Chưa thấy route tài nguyên lọt guard. Các ca đọc biên bản, cọc, nợ, thông báo, nộp ảnh nợ sau thanh lý và chặn luồng hoạt động khác đạt trên MySQL test. Khách còn hợp đồng hiệu lực khác vẫn dùng được route hợp đồng.
+- **A3.** Truy vấn D16 cho 1 tài khoản có nợ sau thanh lý trong fixture khóa thật. Fixture độc lập có 2 tài khoản khóa cho kết quả 1 tài khoản có việc tồn, vừa thiếu hoàn tất biên bản vừa chưa hoàn cọc. Tài khoản đối chứng đã hoàn tất được loại. Truy vấn chạy trên test, không dùng dữ liệu DEV.
+- **A4.** Commit `4143f72` áp dụng guard xung đột sẵn có tại lúc duyệt gia hạn. KT10 đạt 1/1 ở lượt tập trung. Guard trả `CONTRACT_REQUEST_CONFLICT` khi yêu cầu trả phòng đang chờ hoặc đã duyệt.
+- **A5.** Quy ước kết nối, DATEONLY và TIMESTAMP nằm trong `docs/timezone-conventions.md`. Đã xác minh biên 00:00 Việt Nam bằng thời điểm 17:00 UTC, và đồng bộ ngày ghi thu trước khi kiểm tra kỳ. Dữ liệu lịch sử giữ nguyên ngày đã lưu.
+- **A6.** Hướng dẫn áp dụng 029 bằng PowerShell 5 và Docker Compose nằm trong `docs/migrations-to-apply.md`. Trên MySQL test, chuỗi up → up → down → down → up đạt và cả ba unique index đều có `NON_UNIQUE=0`.
+
+### Phạm vi và quyết định
+
+- D22 dùng chính xác DIEN_CHUNG và NUOC_CHUNG theo căn/kỳ. Giữ cả khoản được xác nhận là khác. Khoản cùng hóa đơn có dấu thay thế, còn lịch sử và được đưa trở lại tổng nếu bản NCC bị hủy. Khoản có mã KHAC, ghi chú tự do hoặc chi toàn chuỗi cần đối chiếu thủ công.
+- D24 dùng `assertPeriodOpen` trong transaction tại các đường ghi và đảo của KhoanThu/KhoanChi. Bảng kiểm liệt kê cả ngoại lệ ở `docs/period-lock.md`.
+- D25 dùng toàn bộ tháng giao với bộ lọc ngày cho phần theo kỳ. Dòng tiền vẫn dùng chính xác các ngày chọn. Chỉ phiếu định kỳ đã gửi và nợ sau thanh lý được tính vào phần theo kỳ. Bản xuất Excel giữ trường dòng tiền cũ và cộng chi phí NCC thực trả.
+- Khoản NCC ước tính chưa trả nằm trong số phải trả của báo cáo theo kỳ và được hiển thị riêng trong số ước tính. Khoản ước tính đã ghi là trả vẫn bị loại khỏi dòng tiền. Ngưỡng lệch lượng × đơn giá là biến `SUPPLIER_COST_VARIANCE_PERCENT`, mặc định 10%.
+- Khóa kỳ trong phạm vi D24 chặn ghi KhoanThu, KhoanChi và chi phí NCC. Đường chốt phiếu, khấu trừ cọc khi thanh lý và hoàn cọc vẫn theo nghiệp vụ cũ, nên chỉ số kỳ phụ thuộc vào các dữ liệu đó có thể thay đổi. Cần chốt riêng phạm vi nếu muốn khóa cả các nguồn này sau 3A.
+- `mysql-data-backup.tgz` xuất hiện trong git status nhưng chưa được ignore. Commit `9f2bca3` chỉ thêm tên backup và `before-025.sql` vào ignore. Giữ nguyên các tệp người dùng chưa theo dõi. Một lượt unit nháp gọi dotenv từ thư mục dự án có cấu hình địa phương. Không xem hoặc in nội dung. Hai mock thiếu kết nối dừng trước gửi SQL. Lượt cuối dùng bản sao whitelist không có cấu hình địa phương và vô hiệu cổng DB cho unit.
+
+### Hồi quy phát hiện và xử lý
+
+- Dashboard chỉ cần số dòng tiền nhưng từng gọi báo cáo tháng kèm cả phần phát sinh và gọi lại tháng trước. Commit `43cd1da` giữ số dòng tiền, bỏ phần dữ liệu không dùng trong lời gọi nội bộ và dùng lại tháng trước trong chuỗi sáu tháng. Ca UI-2a chạy lại trên MySQL đạt với **56 truy vấn**, dưới ngưỡng hiện hành 80.
+- Bộ kiểm tra bất biến chi phí đã được cập nhật để tự đối chiếu SQL với cả khoản chi còn hiệu lực và chi phí NCC thực trả. Ca NCC đạt 3/3 và mọi chỉ số bất biến sau file bằng 0. Báo cáo cuối lấy từ lượt toàn bộ sau khi đã sửa, với các log chạy tập trung chỉ dùng để chẩn đoán.
+
+### Lượt kiểm chứng toàn bộ sau sửa
+
+| Bộ kiểm tra | Baseline đã chốt sau Phase 2 | Phase 3A, một lượt cuối |
+|---|---|---|
+| Integration trên MySQL 8.0.46 | 104/126 đạt, 22 lỗi | **109/130 đạt**, 21 lỗi cũ, 0 lỗi mới. Bốn ca mới đều đạt và KT10 chuyển sang đạt. |
+| Backend unit | 302/309 đạt, 7 lỗi | **302/309 đạt**, cùng 7 tên lỗi. |
+| Frontend | 193/199 đạt, 5 lỗi, 1 bỏ qua | **193/199 đạt**, cùng 5 tên lỗi và 1 bỏ qua. |
+| Vite build | Đạt | **Đạt**, 118 module. |
+
+Integration đã chạy đủ 55 file. Sau file Phase 3A, mọi chỉ số bất biến bằng 0. Kiểm tra `incidentBranches=2` trong file quyết toán cũ vẫn xuất hiện giống baseline. Các log của lượt cuối là `tmp/phase3a-integration-verified.log`, `tmp/phase3a-unit-verified.log`, `tmp/phase3a-frontend-verified.log` và `tmp/phase3a-build-verified.log`. Không ghép số liệu giữa các lượt.
+
+Tài chính của căn mẫu tháng 2026-11 khớp thực thu 13.300.000, thực chi 3.580.000, lợi nhuận dòng tiền 9.720.000, chi phí phát sinh 3.830.000, lợi nhuận kỳ 9.470.000 và phải trả 250.000 đồng. Biên điện 920.000 và biên nước 50.000 đồng.
+
+Đã hoàn tất phần triển khai 3A. Migration 029 chờ chủ trọ áp dụng theo tài liệu. Chờ duyệt trước Phase 3B. Các điểm cần chốt nếu mở rộng sau 3A là thu hồi vĩnh viễn phiên cũ khi khóa tài khoản và phạm vi khóa đối với phát hành phiếu, khấu trừ cọc, hoàn cọc.

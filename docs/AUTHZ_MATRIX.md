@@ -307,3 +307,20 @@ Guard xác thực kiểm tra trạng thái theo dữ liệu hiện tại trong M
 | mvp.routes.js | POST | /supplier-costs/:buildingId/:period/:type/pay | Chủ trọ sở hữu căn theo buildingId. |
 | mvp.routes.js | POST | /period-locks/:buildingId/:period/lock | Chủ trọ sở hữu căn theo buildingId. |
 | mvp.routes.js | POST | /period-locks/:buildingId/:period/unlock | Chủ trọ sở hữu căn theo buildingId. |
+
+### A2 — Phạm vi phiên khách sau thanh lý
+
+Đối chiếu quyền trong `roleAccess.js` và các route có kiểm tra vai trò ở handler. Bên dưới là các route có thể đi tới kiểm tra quyền hoặc phạm vi khách khi phiên bình thường còn hiệu lực. Với phiên đã thanh lý, các nhóm này bị chặn ở middleware, trừ các mục có trong danh sách trắng Phase 2 ở trên.
+
+| Nhóm | Route đã rà |
+| --- | --- |
+| Xác thực phiên | GET /api/auth/profile, PATCH /api/v1/account/password |
+| Hợp đồng và cọc | GET /api/hop-dong, /api/hop-dong/:id, /api/hop-dong/:id/history, /api/v1/contracts/:id/violations, /api/v1/me/contracts/:contractId/deposit, /api/v1/me/move-out-settlements |
+| Phiếu và thanh toán | GET /api/khoan-phai-thu, /api/khoan-phai-thu/list/overdue, /api/khoan-phai-thu/:id, /api/khoan-phai-thu/khach-thue/:khachThueId, /api/khoan-phai-thu/payment/list, /api/khoan-phai-thu/payment/:id, /api/v1/debt, /api/v1/me/billing-summary, /api/v1/payments/:id/evidence. POST /api/v1/me/bills/:id/evidence |
+| Yêu cầu | GET /api/v1/requests, /api/v1/me/renewal-context, /api/v1/me/move-out-context. POST /api/v1/requests |
+| Người ở cùng | GET /api/v1/co-tenant-proposals/:id, /api/v1/me/co-tenant-context, /api/v1/co-tenants, /api/v1/co-tenants/:id. POST /api/v1/co-tenants |
+| Sự cố | GET /api/v1/incident-categories, /api/v1/me/incident-context, /api/v1/incidents, /api/v1/incidents/:id, /api/v1/incidents/:id/image. POST /api/v1/incidents và /api/su-co. PATCH/DELETE /api/v1/incidents/:id |
+| Chỉ số | GET /api/v1/me/meter-reading-context. POST /api/v1/me/meter-reading-ocr-previews và /api/v1/me/meter-readings. Nhóm dùng quyền dienNuoc còn gồm GET /api/v1/meter-readings, /api/v1/meter-readings/:readingId, /api/v1/meter-readings/:readingId/history, /api/v1/meter-readings/:readingId/water, /api/v1/meter-replacements, /api/v1/meter-replacements/:id/images/:kind. POST /api/v1/meter-readings/ocr-previews, /api/v1/meter-readings/ocr-submit, /api/v1/meter-readings/:readingId/confirmations, /api/v1/meter-readings/:readingId/correction-requests, /api/v1/meter-readings/manual, /api/v1/meter-replacements, /api/v1/utility-rates. PATCH/DELETE /api/v1/meter-readings/:readingId. Guard chặn cả nhóm trước khi tới kiểm tra vai trò/phạm vi ở controller |
+| Thông báo | GET /api/thong-bao, /api/v1/notifications, /api/v1/notifications/unread-count. PATCH /api/v1/notifications/read, /api/v1/notifications/read-all, /api/v1/notifications/:id/read |
+
+Ba route auth công khai dùng cho đăng nhập, khôi phục quyền truy cập và đăng ký. Chúng không dùng phiên thu hẹp để truy cập tài nguyên của khách khác. Route NCC/khóa kỳ mới yêu cầu CHU_TRO ở lớp route và kiểm tra căn trước khi đọc/ghi. Các ca A2 kiểm tra DTO hồ sơ của chính khách, hồ sơ của khách khác bị loại, nợ sau thanh lý và ảnh minh chứng, phiếu thường bị chặn, yêu cầu/sự cố bị chặn và phiên có hợp đồng khác vẫn dùng được. Chưa thấy route tài nguyên bị lọt qua guard.

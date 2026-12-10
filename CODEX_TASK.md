@@ -113,14 +113,17 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - Nhắc lại định kỳ nếu chưa xử lý. Có audit log.
 - Trước khi khóa, hệ thống cảnh báo nếu còn biên bản/hoàn cọc/nợ sau thanh lý chưa xong; chủ trọ vẫn quyết định được nhưng phải xác nhận có chủ đích.
 
-### 2.3 Chi phí điện/nước và lợi nhuận (Phase 3)
+### 2.3 Chi phí điện/nước và lợi nhuận (Phase 3A)
 
 - Bảng mới (tên gợi ý `ChiPhiNhaCungCap`): `buildingId`, `ky`, `loai` (`DIEN`/`NUOC`), `nguon`, `luong`, `don_gia`, `so_tien`, `phien_ban`, `trang_thai_xac_nhan`, `ghi_chu`, `created_by`.
 - **Unique** `(buildingId, ky, loai)` cho bản đang hiệu lực; chỉnh sửa tạo phiên bản mới, giữ lịch sử.
 - **Bước 3a (làm trước):** chủ trọ nhập tay hóa đơn điện/nước theo căn/kỳ.
-- **Bước 3b (sau):** tự tổng hợp kWh theo căn từ chỉ số đầu/cuối **đã xác nhận** (gồm chốt trả phòng/thay đồng hồ); đề xuất chi phí = kWh × đơn giá mua; đối soát với đồng hồ tổng nếu có; chỉ ghi chi phí sau khi chủ trọ xác nhận.
 - Sửa `cashflowReport.service.js`: `totalExpenses` = `KhoanChi` + `ChiPhiNhaCungCap` đã xác nhận, không đếm trùng. Báo cáo tách rõ: doanh thu thực thu, chi phí thực trả, lợi nhuận dòng tiền, và phải thu/phải trả theo kỳ.
 - **Khóa kỳ**: kỳ đã chốt không cho sửa trực tiếp; chỉ điều chỉnh có lịch sử.
+
+### 2.3b Tổng hợp và đề xuất (Phase 3B, chờ duyệt 3A)
+
+- Tổng hợp kWh theo căn từ chỉ số đầu/cuối **đã xác nhận**, gồm chốt trả phòng và thay đồng hồ. Đề xuất chi phí dựa vào sản lượng và đơn giá mua, đối soát với đồng hồ tổng và chỉ ghi chi phí khi chủ trọ xác nhận.
 
 ### 2.4 Rút yêu cầu và thông báo (Phase 4)
 
@@ -163,24 +166,24 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 
 ### Phase 2 — Trả phòng và khóa tài khoản (P0) [x]
 
-- [ ] Tách trạng thái quy trình trả phòng khỏi trạng thái hợp đồng; hiển thị "Đã duyệt, chờ trả phòng"
-- [ ] Nút "Xử lý ngay hôm nay", dùng chung service với job; chặn ngày quá khứ
-- [ ] Giữ đủ bước: chỉ số điện cuối, kiểm kê, đối chiếu nợ/cọc, xác nhận cuối
-- [ ] Gỡ tự khóa tài khoản trong `moveOut.service.js`
-- [ ] Tác vụ "Cần xác nhận khóa" theo tài khoản + nhắc định kỳ + link hồ sơ/biên bản
-- [ ] Endpoint khóa có xác nhận, cảnh báo biên bản/cọc/nợ chưa xong, ghi audit
-- [ ] Khách chưa bị khóa chỉ xem read-only dữ liệu thanh lý; có cách xuất chứng từ cho khách đã khóa
-- [ ] **Test**: không khóa khi còn hợp đồng hiệu lực khác; tác vụ chỉ biến mất khi `DA_KHOA`; trả ngay chạy đủ bước tài chính
+- [x] Tách trạng thái quy trình trả phòng khỏi trạng thái hợp đồng; hiển thị "Đã duyệt, chờ trả phòng"
+- [x] Nút "Xử lý ngay hôm nay", dùng chung service với job; chặn ngày quá khứ
+- [x] Giữ đủ bước: chỉ số điện cuối, kiểm kê, đối chiếu nợ/cọc, xác nhận cuối
+- [x] Gỡ tự khóa tài khoản trong `moveOut.service.js`
+- [x] Tác vụ "Cần xác nhận khóa" theo tài khoản + nhắc định kỳ + link hồ sơ/biên bản
+- [x] Endpoint khóa có xác nhận, cảnh báo biên bản/cọc/nợ chưa xong, ghi audit
+- [x] Khách chưa bị khóa xem dữ liệu thanh lý trong chế độ giới hạn. Chủ trọ xuất chứng từ in được.
+- [x] **Test**: chặn khóa khi còn hợp đồng hiệu lực, đóng tác vụ khi khóa hoặc có hợp đồng mới, và kiểm tra đủ bước tài chính khi trả ngay.
 
 ### Phase 3A — Chi phí điện/nước nhà cung cấp, lợi nhuận và khóa kỳ (P0)
 
-- [ ] Migration + model `ChiPhiNhaCungCap` với unique `(buildingId, ky, loai)` và phiên bản
-- [ ] 3a: API + UI nhập tay hóa đơn điện/nước theo căn/kỳ (có nguồn `HOA_DON_NCC` / `DONG_HO_TONG` / `UOC_TINH`)
-- [ ] Sửa `cashflowReport.service.js`: cộng chi phí NCC đã xác nhận, không trùng với `KhoanChi`
-- [ ] Báo cáo tách: thực thu, thực chi, lợi nhuận dòng tiền, phải thu/phải trả theo kỳ
-- [ ] Gắn nhãn "ước tính" cho nguồn `UOC_TINH`
-- [ ] Khóa kỳ báo cáo + điều chỉnh có lịch sử
-- [ ] **Test**: giá bán điện không ảnh hưởng chi phí; chặn ghi trùng căn/kỳ/loại; báo cáo khớp số kỳ vọng
+- [x] Migration + model `ChiPhiNhaCungCap` với một bản hiện hành duy nhất theo `(buildingId, ky, loai)` và lịch sử phiên bản
+- [x] API + UI nhập tay hóa đơn điện/nước theo căn/kỳ (có nguồn `HOA_DON_NCC` / `DONG_HO_TONG` / `UOC_TINH`)
+- [x] Cộng chi phí NCC thực trả vào dòng tiền, xử lý đánh dấu thay thế `KhoanChi` theo D22
+- [x] Báo cáo dòng tiền, phải thu/phải trả theo kỳ và biên điện nước
+- [x] Gắn nhãn "ước tính" cho nguồn `UOC_TINH`
+- [x] Khóa, mở khóa kỳ và ghi audit
+- [x] Test giá bán, ghi trùng, điều chỉnh, dòng tiền và báo cáo kỳ theo số kỳ vọng
 
 ### Phase 3B — Tổng hợp chỉ số và đề xuất chi phí (P0)
 
