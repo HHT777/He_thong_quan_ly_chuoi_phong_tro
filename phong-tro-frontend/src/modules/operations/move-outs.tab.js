@@ -1,4 +1,4 @@
-import { shellPage, escapeHtml, money, date, confirmAction } from "../../shared/components/view.js";
+import { openFormModal, shellPage, escapeHtml, money, date, confirmAction } from "../../shared/components/view.js";
 import { showToast } from "../../shared/components/toast.js";
 import { createRequestKeyStore, integerVnd, requiredText } from "../../core/idempotency.js";
 import { loadAllPages } from "./incident-form.mjs";
@@ -66,7 +66,7 @@ function resultMarkup(result) {
   </section>`;
 }
 
-async function render(context) {
+async function render(context, openRequestId) {
   context.main.innerHTML = shellPage("Trả phòng & thanh lý", "");
   const content = context.main.querySelector("[data-content]");
   try {
@@ -82,9 +82,20 @@ async function render(context) {
       const room = contract?.phongTro?.so_phong ? `Phòng ${contract.phongTro.so_phong}` : "Không rõ phòng";
       const tenant = contract?.khachThue?.ho_ten || "Khách thuê";
       const state = moveOutStatus(row);
-      return `<article class="moveout-request" data-move-out-request="${escapeHtml(row.ma_yeu_cau)}"><div class="moveout-request__contract"><span>${escapeHtml(room)}</span><strong>${escapeHtml(tenant)}</strong></div><div><span>Nội dung</span><strong>${escapeHtml(row.noi_dung || "Đề nghị trả phòng")}</strong></div><div><span>Ngày trả đã duyệt</span><strong>${escapeHtml(date(row.ngay_tra_da_duyet))}</strong><small class="moveout-request__status">${escapeHtml(state.label)}</small></div><button class="btn btn--secondary" data-open-context="${index}" ${state.action ? "" : "disabled"}>${state.action ? "Mở quyết toán" : "Chưa thể quyết toán"}</button></article>`;
+      return `<article class="moveout-request" data-move-out-request="${escapeHtml(row.ma_yeu_cau)}"><div class="moveout-request__contract"><span>${escapeHtml(room)}</span><strong>${escapeHtml(tenant)}</strong></div><div><span>Nội dung</span><strong>${escapeHtml(row.noi_dung || "Đề nghị trả phòng")}</strong></div><div><span>Ngày trả đã duyệt</span><strong>${escapeHtml(date(row.ngay_tra_da_duyet))}</strong><small class="moveout-request__status">${escapeHtml(state.label)}</small></div><button class="btn btn--secondary" data-open-context="${index}" ${state.action ? "" : "disabled"}>${state.action ? "Mở quyết toán" : "Chưa thể quyết toán"}</button>${row.co_the_xu_ly_ngay ? "<button class='btn btn--primary' type='button' data-start-today='" + index + "' >Xử lý ngay hôm nay</button>" : ""}</article>`;
     }).join("")}</div></section><div class="moveout-workspace" data-workspace></div>`;
     content.querySelector("[data-refresh-move-outs]").addEventListener("click", () => render(context));
+    content.querySelectorAll("[data-start-today]").forEach((button) => button.addEventListener("click", () => {
+      const row = rows[Number(button.dataset.startToday)];
+      openFormModal({
+        title: "Xử lý trả phòng ngay hôm nay",
+        fields: [{ name: "reason", label: "Lý do (ít nhất 10 ký tự)", type: "textarea", required: true }],
+        submit: async ({ reason }) => {
+          await context.api.post("/v1/move-outs/requests/" + encodeURIComponent(row.ma_yeu_cau) + "/start-today", { reason });
+          await render(context, row.ma_yeu_cau);
+        },
+      });
+    }));
     const workspace = content.querySelector("[data-workspace]");
     content.querySelectorAll("[data-open-context]").forEach((button) => button.addEventListener("click", async () => {
       button.disabled = true; workspace.innerHTML = '<div class="panel moveout-loading" role="status">Đang tải dữ liệu quyết toán…</div>';
@@ -126,7 +137,7 @@ async function render(context) {
       } catch (error) { workspace.textContent = error.message; showToast(error.message, "error"); }
       finally { button.disabled = false; }
     }));
-    const requestedId = new URLSearchParams(window.location.hash.split("?")[1] || "").get("requestId");
+    const requestedId = openRequestId || new URLSearchParams(window.location.hash.split("?")[1] || "").get("requestId");
     const requestedIndex = rows.findIndex((row) => String(row.ma_yeu_cau) === requestedId);
     if (requestedIndex >= 0) {
       const button = content.querySelector(`[data-open-context="${requestedIndex}"]`);

@@ -153,39 +153,62 @@ async function revoke(requestId, reasonValue, actorId) {
   });
 }
 
-async function processOneDueRequest(requestId, today, actorId) {
+async function processOneDueRequest(requestId, today, actorId, now, manual = null) {
   return sequelize.transaction(async (transaction) => {
+    if (manual) await assertOwned({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId }, "request", requestId, { transaction });
     const request = await YeuCau.findByPk(requestId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!request || request.loai_yeu_cau !== "TRA_PHONG" || request.trang_thai !== "DA_PHE_DUYET") return false;
+    if (!request || request.loai_yeu_cau !== "TRA_PHONG" || request.trang_thai !== "DA_PHE_DUYET") {
+      if (manual) throw fail(409, "Yêu cầu trả phòng phải được duyệt", "MOVE_OUT_NOT_APPROVED");
+      return false;
+    }
     const detail = await YeuCauTraPhong.findByPk(requestId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!detail?.ngay_tra_da_duyet || detail.ngay_tra_da_duyet > today) return false;
+    if (!detail && manual) throw fail(409, "Yêu cầu thiếu hồ sơ trả phòng", "INVALID_MOVE_OUT_REQUEST");
+    if (!manual && (!detail?.ngay_tra_da_duyet || detail.ngay_tra_da_duyet > today)) return false;
     const contract = await HopDong.findByPk(detail.ma_hop_dong, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!contract || contract.trang_thai === "DA_THANH_LY") return false;
+    if (manual) await assertOwned({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId }, "contract", detail.ma_hop_dong, { transaction });
+    if (!contract || contract.trang_thai === "DA_THANH_LY") {
+      if (manual) throw fail(409, "Hợp đồng đã kết thúc hoặc không tồn tại", "MOVE_OUT_ALREADY_SETTLED");
+      return false;
+    }
     const room = await PhongTro.findByPk(contract.ma_phong, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!room || room.trang_thai === "DANG_XU_LY_TRA_PHONG") return false;
-    if (room.trang_thai !== "DANG_THUE") return false;
+    if (room?.trang_thai === "DANG_XU_LY_TRA_PHONG") return manual ? { contractId: contract.ma_hop_dong, started: false } : false;
+    if (room?.trang_thai !== "DANG_THUE") {
+      if (manual) throw fail(409, "Phòng chưa sẵn sàng xử lý trả phòng", "MOVE_OUT_NO_LONGER_ELIGIBLE");
+      return false;
+    }
+    const previousDate = detail.ngay_tra_da_duyet;
+    if (manual) await detail.update({ ngay_tra_da_duyet: today }, { transaction });
     await room.update({ trang_thai: "DANG_XU_LY_TRA_PHONG" }, { transaction });
     const tenant = await KhachThue.findByPk(request.ma_khach_thue, { transaction });
     if (tenant?.ma_tai_khoan) {
       await require("./notification.service").createIdempotent({
         loai_thong_bao: "BAT_DAU_TRA_PHONG",
         noi_dung: `Phòng đã chuyển sang xử lý trả phòng theo ngày được duyệt ${detail.ngay_tra_da_duyet}.`,
-        thoi_diem_tao: new Date(), ma_tai_khoan: tenant.ma_tai_khoan,
+        thoi_diem_tao: now, ma_tai_khoan: tenant.ma_tai_khoan,
         khoa_su_kien: `BAT_DAU_TRA_PHONG:${request.ma_yeu_cau}:${detail.ngay_tra_da_duyet}`,
       }, { transaction });
     }
     const ownerId = await getLandlordAccountForRoom(contract.ma_phong, transaction);
     if (ownerId) await require("./notification.service").createIdempotent({
       loai_thong_bao: "BAT_DAU_TRA_PHONG", noi_dung: "Phòng đã đến ngày trả được duyệt. Mở quyết toán để thanh lý hợp đồng.",
-      thoi_diem_tao: new Date(), ma_tai_khoan: ownerId,
+      thoi_diem_tao: now, ma_tai_khoan: ownerId,
       khoa_su_kien: `BAT_DAU_TRA_PHONG:${request.ma_yeu_cau}:${detail.ngay_tra_da_duyet}`,
     }, { transaction });
     await writeAuditLog({
-      transaction, actorId, action: "MOVE_OUT_DUE_STARTED", entityType: "YeuCau",
+      transaction, actorId, action: "MOVE_OUT_DUE_STARTED", entityType: "YeuCau", reason: manual?.reason,
+      before: { approvedMoveOutDate: previousDate },
       entityId: request.ma_yeu_cau, after: { roomId: room.ma_phong, approvedMoveOutDate: detail.ngay_tra_da_duyet },
     });
-    return true;
+    return manual ? { contractId: contract.ma_hop_dong, started: true } : true;
   });
+}
+
+function startToday(requestId, payload, actorId, now = new Date()) {
+  const today = dateOnly(now);
+  const reason = typeof payload?.reason === "string" ? payload.reason.trim() : "";
+  if (reason.length < 10 || reason.length > 1000) throw fail(422, "Lý do cần từ 10 đến 1000 ký tự", "INVALID_MOVE_OUT_REASON");
+  if (payload.date !== undefined && payload.date !== today) throw fail(422, "Chỉ được bắt đầu vào ngày hiện tại theo giờ Việt Nam", "MOVE_OUT_TODAY_REQUIRED");
+  return processOneDueRequest(requestId, today, actorId, now, { reason });
 }
 
 async function processDueMoveOuts({ now = new Date(), actorId } = {}) {
@@ -199,9 +222,9 @@ async function processDueMoveOuts({ now = new Date(), actorId } = {}) {
   });
   let processed = 0;
   for (const detail of due) {
-    if (await processOneDueRequest(detail.ma_yeu_cau, today, systemActor)) processed += 1;
+    if (await processOneDueRequest(detail.ma_yeu_cau, today, systemActor, now)) processed += 1;
   }
   return { due: due.length, processed, date: today };
 }
 
-module.exports = { approve, revoke, processDueMoveOuts, dateOnly, addDays, validDate, validateDate, validatePayload, context, create };
+module.exports = { approve, revoke, startToday, processDueMoveOuts, dateOnly, addDays, validDate, validateDate, validatePayload, context, create };

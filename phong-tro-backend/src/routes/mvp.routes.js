@@ -440,6 +440,10 @@ router.post("/requests/:id/revoke", landlord, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+router.post("/move-outs/requests/:id/start-today", landlord, async (req, res, next) => {
+  try { return data(res, await moveOutRequestService.startToday(req.params.id, req.body, req.user.ma_tai_khoan)); } catch (error) { next(error); }
+});
+
 router.get("/move-outs", landlord, async (req, res, next) => {
   try {
     const buildingIds = await getOwnedBuildingIds(req.user);
@@ -474,7 +478,9 @@ router.get("/move-outs", landlord, async (req, res, next) => {
             : roomStatus === "DANG_THUE" ? "CHO_XU_LY_TRA_PHONG" : "PHONG_KHONG_SAN_SANG";
       return { ...row, ma_hop_dong: contractId, trang_thai_hop_dong: statusByContract.get(contractId) || null,
         ngay_tra_da_duyet: approvedDate, trang_thai_phong: roomStatus,
-        tinh_trang_xu_ly: stage, co_the_quyet_toan: stage === "SAN_SANG_QUYET_TOAN" };
+        tinh_trang_xu_ly: stage, co_the_quyet_toan: stage === "SAN_SANG_QUYET_TOAN",
+        trang_thai_quy_trinh: stage === "SAN_SANG_QUYET_TOAN" ? "DANG_XU_LY_TRA_PHONG" : "DA_PHE_DUYET",
+        co_the_xu_ly_ngay: roomStatus === "DANG_THUE" };
     }));
   } catch (e) { next(e); }
 });
