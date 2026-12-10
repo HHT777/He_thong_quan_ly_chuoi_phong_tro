@@ -30,6 +30,8 @@ const decision = Joi.object({
 });
 const scope = (buildingId, ky, loai) => ({ ma_can: buildingId, ky, ...(loai ? { loai } : {}) });
 
+const currentVersion = (rows) => rows.find((row) => row.ban_hien_hanh === 1);
+
 function validateScope(period, type) {
   if (!validPeriod(period) || (type !== undefined && !validType(type))) throw fail(422, "INVALID_SUPPLIER_SCOPE", "Kỳ hoặc loại chi phí không hợp lệ");
 }
@@ -86,7 +88,7 @@ async function write(user, buildingId, period, type, action, body = {}) {
     await assertPeriodOpen(buildingId, period, transaction);
     const where = scope(buildingId, period, type);
     const rows = await ChiPhiNhaCungCap.findAll({ where, transaction, lock: transaction.LOCK.UPDATE, order: [["phien_ban", "DESC"]] });
-    const old = rows.find((row) => row.ban_hien_hanh === 1);
+    const old = currentVersion(rows);
     if (action === "create" && old) throw fail(409, "SUPPLIER_COST_EXISTS", "Căn, kỳ và loại này đã có bản hiện hành");
     if (action !== "create" && !old) throw notFoundError();
     const before = old?.get({ plain: true });
@@ -136,4 +138,4 @@ async function list(user, buildingId, period, type) {
   return { costs: rows.map(view), lock, categories: expenseType };
 }
 
-module.exports = { list, write };
+module.exports = { list, write, currentVersion };

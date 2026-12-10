@@ -27,6 +27,10 @@ async function getAccrual({ from, to, buildingId, ownedBuildingIds, expenseWhere
     KhoanChi.findAll({ where: { ...expenseWhere, ...(from || to ? { ngay_phat_sinh: dateWhere } : {}) } }),
     KhoaKy.findAll({ where: { ...scope, ...(from || to ? { ky: period } : {}), trang_thai: "DA_KHOA" } }),
   ]);
+  return summarizeAccrual({ bills, costs, expenses, locks });
+}
+
+function summarizeAccrual({ bills, costs, expenses, locks }) {
   const utility = new Map();
   const bucket = (id, periodKey) => {
     const key = keyFor(id, periodKey);
@@ -65,4 +69,4 @@ async function getAccrual({ from, to, buildingId, ownedBuildingIds, expenseWhere
   };
 }
 
-module.exports = { getAccrual };
+module.exports = { getAccrual, summarizeAccrual };
