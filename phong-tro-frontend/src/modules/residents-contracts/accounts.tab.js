@@ -21,6 +21,39 @@ export default listTab({ id: "tenant-accounts", route: "/residents-contracts/acc
   buildingMatch: (row, scope) => scope.matchesResident(row),
   actionMenu: true,
   toolbarActions: [{
+    id: "lock-tasks",
+    label: "Cần xác nhận khóa",
+    className: "btn--secondary",
+    run: async (context) => {
+      try {
+        const { data: tasks } = await context.api.get("/v1/accounts/lock-tasks");
+        const modal = document.createElement("dialog");
+        const heading = document.createElement("h3");
+        heading.textContent = "Tài khoản cần xác nhận khóa";
+        modal.append(heading);
+        if (!tasks.length) modal.append("Không có tài khoản chờ xác nhận.");
+        for (const task of tasks) {
+          const row = document.createElement("p");
+          const account = document.createElement("a");
+          account.href = `#/residents-contracts/accounts?${new URLSearchParams({ tenantId: task.tenantId, reportId: task.reportId })}`;
+          account.textContent = task.name;
+          account.addEventListener("click", () => modal.close());
+          row.append(account);
+          modal.append(row);
+        }
+        const close = document.createElement("button");
+        close.className = "btn btn--secondary";
+        close.textContent = "Đóng";
+        close.addEventListener("click", () => modal.close());
+        modal.append(close);
+        modal.addEventListener("close", () => modal.remove(), { once: true });
+        document.body.append(modal);
+        modal.showModal();
+      } catch (error) {
+        showToast(error.message, "error");
+      }
+    },
+  }, {
     id: "create-account",
     label: "Tạo tài khoản",
     className: "btn--primary",
@@ -93,10 +126,33 @@ export default listTab({ id: "tenant-accounts", route: "/residents-contracts/acc
     },
     {
       id: "lock",
-      label: "Khóa",
+      label: "Khóa tài khoản",
       visible: (row) => row.taiKhoan?.trang_thai === "HOAT_DONG",
-      confirm: (row) => `Khóa tài khoản ${row.taiKhoan.ten_dang_nhap}?`,
-      run: (context, row) => context.api.patch(`/v1/accounts/${row.ma_tai_khoan}/status`, { status: "DA_KHOA" }),
+      fields: [{ name: "reason", label: "Lý do khóa (bắt buộc khi có cảnh báo)", type: "textarea", maxLength: 1000 }],
+      onOpen: async ({ context, row, form }) => {
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        const message = document.createElement("p");
+        message.setAttribute("role", "status");
+        message.textContent = `Đang kiểm tra tài khoản ${row.taiKhoan.ten_dang_nhap}…`;
+        form.prepend(message);
+        try {
+          const { data } = await context.api.get(`/v1/accounts/${row.ma_tai_khoan}/lock-preview`);
+          message.textContent = data.warnings.join(" · ") || `Xác nhận khóa tài khoản ${row.taiKhoan.ten_dang_nhap}?`;
+          form.elements.reason.required = data.warnings.length > 0;
+          submit.disabled = false;
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      },
+      run: async (context, row, { reason }) => {
+        try {
+          await context.api.patch(`/v1/accounts/${row.ma_tai_khoan}/status`, { status: "DA_KHOA", confirmed: true, reason });
+        } catch (error) {
+          if (error.details?.warnings?.length) error.message += ` (${error.details.warnings.join(" · ")})`;
+          throw error;
+        }
+      },
     },
     {
       id: "unlock",

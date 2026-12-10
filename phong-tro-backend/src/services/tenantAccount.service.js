@@ -1,8 +1,9 @@
-const { Op } = require("sequelize");
+const { Op, Transaction } = require("sequelize");
 const sequelize = require("../config/database");
 const { TaiKhoan, KhachThue, HopDong, TienCoc } = require("../models");
 const { writeAuditLog } = require("./auditLog.service");
 const { assertOwned } = require("./ownership.service");
+const lockTasks = require("./accountLockTask.service");
 const ownerUser = (actorId) => ({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId });
 
 const ACTIVE_CONTRACT_STATES = Object.freeze(["DANG_HIEU_LUC", "SAP_HET_HAN"]);
@@ -90,34 +91,60 @@ function assertTenantRole(account) {
 }
 
 async function requireTenantAccount(accountId, transaction) {
+  const tenant = await KhachThue.findOne({
+    where: { ma_tai_khoan: accountId }, transaction, lock: transaction.LOCK.UPDATE,
+  });
   const account = await TaiKhoan.findByPk(accountId, {
     transaction,
     lock: transaction.LOCK.UPDATE,
   });
   if (!account) throw fail(404, "ACCOUNT_NOT_FOUND", "Tài khoản không tồn tại");
   assertTenantRole(account);
-  const tenant = await KhachThue.findOne({
-    where: { ma_tai_khoan: account.ma_tai_khoan },
-    transaction,
-    lock: transaction.LOCK.UPDATE,
-  });
   if (!tenant) throw fail(409, "TENANT_PROFILE_REQUIRED", "Tài khoản khách thuê chưa liên kết hồ sơ khách thuê");
   return { account, tenant };
 }
 
-async function updateStatus(accountId, status, actorId) {
+async function checkLock(user, accountId, tenant, transaction) {
+  await lockTasks.assertTaskOwner(user, accountId, transaction);
+  if (await lockTasks.hasActiveContract(tenant.ma_khach_thue, transaction)) {
+    throw fail(409, "ACCOUNT_HAS_ACTIVE_CONTRACT", "Không thể khóa tài khoản còn hợp đồng hiệu lực");
+  }
+  return lockTasks.warnings(tenant.ma_khach_thue, transaction);
+}
+
+async function previewLock(accountId, actorId) {
+  return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
+    const user = ownerUser(actorId);
+    await assertOwned(user, "account", accountId, { transaction });
+    const { tenant } = await requireTenantAccount(accountId, transaction);
+    return { warnings: await checkLock(user, accountId, tenant, transaction) };
+  });
+}
+
+async function updateStatus(accountId, status, actorId, options = {}) {
   if (!["HOAT_DONG", "DA_KHOA"].includes(status)) {
     throw fail(422, "INVALID_ACCOUNT_STATUS", "Trạng thái tài khoản không hợp lệ");
   }
-  return sequelize.transaction(async (transaction) => {
-    await assertOwned(ownerUser(actorId), "account", accountId, { transaction });
+  return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
+    const user = ownerUser(actorId);
+    await assertOwned(user, "account", accountId, { transaction });
     const { account, tenant } = await requireTenantAccount(accountId, transaction);
     if (account.trang_thai === status) {
       throw fail(409, "ACCOUNT_STATUS_UNCHANGED", `Tài khoản đã ở trạng thái ${status}`);
     }
+    let warnings = [];
+    const reason = typeof options.reason === "string" ? options.reason.trim() : "";
     if (status === "HOAT_DONG") await requireRentalEligibility(tenant.ma_khach_thue, transaction);
+    else {
+      warnings = await checkLock(user, accountId, tenant, transaction);
+      if (warnings.length && (options.confirmed !== true || !reason || reason.length > 1000)) {
+        throw Object.assign(fail(409, "ACCOUNT_LOCK_CONFIRMATION_REQUIRED", "Cần xác nhận cảnh báo và ghi lý do khóa (tối đa 1000 ký tự)"), { details: { warnings } });
+      }
+      await lockTasks.close(accountId, "DA_KHOA", transaction);
+    }
     const before = accountDto(account); await account.update({ trang_thai: status }, { transaction });
-    await writeAuditLog({ transaction, actorId, action: status === "DA_KHOA" ? "ACCOUNT_LOCKED" : "ACCOUNT_UNLOCKED", entityType: "TaiKhoan", entityId: accountId, before, after: accountDto(account) });
+    await writeAuditLog({ transaction, actorId, action: status === "DA_KHOA" ? "ACCOUNT_LOCKED" : "ACCOUNT_UNLOCKED", entityType: "TaiKhoan", entityId: accountId, before,
+      reason: warnings.length ? reason : undefined, after: { ...accountDto(account), ...(warnings.length ? { warnings } : {}) } });
     return accountDto(account);
   });
 }
@@ -147,5 +174,6 @@ module.exports = {
   assertTenantRole,
   requireTenantAccount,
   updateStatus,
+  previewLock,
   resetPassword,
 };

@@ -121,7 +121,11 @@ router.get("/accounts/lock-tasks", landlord, async (req, res, next) => {
   catch (error) { next(error); }
 });
 router.patch("/accounts/:id/status", landlord, async (req, res, next) => {
-  try { return data(res, await tenantAccountService.updateStatus(req.params.id, req.body.status, req.user.ma_tai_khoan)); } catch (e) { next(e); }
+  try { return data(res, await tenantAccountService.updateStatus(req.params.id, req.body.status, req.user.ma_tai_khoan, req.body)); } catch (e) { next(e); }
+});
+router.get("/accounts/:id/lock-preview", landlord, async (req, res, next) => {
+  try { return data(res, await tenantAccountService.previewLock(req.params.id, req.user.ma_tai_khoan)); }
+  catch (error) { next(error); }
 });
 router.post("/accounts/reset-password", landlord, async (req, res, next) => {
   try { return data(res, await tenantAccountService.resetPassword(req.body.tenantId, req.user.ma_tai_khoan)); } catch (e) { next(e); }
