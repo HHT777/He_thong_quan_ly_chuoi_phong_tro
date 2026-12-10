@@ -94,7 +94,10 @@ export default {
         const index = Number(button.dataset.detail ?? button.dataset.approve ?? button.dataset.reject ?? button.dataset.revoke ?? button.dataset.settle);
         const row = data[index];
         if (!row) return;
-        if (button.dataset.settle != null) { window.location.hash = "#/operations/move-outs"; return; }
+        if (button.dataset.settle != null) {
+          window.location.hash = `#/operations/move-outs?requestId=${encodeURIComponent(row.ma_yeu_cau)}`;
+          return;
+        }
         if (button.dataset.detail != null) {
           showRequestDetails(row, scope);
           return;
