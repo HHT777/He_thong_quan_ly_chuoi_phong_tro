@@ -22,4 +22,8 @@ Chủ trọ sở hữu căn được khóa kỳ đã kết thúc theo tháng Vi�
 
 Kỳ bị khóa trả 409 PERIOD_LOCKED. Các thao tác thu vào hôm nay dùng ngày hôm nay, kể cả khi thu nợ kỳ đã khóa.
 
+D30 bổ sung `periodAccounting.closed` và `periodAccounting.currentBalance` kèm `asOf` cho báo cáo tháng khi toàn bộ căn trong phạm vi đã khóa.
+
+D31 yêu cầu xác nhận cảnh báo trước khi ghi thanh lý hồi tố hoặc chuyển căn có ảnh hưởng đến kỳ khóa. Phản hồi chứa mã, kỳ, căn và số phiếu bị ảnh hưởng. Xác nhận và danh sách ảnh hưởng được ghi audit trong cùng giao dịch. `ThanhToan` lưu mã hợp đồng và không lưu căn tại thời điểm phát hành. Phần phát sinh quy theo phòng hiện tại của hợp đồng. `KhoanThu` có căn ghi nhận riêng. Đưa việc đóng băng căn trên phiếu vào backlog.
+
 Chi phí kỳ sau, thu theo phiếu kỳ sau và thanh lý/hoàn cọc theo ngày của kỳ sau không đổi kỳ trước. Thu hôm nay hoặc khấu trừ cọc vào nợ của một phiếu cũ vẫn có thể giảm trường còn phải thu của kỳ đã khóa. Quyết toán gán ngày kiểm tra thuộc kỳ khóa còn có thể đổi dòng tiền khấu trừ cọc của kỳ đó. Giữ nghiệp vụ cho phép theo D27 và chờ chốt cách báo cáo nợ lịch sử, cách ghi ngày với thanh lý hồi tố.

@@ -66,6 +66,9 @@ async function settle(contractId, payload, actorId, { now = new Date() } = {}) {
     if (!request) throw fail(422, "Yêu cầu trả phòng chưa duyệt", "INVALID_MOVE_OUT_REQUEST");
     const approvedMoveOutDate = requireApprovedMoveOutDate(request, now);
     const settlementDate = businessDate(payload.inspectionDate || approvedMoveOutDate);
+    const lockedPeriodImpact = await require("./lockedPeriodImpact.service").checkImpact({
+      contractId, buildings: [room.ma_can], date: settlementDate, operation: "settlement", confirmation: payload.lockedPeriodConfirmation, transaction,
+    });
     const period = dayRatio(settlementDate);
     const rates = await require('./utilityRates.service').forPeriod(contract, settlementDate.slice(0, 7), transaction);
     const previous = await ChiSoDien.findOne({ where: { ma_phong: contract.ma_phong, da_xoa: false, trang_thai_xac_nhan: "DA_XAC_NHAN" }, order: [["ngay_ghi_nhan", "DESC"], ["ma_chi_so", "DESC"]], transaction, lock: transaction.LOCK.UPDATE });
@@ -113,13 +116,14 @@ async function settle(contractId, payload, actorId, { now = new Date() } = {}) {
     await ThanhVienPhong.update({ trang_thai_cu_tru: "DA_ROI", ngay_roi: settlementDate }, { where: { ma_hop_dong: contractId, trang_thai_cu_tru: "DANG_O" }, transaction });
     const before = contract.get({ plain: true }); await contract.update({ trang_thai: "DA_THANH_LY", ngay_thanh_ly: settlementDate }, { transaction });
     await contractLifecycle.recordChange({ contract, before, after: contract, reason: payload.reason || "Thanh lý", actorId, transaction, action: "LIQUIDATED" }); await room.update({ trang_thai: "TRONG" }, { transaction });
-    await writeAuditLog({ transaction, actorId, action: "MOVE_OUT_SETTLED", entityType: "BienBanTraPhong", entityId: report.ma_bien_ban, after: { totalDeduction, refund, postDebt } });
+    await writeAuditLog({ transaction, actorId, action: "MOVE_OUT_SETTLED", entityType: "BienBanTraPhong", entityId: report.ma_bien_ban,
+      after: { totalDeduction, refund, postDebt, ...(lockedPeriodImpact.length ? { lockedPeriodImpact } : {}) } });
     if (tenant?.ma_tai_khoan) await require("./notification.service").createIdempotent({
       loai_thong_bao: "THANH_LY_HOP_DONG", noi_dung: "Hợp đồng đã thanh lý.",
       thoi_diem_tao: now, ma_tai_khoan: tenant.ma_tai_khoan, khoa_su_kien: `THANH_LY_HOP_DONG:${contractId}`,
     }, { transaction });
     await require("./accountLockTask.service").createAfterSettlement(tenant, contract, report, actorId, transaction, now);
-    return { report, totalDeduction, refund, postDebt, snapshot };
+    return { report, totalDeduction, refund, postDebt, snapshot, ...(lockedPeriodImpact.length ? { warnings: lockedPeriodImpact } : {}) };
   });
 }
 async function recordDepositRefund(reportId, payload, actorId, { now = new Date() } = {}) {

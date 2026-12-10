@@ -1,4 +1,5 @@
 import { listTab } from "../../shared/components/tab-factory.js";
+import { submitWithPeriodConfirmation } from "../../shared/components/locked-period-confirmation.js";
 import { date, money, openFormModal, escapeHtml, confirmAction } from "../../shared/components/view.js";
 import { statusLabel } from "../../shared/components/status-labels.mjs";
 import { integerVnd, requiredText } from "../../core/idempotency.js";
@@ -291,7 +292,9 @@ export default listTab({ id: "contracts", route: "/residents-contracts/contracts
         { name: "reason", label: "Lý do", type: "textarea", required: true },
       ], initial: { newRent: row.gia_thue }, submit: async (raw) => {
         if (!await confirmAction("Chuyển phòng sẽ chốt điện phòng cũ và cập nhật hợp đồng. Tiếp tục?")) return false;
-        await context.api.post(`/hop-dong/${encodeURIComponent(row.ma_hop_dong)}/transfers`, { targetRoomId: raw.targetRoomId, transferDate: raw.transferDate, finalElectricityReading: integerVnd(raw.finalElectricityReading, "Chỉ số cuối"), initialElectricityReading: integerVnd(raw.initialElectricityReading, "Chỉ số đầu"), newRent: integerVnd(raw.newRent, "Giá thuê mới", { positive: true }), reason: requiredText(raw.reason, "Lý do") });
+        const path = `/hop-dong/${encodeURIComponent(row.ma_hop_dong)}/transfers`;
+        const result = await submitWithPeriodConfirmation((body) => context.api.post(path, body), { targetRoomId: raw.targetRoomId, transferDate: raw.transferDate, finalElectricityReading: integerVnd(raw.finalElectricityReading, "Chỉ số cuối"), initialElectricityReading: integerVnd(raw.initialElectricityReading, "Chỉ số đầu"), newRent: integerVnd(raw.newRent, "Giá thuê mới", { positive: true }), reason: requiredText(raw.reason, "Lý do") });
+        if (!result) return false;
       } });
     },
   }],

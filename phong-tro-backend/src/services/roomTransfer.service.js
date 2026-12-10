@@ -71,6 +71,11 @@ async function transfer(contractId, payload, actorId) {
     if (occupants > Number(targetRoom.so_nguoi_toi_da)) throw fail(409, "Phòng đích không đủ sức chứa", "TARGET_ROOM_CAPACITY_EXCEEDED");
     const latestSource = await ChiSoDien.findOne({ where: { ma_phong: sourceRoom.ma_phong, da_xoa: false }, order: [["ngay_ghi_nhan", "DESC"], ["ma_chi_so", "DESC"]], transaction });
     if (latestSource && finalReading < Number(latestSource.chi_so_moi)) throw fail(422, "Chỉ số điện cuối nhỏ hơn chỉ số gần nhất", "TRANSFER_READING_DECREASED");
+    const lockedPeriodImpact = sourceRoom.ma_can === targetRoom.ma_can ? []
+      : await require("./lockedPeriodImpact.service").checkImpact({
+        contractId, buildings: [sourceRoom.ma_can, targetRoom.ma_can], date: transferDate,
+        operation: "transfer", confirmation: payload.lockedPeriodConfirmation, transaction,
+      });
 
     await closeOrCreateReading({ roomId: sourceRoom.ma_phong, date: transferDate, value: finalReading, unitPrice: contract.don_gia_dien, actorId, transaction, initial: false, contractId });
     await closeOrCreateReading({ roomId: targetRoom.ma_phong, date: transferDate, value: initialReading, unitPrice: contract.don_gia_dien, actorId, transaction, initial: true, contractId });
@@ -86,10 +91,11 @@ async function transfer(contractId, payload, actorId) {
       chi_so_dien_dau_phong_moi: initialReading, nguoi_thuc_hien_id: actorId,
     }, { transaction });
     await lifecycle.recordChange({ contract, before, after: contract, reason, actorId, transaction, action: "ROOM_TRANSFERRED" });
-    await writeAuditLog({ transaction, actorId, action: "ROOM_TRANSFERRED", entityType: "LichSuChuyenPhong", entityId: history.ma_lich_su, before: { roomId: sourceRoom.ma_phong }, after: { roomId: targetRoom.ma_phong }, reason });
+    await writeAuditLog({ transaction, actorId, action: "ROOM_TRANSFERRED", entityType: "LichSuChuyenPhong", entityId: history.ma_lich_su, before: { roomId: sourceRoom.ma_phong },
+      after: { roomId: targetRoom.ma_phong, ...(lockedPeriodImpact.length ? { lockedPeriodImpact } : {}) }, reason });
     const tenant = await KhachThue.findByPk(contract.ma_khach_thue, { transaction });
     if (tenant?.ma_tai_khoan) await require("./notification.service").createIdempotent({ ma_tai_khoan: tenant.ma_tai_khoan, loai_thong_bao: "CHUYEN_PHONG", noi_dung: `Hợp đồng đã chuyển sang phòng ${targetRoom.so_phong} từ ngày ${transferDate}.`, thoi_diem_tao: new Date(), khoa_su_kien: `CHUYEN_PHONG:${contract.ma_hop_dong}:${transferDate}` }, { transaction });
-    return { contract, history };
+    return { contract, history, ...(lockedPeriodImpact.length ? { warnings: lockedPeriodImpact } : {}) };
   });
 }
 

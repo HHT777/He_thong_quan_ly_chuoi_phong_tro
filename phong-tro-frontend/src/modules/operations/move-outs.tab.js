@@ -4,6 +4,7 @@ import { createRequestKeyStore, integerVnd, requiredText } from "../../core/idem
 import { loadAllPages } from "./incident-form.mjs";
 import { approvedMoveOutRequests, moveOutStatus } from "./move-outs.model.mjs";
 import { openSettlementPrint } from "./settlement-print.js";
+import { submitWithPeriodConfirmation } from "../../shared/components/locked-period-confirmation.js";
 import "./move-outs.css";
 
 const meta = { id: "move-outs", route: "/operations/move-outs", title: "Trả phòng & thanh lý", tabLabel: "Trả phòng", group: "move-outs", order: 52, roles: ["CHU_TRO"] };
@@ -117,7 +118,9 @@ async function render(context, openRequestId) {
             if (assetDeductions.some((x) => !x.reason)) throw new Error("Tài sản hỏng/mất phải có lý do.");
             const violationDeductions = [...form.querySelectorAll("[data-violation-row]")].filter((x) => x.querySelector("[data-violation-selected]").checked).map((x) => ({ violationId: x.dataset.violationId, amount: integerVnd(x.querySelector("[data-violation-amount]").value, "Mức phạt") }));
             const payload = { inspectionDate: raw.inspectionDate, finalElectricityReading: integerVnd(raw.finalElectricityReading, "Chỉ số điện cuối"), roomCondition: requiredText(raw.roomCondition, "Tình trạng phòng"), assetsChecked: raw.assetsChecked === "on", debtReviewed: raw.debtReviewed === "on", deduction: integerVnd(raw.deduction, "Khấu trừ khác"), reason: raw.reason.trim() || undefined, assetDeductions, violationDeductions, moveOutRequestId: row.ma_yeu_cau };
-            const settled = (await context.api.post(`/v1/move-outs/${row.ma_hop_dong}/settle`, payload)).data;
+            const result = await submitWithPeriodConfirmation((body) => context.api.post(`/v1/move-outs/${row.ma_hop_dong}/settle`, body), payload);
+            if (!result) return;
+            const settled = result.data;
             workspace.innerHTML = resultMarkup(settled);
             workspace.querySelector("[data-print-settlement]").onclick = () => {
               openSettlementPrint(context.api, row.ma_hop_dong).catch((error) => showToast(error.message, "error"));
