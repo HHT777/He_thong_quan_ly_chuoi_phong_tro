@@ -53,6 +53,56 @@ async function createOtherContract(owner, rental) {
   assert.equal(result.response.status, 201, JSON.stringify(result.body));
 }
 
+test("030 preserves token cutoff precision and rejects pre-lock JWT after a same-second unlock", async (t) => {
+  const target = approvedTestTarget(process.env, process.env.DB_NAME);
+  assert.equal(process.env.NODE_ENV, "test");
+  assert.equal(process.env.DB_HOST, target.host);
+  assert.equal(Number(process.env.DB_PORT), target.port);
+  const sql = (file) => fs.readFileSync(path.join(__dirname, "../migrations", file), "utf8");
+  const name = "030_tenant_session_cutoff.sql";
+  const db = await mysql.createConnection({ ...target, user: process.env.DB_USER, password: process.env.DB_PASSWORD, multipleStatements: true });
+  const columns = async () => (await db.query("SELECT DATETIME_PRECISION FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='TaiKhoan' AND column_name='phienHopLeTu'"))[0];
+  try {
+    for (const _ of [1, 2]) await db.query(sql(name));
+    await db.query(sql(`rollback/${name}`));
+    assert.deepEqual(await columns(), []);
+    await db.query(sql(`rollback/${name}`));
+    await db.query(sql(name));
+    assert.equal((await columns())[0].DATETIME_PRECISION, 3);
+    const { rental, actorId } = await fixture("same-second-lock");
+    const contract = await HopDong.findByPk(rental.contract.ma_hop_dong);
+    const account = await TaiKhoan.findByPk(rental.account.ma_tai_khoan);
+    const { updateStatus } = require("../src/services/tenantAccount.service");
+    const auth = require("../src/services/auth.service");
+    await contract.update({ trang_thai: "HET_HAN" });
+    const second = Math.ceil((Date.now() + 1) / 1000) * 1000;
+    t.mock.timers.enable({ apis: ["Date"], now: second + 100 });
+    let oldToken, tiedToken, newToken;
+    try {
+      oldToken = auth.issueTenantSession(account, rental.tenant.ma_khach_thue).token;
+      t.mock.timers.setTime(second + 500);
+      tiedToken = auth.issueTenantSession(account, rental.tenant.ma_khach_thue).token;
+      await updateStatus(account.ma_tai_khoan, "DA_KHOA", actorId);
+      await contract.update({ trang_thai: "DANG_HIEU_LUC" });
+      t.mock.timers.setTime(second + 750);
+      await updateStatus(account.ma_tai_khoan, "HOAT_DONG", actorId);
+      await account.reload();
+      newToken = auth.issueTenantSession(account, rental.tenant.ma_khach_thue).token;
+    } finally { t.mock.timers.reset(); }
+    assert.equal(account.phien_hop_le_tu.getTime(), second + 750);
+    assert.equal(Math.floor(jwt.decode(oldToken).iat), Math.floor(jwt.decode(newToken).iat));
+    assert.equal((await json(oldToken, "GET", "/api/auth/profile")).response.status, 401);
+    assert.equal((await json(tiedToken, "GET", "/api/auth/profile")).response.status, 401);
+    assert.equal((await json(newToken, "GET", "/api/auth/profile")).response.status, 200);
+    const rollback = await db.query(sql(`rollback/${name}`));
+    assert.match(JSON.stringify(rollback[0]), /Rollback blocked: account session cutoffs exist/);
+    assert.equal((await columns())[0].DATETIME_PRECISION, 3);
+  } finally {
+    if (!(await columns()).length) await db.query(sql(name));
+    await db.end();
+  }
+});
+
 test("Phase 2 migration up/down and D16 report on the isolated seed", async () => {
   const target = approvedTestTarget(process.env, process.env.DB_NAME);
   assert.equal(process.env.NODE_ENV, "test");
@@ -108,56 +158,6 @@ test("Phase 2 move-out date and permission checks and concurrent due job start o
   assert.equal((await PhongTro.findByPk(rental.room.ma_phong)).trang_thai, "DANG_XU_LY_TRA_PHONG");
   assert.equal(await AuditLog.count({ where: { entity_id: detail.ma_yeu_cau, action: "MOVE_OUT_DUE_STARTED" } }), 1);
   assert.equal((await HopDong.findByPk(rental.contract.ma_hop_dong)).trang_thai, "DANG_HIEU_LUC");
-});
-
-test("030 preserves token cutoff precision and rejects pre-lock JWT after a same-second unlock", async (t) => {
-  const target = approvedTestTarget(process.env, process.env.DB_NAME);
-  assert.equal(process.env.NODE_ENV, "test");
-  assert.equal(process.env.DB_HOST, target.host);
-  assert.equal(Number(process.env.DB_PORT), target.port);
-  const sql = (file) => fs.readFileSync(path.join(__dirname, "../migrations", file), "utf8");
-  const name = "030_tenant_session_cutoff.sql";
-  const db = await mysql.createConnection({ ...target, user: process.env.DB_USER, password: process.env.DB_PASSWORD, multipleStatements: true });
-  const columns = async () => (await db.query("SELECT DATETIME_PRECISION FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='TaiKhoan' AND column_name='phienHopLeTu'"))[0];
-  const { rental, actorId } = await fixture("same-second-lock");
-  try {
-    for (const _ of [1, 2]) await db.query(sql(name));
-    await db.query(sql(`rollback/${name}`));
-    assert.deepEqual(await columns(), []);
-    await db.query(sql(`rollback/${name}`));
-    await db.query(sql(name));
-    assert.equal((await columns())[0].DATETIME_PRECISION, 3);
-    const contract = await HopDong.findByPk(rental.contract.ma_hop_dong);
-    const account = await TaiKhoan.findByPk(rental.account.ma_tai_khoan);
-    const { updateStatus } = require("../src/services/tenantAccount.service");
-    const auth = require("../src/services/auth.service");
-    await contract.update({ trang_thai: "HET_HAN" });
-    const second = Math.floor(Date.now() / 1000) * 1000;
-    t.mock.timers.enable({ apis: ["Date"], now: second + 100 });
-    let oldToken, tiedToken, newToken;
-    try {
-      oldToken = auth.issueTenantSession(account, rental.tenant.ma_khach_thue).token;
-      t.mock.timers.setTime(second + 500);
-      tiedToken = auth.issueTenantSession(account, rental.tenant.ma_khach_thue).token;
-      await updateStatus(account.ma_tai_khoan, "DA_KHOA", actorId);
-      await contract.update({ trang_thai: "DANG_HIEU_LUC" });
-      t.mock.timers.setTime(second + 750);
-      await updateStatus(account.ma_tai_khoan, "HOAT_DONG", actorId);
-      await account.reload();
-      newToken = auth.issueTenantSession(account, rental.tenant.ma_khach_thue).token;
-    } finally { t.mock.timers.reset(); }
-    assert.equal(account.phien_hop_le_tu.getTime(), second + 750);
-    assert.equal(Math.floor(jwt.decode(oldToken).iat), Math.floor(jwt.decode(newToken).iat));
-    assert.equal((await json(oldToken, "GET", "/api/auth/profile")).response.status, 401);
-    assert.equal((await json(tiedToken, "GET", "/api/auth/profile")).response.status, 401);
-    assert.equal((await json(newToken, "GET", "/api/auth/profile")).response.status, 200);
-    const rollback = await db.query(sql(`rollback/${name}`));
-    assert.match(JSON.stringify(rollback[0]), /Rollback blocked: account session cutoffs exist/);
-    assert.equal((await columns())[0].DATETIME_PRECISION, 3);
-  } finally {
-    if (!(await columns()).length) await db.query(sql(name));
-    await db.end();
-  }
 });
 
 test("D32 opening a legacy locked account rejects its pre-lock JWT", async () => {
