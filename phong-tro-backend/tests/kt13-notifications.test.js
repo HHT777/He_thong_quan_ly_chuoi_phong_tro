@@ -5,8 +5,32 @@ function harness() {
   const model={findAndCountAll:async o=>({rows:rows.filter(r=>matches(r,o.where)).slice(o.offset,o.offset+o.limit),count:rows.filter(r=>matches(r,o.where)).length}),count:async o=>rows.filter(r=>matches(r,o.where)).length,findOne:async o=>rows.find(r=>matches(r,o.where)),update:async (v,o)=>{const found=rows.filter(r=>matches(r,o.where));found.forEach(r=>Object.assign(r,v));return[found.length]}};
   const missing=()=>Object.assign(Error("Missing"),{status:404,code:"RESOURCE_NOT_FOUND"});
   const own=async(u,t,id)=>{ownership++;if(t==="incident"){if(u.vai_tro==="CHU_TRO"&&id==="11111111-1111-4111-8111-111111111111")return{da_xoa:false};throw missing();}if(["request","contract"].includes(t)){if(id==="11111111-1111-4111-8111-111111111111")return{loai_yeu_cau:"TRA_PHONG"};throw missing();}const r=rows.find(r=>r.ma_thong_bao===id&&r.ma_tai_khoan===u.ma_tai_khoan);if(!r)throw missing();return r;};
-  const module={exports:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../src/services/notification.service.js"),"utf8"),{module,exports:module.exports,require:n=>n==="../models"?{ThongBao:model}:n==="../config/database"?{transaction:async fn=>fn({})}:n==="./auditLog.service"?{writeAuditLog:async value=>audits.push(value)}:n==="./ownership.service"?{assertOwned:own,notFoundError:missing}:require(n)});
-  return{s:module.exports,rows,user:{ma_tai_khoan:"TENANT",vai_tro:"KHACH_THUE"},owner:{ma_tai_khoan:"TENANT",vai_tro:"CHU_TRO"},audits,ownership:()=>ownership};
+  const id = "11111111-1111-4111-8111-111111111111";
+  const contract = { ma_hop_dong: id, ma_khach_thue: "K", phongTro: { ma_can: "building" }, trang_thai: "DANG_HIEU_LUC", ngay_ket_thuc: "2099-01-01" };
+  const { Op } = require("sequelize");
+  const byId = (pk, record) => ({ findAll: async ({ where }) => where[pk][Op.in].includes(record[pk]) ? [record] : [] });
+  const targetModels = {
+    SuCo: byId("ma_su_co", { ma_su_co: id, phongTro: { ma_can: "building" } }),
+    YeuCau: byId("ma_yeu_cau", { ma_yeu_cau: id, ma_khach_thue: "K", loai_yeu_cau: "TRA_PHONG" }),
+    HopDong: byId("ma_hop_dong", { ...contract, trang_thai: "DA_THANH_LY" }),
+    YeuCauTraPhong: byId("ma_yeu_cau", { ma_yeu_cau: id, hopDong: contract }),
+  };
+  const load = (name, mock) => {
+    const module = { exports: {} };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, `../src/services/${name}.service.js`), "utf8"),
+      { module, exports: module.exports, URLSearchParams, require: (name) => mock[name] ?? require(name) });
+    return module.exports;
+  };
+  const resolver = load("notificationTarget", {
+    "../models": targetModels, "./ownership.service": { getOwnedBuildingIds: async () => ["building"] },
+    "../utils/businessDate.util": { businessDate: () => "2026-12-10" },
+  });
+  const service = load("notification", {
+    "../models": { ThongBao: model }, "../config/database": { transaction: async (fn) => fn({}) },
+    "./auditLog.service": { writeAuditLog: async (value) => audits.push(value) },
+    "./ownership.service": { assertOwned: own, notFoundError: missing }, "./notificationTarget.service": resolver,
+  });
+  return{s:service,rows,user:{ma_tai_khoan:"TENANT",ma_khach_thue:"K",vai_tro:"KHACH_THUE"},owner:{ma_tai_khoan:"TENANT",vai_tro:"CHU_TRO"},audits,ownership:()=>ownership};
 }
 test("KT13 list and unread use recipient JWT with bounded stable pagination and whitelist",async()=>{
   const h=harness(),r=await h.s.list(h.user);assert.equal(r.data.length,1);assert.equal(r.data[0].ma_thong_bao,"A");assert.equal(r.pagination.limit,25);assert.equal(Object.hasOwn(r.data[0],"ma_tai_khoan"),false);assert.equal((await h.s.unreadCount(h.user)).unreadCount,1);

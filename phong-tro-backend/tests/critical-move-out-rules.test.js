@@ -31,7 +31,7 @@ function frontendSources(directory) {
     if (["node_modules", "dist"].includes(entry.name)) return [];
     const target = path.join(directory, entry.name);
     if (entry.isDirectory()) return frontendSources(target);
-    return /\.(?:html|js)$/.test(entry.name) ? [fs.readFileSync(target, "utf8")] : [];
+    return /\.(?:html|m?js)$/.test(entry.name) ? [fs.readFileSync(target, "utf8")] : [];
   });
 }
 
@@ -66,7 +66,8 @@ test("CT-001 move-out approval keeps contract and room unchanged until the due j
   assert.doesNotMatch(approval, /contract\.update\(\{\s*trang_thai:/);
   assert.doesNotMatch(approval, /DANG_XU_LY_TRA_PHONG/);
   assert.match(moveOutRequestSource, /room\.update\(\{ trang_thai: "DANG_XU_LY_TRA_PHONG"/);
-  assert.doesNotMatch(routeSource, /requests\/:id\/withdraw/);
+  assert.doesNotMatch(approval, /requests\/:id\/withdraw/);
+  assert.match(routeSource, /router\.post\("\/me\/move-out-requests\/:id\/withdraw", tenant,/);
 });
 
 test("CT-002 settlement leaves the approved move-out request in its valid state", () => {
@@ -96,10 +97,10 @@ test("UC-15 settlement requires an approved date that has arrived", () => {
   assert.equal(requireApprovedMoveOutDate({ ngay_tra_da_duyet: "2026-11-01" }, now), "2026-11-01");
 });
 
-test("FR-186 frontend exposes owner revoke with a reason and no tenant withdraw route", () => {
+test("FR-186 frontend keeps owner revoke separate from tenant withdrawal", () => {
   const frontendSource = frontendSources(frontendRoot).join("\n");
 
-  assert.doesNotMatch(frontendSource, /\/withdraw\b/);
+  assert.match(frontendSource, /\/v1\/me\/move-out-requests\//);
   assert.match(ownerRequestSource, /data-revoke/);
   assert.match(ownerRequestSource, /\/v1\/requests\/\$\{encodeURIComponent\(row\.ma_yeu_cau\)\}\/revoke/);
   assert.match(ownerRequestSource, /requiredText\(raw\.reason/);

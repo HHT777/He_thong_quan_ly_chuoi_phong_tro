@@ -28,7 +28,7 @@ test("D31 discloses locked periods and audits deliberate confirmations for trans
   const contractId = transfer.contract.ma_hop_dong;
   const transferPath = `/api/hop-dong/${contractId}/transfers`;
   const move = { targetRoomId: target.room.ma_phong, transferDate: businessDate(), finalElectricityReading: 10, initialElectricityReading: 0, newRent: 2600000, reason };
-  const preview = (await call(transferPath, move, 409)).error;
+  const preview = await call(transferPath, move, 409);
   assert.equal(preview.code, "LOCKED_PERIOD_CONFIRMATION_REQUIRED");
   assert.deepEqual(preview.details.warnings, expected(transfer));
   assert.equal((await HopDong.findByPk(contractId)).ma_phong, transfer.room.ma_phong);
