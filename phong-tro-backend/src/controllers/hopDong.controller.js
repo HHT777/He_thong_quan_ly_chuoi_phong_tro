@@ -116,7 +116,12 @@ class HopDongController {
     try {
       const result = await require("../services/roomTransfer.service").transfer(req.params.id, req.body, req.user.ma_tai_khoan);
       res.status(201).json({ success: true, data: result, message: "Chuyển phòng thành công" });
-    } catch (error) { next(error); }
+    } catch (error) {
+      if (error.code === "LOCKED_PERIOD_CONFIRMATION_REQUIRED") {
+        return res.status(error.status).json({ success: false, code: error.code, message: error.message, details: error.details });
+      }
+      next(error);
+    }
   }
 
   async renewHopDong(req, res, next) {

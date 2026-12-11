@@ -68,6 +68,10 @@ class AuthService {
       return { changed: true, ...(isTenant ? this.issueTenantSession(account, tenant.ma_khach_thue) : this.issueSession(account)) };
     });
   }
+
+  changeTenantPassword(accountId, currentPassword, newPassword) {
+    return this.changePassword(accountId, currentPassword, newPassword);
+  }
   async login(ten_dang_nhap, mat_khau) {
     // Find account
     const taiKhoan = await TaiKhoan.findOne({

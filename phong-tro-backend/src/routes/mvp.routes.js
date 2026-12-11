@@ -139,7 +139,8 @@ router.get("/dashboard/insights", landlord, async (req, res, next) => {
 });
 router.patch("/account/password", async (req, res, next) => {
   try {
-    return data(res, await authService.changePassword(req.user.ma_tai_khoan, req.body.currentPassword, req.body.newPassword));
+    const change = req.user.vai_tro === "KHACH_THUE" ? authService.changeTenantPassword : authService.changePassword;
+    return data(res, await change.call(authService, req.user.ma_tai_khoan, req.body.currentPassword, req.body.newPassword));
   } catch (e) { next(e); }
 });
 

@@ -178,8 +178,8 @@ async function getCashflow(filters, { includeAccrual = true } = {}) {
   const lockedBuildings = new Set(accounting.warnings
     .filter((warning) => warning.code === "PERIOD_LOCKED" && warning.period === filters.periodValue)
     .map((warning) => warning.buildingId));
-  const buildings = buildingId ? [buildingId] : filters.ownedBuildingIds || [];
-  const lockedMonth = filters.periodType === "month" && buildings.length > 0 && buildings.every((id) => lockedBuildings.has(id));
+  const scopedBuildingIds = buildingId ? [buildingId] : filters.ownedBuildingIds || [];
+  const lockedMonth = filters.periodType === "month" && scopedBuildingIds.length > 0 && scopedBuildingIds.every((id) => lockedBuildings.has(id));
   const periodAccounting = lockedMonth ? {
     closed: {
       receivable: accounting.accrual.receivable, collected: result.totalCollected,

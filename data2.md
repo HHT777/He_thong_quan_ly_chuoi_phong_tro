@@ -382,7 +382,7 @@ constraint `fk_DeXuatBanCungPhong_maPhong` foreign key (`maPhong`) references `P
 primary key (`maYeuCau`)
 ) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `DeNghiHuyTraPhong` (
+create table `DeNghiHuyTraPhong` (
   `maDeNghi` varchar(36) NOT NULL,
   `maYeuCau` varchar(36) NOT NULL,
   `trangThai` varchar(30) NOT NULL DEFAULT 'CHO_XU_LY',

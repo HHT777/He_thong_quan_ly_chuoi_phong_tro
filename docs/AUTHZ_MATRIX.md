@@ -294,7 +294,7 @@ Danh sách trắng của khách đã thanh lý và hết hợp đồng hiệu l�
 | PATCH | /api/v1/account/password | Chỉ hoàn tất khôi phục phiên khi tài khoản đang bị bắt buộc đổi mật khẩu tạm |
 | GET | /api/v1/me/move-out-settlements | Biên bản, chi tiết quyết toán, hoàn cọc và công nợ sau thanh lý của khách đứng tên |
 | POST | /api/v1/me/bills/:id/evidence | Minh chứng cho khoản SAU_THANH_LY của hợp đồng DA_THANH_LY đứng tên khách |
-| GET | /api/v1/notifications, /api/v1/notifications/unread-count | Thông báo của chính tài khoản |
+| GET | /api/v1/notifications, /api/v1/notifications/unread-count, /api/v1/notifications/:id | Thông báo của chính tài khoản. Đích hồ sơ thanh lý và nợ sau thanh lý dùng GET /api/v1/me/move-out-settlements |
 | PATCH | /api/v1/notifications/read, /api/v1/notifications/read-all, /api/v1/notifications/:id/read | Chỉ đánh dấu đọc thông báo của chính tài khoản |
 
 Guard xác thực kiểm tra trạng thái theo dữ liệu hiện tại trong MySQL. Các route xác thực còn lại trả 403 SETTLED_TENANT_READ_ONLY. Khảo sát mã nguồn chưa tìm thấy luồng khiếu nại.

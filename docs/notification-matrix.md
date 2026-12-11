@@ -18,3 +18,5 @@ Thông báo lưu loại và mã trong khóa sự kiện. API kiểm người nh�
 | YEU_CAU_DAT_LAI_MAT_KHAU | Chủ trọ | Yêu cầu, tài khoản khách. Tài khoản cư dân | Căn hiện tại và hợp đồng hiệu lực |
 | RUT_YEU_CAU_TRA_PHONG, DE_NGHI_HUY_TRA_PHONG, KET_QUA_HUY_TRA_PHONG | Chủ trọ, khách | Yêu cầu hoặc đề nghị. Trả phòng và thanh lý hoặc Yêu cầu khách | Kiểm chủ thể, căn và trạng thái đề nghị. Lịch sử quyết định vẫn được giữ |
 | THONG_BAO_CHU_TRO và thông báo truyền tin chung | Khách | Không có bản ghi đích | Nội dung dành cho người nhận |
+| THANH_TOAN_KY (dữ liệu cũ) | Khách, chủ trọ | Phiếu nếu xác minh được mã. Trang tài chính hoặc phiếu thu nếu thiếu mã | Cùng phạm vi với PHIEU_THU |
+| SU_CO_DA_XU_LY (dữ liệu cũ) | Chủ trọ, khách | Sự cố từ khóa ngoại `maSuCo` | Cùng phạm vi với SU_CO |
