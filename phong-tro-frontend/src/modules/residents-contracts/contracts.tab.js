@@ -158,7 +158,7 @@ async function openContractDetail(context, row) {
   await Promise.all([loadDetail(), loadDeposit(), loadHistory(), loadPrint()]);
 }
 
-export default listTab({ id: "contracts", route: "/residents-contracts/contracts", title: "Hợp đồng", tabLabel: "Hợp đồng", group: "residents-contracts", order: 31, roles: ["CHU_TRO"] }, {
+const contractsTab = listTab({ id: "contracts", route: "/residents-contracts/contracts", title: "Hợp đồng", tabLabel: "Hợp đồng", group: "residents-contracts", order: 31, roles: ["CHU_TRO"] }, {
   title: "Hợp đồng",
   description: "",
   endpoint: "/hop-dong?limit=100",
@@ -299,3 +299,9 @@ export default listTab({ id: "contracts", route: "/residents-contracts/contracts
     },
   }],
 });
+
+export default { ...contractsTab, async render(context) {
+  await contractsTab.render(context);
+  const contractId = new URLSearchParams(window.location.hash.split("?")[1] || "").get("contract");
+  if (contractId && context.main.isConnected) await openContractDetail(context, { ma_hop_dong: contractId });
+} };

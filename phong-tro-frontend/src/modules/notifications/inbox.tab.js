@@ -2,12 +2,13 @@ import { shellPage, escapeHtml, date, confirmAction } from "../../shared/compone
 import { go } from "../../core/router.js";
 import { routeAllowed } from "../../core/router.js";
 import { mountInbox } from "./inbox-view.mjs";
-import { ownerAccountLockTarget, ownerIncidentTarget } from "./notification-target.mjs";
+import { inboxTarget, openInboxItem, ownerIncidentTarget } from "./notification-target.mjs";
 import "./inbox.css";
 
 const TYPE_LABELS = {
   HOP_DONG: "Hợp đồng",
   PHIEU_THU: "Phiếu thu",
+  THANH_TOAN_KY: "Phiếu thu",
   CONG_NO: "Công nợ",
   THANH_TOAN: "Thanh toán",
   CHI_SO_DIEN: "Chỉ số điện",
@@ -15,6 +16,7 @@ const TYPE_LABELS = {
   SU_CO: "Sự cố",
   SU_CO_MOI: "Sự cố",
   KET_QUA_SU_CO: "Sự cố",
+  SU_CO_DA_XU_LY: "Sự cố",
   GIU_PHONG_QUA_HAN: "Giữ phòng",
   CHUYEN_PHONG: "Chuyển phòng",
   THANH_LY_HOP_DONG: "Trả phòng",
@@ -24,6 +26,9 @@ const TYPE_LABELS = {
   RUT_DUYET_TRA_PHONG: "Trả phòng",
   YEU_CAU_DAT_LAI_MAT_KHAU: "Tài khoản",
   CAN_KHOA_TAI_KHOAN: "Cần xác nhận khóa",
+  RUT_YEU_CAU_TRA_PHONG: "Yêu cầu đã rút",
+  DE_NGHI_HUY_TRA_PHONG: "Đề nghị hủy trả phòng",
+  KET_QUA_HUY_TRA_PHONG: "Kết quả đề nghị hủy",
 };
 
 async function getAll(api, path) {
@@ -51,45 +56,11 @@ function contractLabels(contracts = []) {
   return labels;
 }
 
-export function notificationTarget(row, contracts, role) {
-  if (role === "CHU_TRO" && row.loai_thong_bao === "CAN_KHOA_TAI_KHOAN") return ownerAccountLockTarget(row);
-  if (role === "CHU_TRO" && row.loai_thong_bao === "THANH_TOAN" && row.target?.verified === true
-    && row.target.resourceType === "paymentReconciliation" && /^\/finance\/reconciliation\?paymentId=[0-9a-f-]{36}$/i.test(row.target.route)) return row.target.route;
-  const moveOutRoute = row.target?.route;
-  if (role === "CHU_TRO" && row.target?.verified === true && /^[0-9a-f-]{36}$/i.test(moveOutRoute?.split("requestId=")[1] || "")) {
-    if (row.target.resourceType === "moveOutRequest" && row.loai_thong_bao === "YEU_CAU" && /^\/residents-contracts\/requests\?requestId=[0-9a-f-]{36}$/i.test(moveOutRoute)) return moveOutRoute;
-    if (row.target.resourceType === "moveOut" && row.loai_thong_bao === "BAT_DAU_TRA_PHONG" && /^\/operations\/move-outs\?requestId=[0-9a-f-]{36}$/i.test(moveOutRoute)) return moveOutRoute;
-  }
-  if (row.loai_thong_bao === "CHI_SO_DIEN" && role === "CHU_TRO") {
-    const target = row.target;
-    return target?.verified === true && target.resourceType === "meterReading"
-      && /^\/operations\/meter-readings\?buildingId=[0-9a-f-]{36}&roomId=[0-9a-f-]{36}&period=\d{4}-(0[1-9]|1[0-2])$/i.test(target.route || "")
-      ? target.route : null;
-  }
-  if (row.loai_thong_bao === "YEU_CAU_DAT_LAI_MAT_KHAU" && role === "CHU_TRO") {
-    const target = row.target;
-    return target?.verified === true && target.resourceType === "tenantAccount"
-      && /^\/residents-contracts\/accounts\?tenantId=[A-Za-z0-9_%\-]+$/.test(target.route || "") ? target.route : null;
-  }
-  const raw = String(row.noi_dung || "");
-  if (["HOP_DONG", "THANH_LY_HOP_DONG"].includes(row.loai_thong_bao)) {
-    if (role === "KHACH_THUE") return "/tenant/rental-info";
-    const match = raw.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
-    if (match) {
-      const contract = contracts.get(match[0]);
-      const status = contract?.trang_thai || "ALL";
-      return `/residents-contracts/contracts?contract=${encodeURIComponent(match[0])}&status=${encodeURIComponent(status)}`;
-    }
-    return "/residents-contracts/contracts";
-  }
-  if (["PHIEU_THU", "CONG_NO", "THANH_TOAN"].includes(row.loai_thong_bao)) return "/finance/bills";
-  if (["SU_CO", "SU_CO_MOI", "KET_QUA_SU_CO"].includes(row.loai_thong_bao) && role === "CHU_TRO") {
+export function notificationTarget(row, _contracts, role) {
+  if (role === "CHU_TRO" && ["SU_CO", "SU_CO_MOI", "KET_QUA_SU_CO"].includes(row.loai_thong_bao) && row.target) {
     return ownerIncidentTarget(row);
   }
-  if (row.loai_thong_bao === "GIU_PHONG_QUA_HAN") return "/residents-contracts/reservations";
-  if (row.loai_thong_bao === "CHUYEN_PHONG") return "/residents-contracts/contracts";
-  if (row.loai_thong_bao === "KET_QUA_YEU_CAU") return "/residents-contracts/requests";
-  return null;
+  return inboxTarget(row, { vai_tro: role }, () => true);
 }
 
 function readableContent(row, contracts) {
@@ -131,7 +102,7 @@ export default {
       });
       count.textContent = `${notifications.length} thông báo`;
       list.innerHTML = filtered.length ? filtered.map((row) => `
-        <article class="inbox-item" ${notificationTarget(row, contracts, context.user?.vai_tro) ? `role="link" tabindex="0" data-open-notification="${escapeHtml(row.ma_thong_bao)}"` : ""}>
+        <article class="inbox-item" ${notificationTarget(row, contracts, context.user?.vai_tro) || row.targetReason ? `role="link" tabindex="0" data-open-notification="${escapeHtml(row.ma_thong_bao)}"` : ""}>
           <span class="inbox-item__marker" aria-hidden="true"></span>
           <div class="inbox-item__body">
             <div class="inbox-item__meta"><span class="inbox-item__type">${escapeHtml(TYPE_LABELS[row.loai_thong_bao] || "Thông báo")}</span><time>${escapeHtml(date(row.thoi_diem_tao))}</time></div>
@@ -143,8 +114,15 @@ export default {
         const open = async () => {
           const row = notifications.find((entry) => String(entry.ma_thong_bao) === item.dataset.openNotification);
           if (!row) return;
-          const target = notificationTarget(row, contracts, context.user?.vai_tro);
-          if (target) go(target);
+          try {
+            const { route, reason } = await openInboxItem(context.api, row, context.user, routeAllowed);
+            if (!connected()) return;
+            window.dispatchEvent(new window.Event("isk19:notifications-changed"));
+            if (route) go(route);
+            else if (reason) message.textContent = reason;
+          } catch (error) {
+            if (connected() && error.status !== 401) message.textContent = error.message;
+          }
         };
         item.addEventListener("click", (event) => {
           open();

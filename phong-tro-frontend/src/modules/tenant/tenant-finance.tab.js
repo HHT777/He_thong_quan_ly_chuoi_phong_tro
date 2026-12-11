@@ -24,7 +24,7 @@ function bindDetails(slot, context, refresh, alive) {
     if (!button.disabled) openBill(context, button.dataset.billDetail, button, refresh, alive);
   }));
 }
-function openBill(context, id, trigger, refreshPage, alive) {
+function openBill(context, id, trigger, refreshPage, alive, paymentId) {
   if (activeDetail?.id === id) return;
   activeDetail?.close(); trigger.disabled = true;
   const overlay = document.createElement("div"); overlay.className = "modal-overlay";
@@ -109,6 +109,8 @@ function openBill(context, id, trigger, refreshPage, alive) {
     slot.querySelector("[data-payment-next]")?.addEventListener("click", () => pageTo(paymentPage + 1));
     slot.querySelectorAll("[data-view-proof]").forEach((button) => button.addEventListener("click", () =>
       viewProof(response.data[Number(button.dataset.viewProof)], button)));
+    if (paymentId) [...slot.querySelectorAll("[data-payment-id]")]
+      .find((row) => row.dataset.paymentId === paymentId)?.scrollIntoView?.({ block: "nearest" });
   });
   function reload(options) {
     if (!overlay.isConnected || !alive()) return;
@@ -173,5 +175,8 @@ export default {
     };
     refreshButton.addEventListener("click", refresh);
     await refresh();
+    const params = new URLSearchParams(window.location?.hash?.split("?")[1] || "");
+    const billId = params.get("billId");
+    if (billId && alive()) openBill(context, billId, refreshButton, refresh, alive, params.get("paymentId"));
   },
 };

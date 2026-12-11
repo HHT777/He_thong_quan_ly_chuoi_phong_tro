@@ -45,6 +45,7 @@ async function render(context) {
   const content = context.main.querySelector("[data-content]");
   content.innerHTML = `<div class="panel">Đang tải công nợ...</div>`;
   let debts = [];
+  const targetBill = new URLSearchParams(window.location.hash.split("?")[1] || "").get("billId");
   const selectedDebtIds = new Set();
 
   const refresh = async () => {
@@ -77,7 +78,8 @@ async function render(context) {
       let sortMode = "room";
       const paintRows = () => {
         const selectedBuilding = filter.value;
-        const visibleRows = sortDebts(debts.filter((row) => !selectedBuilding || buildingId(row) === selectedBuilding), buildingNames, sortMode);
+        const visibleRows = sortDebts(debts.filter((row) => (!selectedBuilding || buildingId(row) === selectedBuilding)
+          && (!targetBill || String(row.ma_thanh_toan) === targetBill)), buildingNames, sortMode);
         content.querySelector("[data-debt-count]").textContent = `${visibleRows.length} khoản nợ`;
         content.querySelector("[data-debt-rows]").innerHTML = visibleRows.map((row) => {
           const postLiquidation = isPostLiquidation(row);
@@ -119,6 +121,12 @@ async function render(context) {
       }));
       content.querySelector("[data-bulk-pay]").addEventListener("click", () => openBulkPayment(selectedDebtIds));
       paintRows();
+      if (targetBill && !currentDebtIds.has(targetBill)) {
+        const link = document.createElement("a");
+        link.href = `#/finance/bills?${new URLSearchParams({ billId: targetBill })}`;
+        link.textContent = "Khoản này không còn trong danh sách nợ. Xem phiếu thu.";
+        content.querySelector("[data-debt-workspace]").append(link);
+      }
     } catch (error) {
       content.innerHTML = `<div class="empty-state empty-state--error"><h4 class="empty-state__title">Không tải được công nợ</h4><p class="empty-state__desc">${escapeHtml(error.message)}</p></div>`;
     }
@@ -135,14 +143,14 @@ async function render(context) {
     if (!selectedRows.length) return;
     const workspace = content.querySelector("[data-debt-workspace]");
     workspace.innerHTML = `<form class="panel form-grid debt-bulk-form" data-bulk-payment-form>
-      <h3>Ghi nhận thu ${selectedRows.length} khoản nợ</h3>
+      <h3>Ghi nhận thu ${escapeHtml(selectedRows.length)} khoản nợ</h3>
       <p>Nhập số tiền thu cho từng phòng. Có thể thu toàn bộ hoặc thu một phần.</p>
       <div class="table-wrap"><table><thead><tr><th>Căn / phòng</th><th>Khách thuê</th><th>Kỳ</th><th>Còn nợ</th><th>Số tiền thu</th></tr></thead><tbody>${selectedRows.map((row) => {
         const room = row.hopDong?.phongTro?.so_phong || "—";
         const building = row.hopDong?.phongTro?.canTro?.ten_can || row.hopDong?.phongTro?.ten_can || "";
         return `<tr data-bulk-row="${escapeHtml(row.ma_thanh_toan)}"><td>${escapeHtml(building ? `${building} · ` : "")}Phòng ${escapeHtml(room)}</td><td>${escapeHtml(row.hopDong?.khachThue?.ho_ten || "Khách thuê")}</td><td>${String(row.thang || "—").padStart(2, "0")}/${escapeHtml(row.nam || "—")}</td><td>${money(row.so_tien_con_no)}</td><td><input name="amount" type="number" min="1" max="${Number(row.so_tien_con_no)}" step="1" value="${Number(row.so_tien_con_no)}" required aria-label="Số tiền thu phòng ${escapeHtml(room)}"></td></tr>`;
       }).join("")}</tbody></table></div>
-      <label>Ngày thu<input name="ngay_thanh_toan" type="date" value="${today()}" required></label>
+      <label>Ngày thu<input name="ngay_thanh_toan" type="date" value="${escapeHtml(today())}" required></label>
       <label>Phương thức<select name="phuong_thuc" required><option value="TIEN_MAT">Tiền mặt</option><option value="CHUYEN_KHOAN">Chuyển khoản</option></select></label>
       <label>Ghi chú<textarea name="ghi_chu"></textarea></label>
       <div class="debt-bulk-actions"><button type="button" class="btn btn--secondary" data-cancel-bulk>Hủy</button><button class="btn btn--primary">Ghi nhận thu đã chọn</button></div><span data-bulk-payment-message role="status"></span>
@@ -203,7 +211,7 @@ async function render(context) {
       workspace.innerHTML = `<form class="panel form-grid" data-debt-payment>
         <h3>Ghi nhận thu công nợ</h3>
         <p>${escapeHtml(row.hopDong?.khachThue?.ho_ten || "Khách thuê")} · còn nợ ${money(row.so_tien_con_no)}.</p>
-        <label>Ngày thu<input name="ngay_thanh_toan" type="date" value="${today()}" required></label>
+        <label>Ngày thu<input name="ngay_thanh_toan" type="date" value="${escapeHtml(today())}" required></label>
         <label>Số tiền<input name="so_tien" type="number" min="1" step="1" required></label>
         <label>Phương thức<select name="phuong_thuc" required><option value="TIEN_MAT">Tiền mặt</option><option value="CHUYEN_KHOAN">Chuyển khoản</option></select></label>
         <label>Ghi chú<textarea name="ghi_chu"></textarea></label>

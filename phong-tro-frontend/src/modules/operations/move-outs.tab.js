@@ -5,6 +5,7 @@ import { loadAllPages } from "./incident-form.mjs";
 import { approvedMoveOutRequests, moveOutStatus } from "./move-outs.model.mjs";
 import { openSettlementPrint } from "./settlement-print.js";
 import { submitWithPeriodConfirmation } from "../../shared/components/locked-period-confirmation.js";
+import { paintMoveOutCancellations } from "./move-out-cancellations.js";
 import "./move-outs.css";
 
 const meta = { id: "move-outs", route: "/operations/move-outs", title: "Trả phòng & thanh lý", tabLabel: "Trả phòng", group: "move-outs", order: 52, roles: ["CHU_TRO"] };
@@ -73,20 +74,35 @@ async function render(context, openRequestId) {
   context.main.innerHTML = shellPage("Trả phòng & thanh lý", "");
   const content = context.main.querySelector("[data-content]");
   try {
-    const [response, contracts] = await Promise.all([
+    const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+    const focusId = params.get("proposalId");
+    const query = focusId && params.get("requestId") ? `?${new URLSearchParams({ requestId: params.get("requestId") })}` : "";
+    const [response, contracts, cancellation] = await Promise.all([
       context.api.get("/v1/move-outs"),
       loadAllPages(context.api, "/hop-dong").catch(() => []),
+      context.api.get(`/v1/move-outs/cancellation-proposals${query}`).catch((error) => ({ error })),
     ]);
+    const renderCancellations = () => {
+      const slot = document.createElement("div");
+      content.prepend(slot);
+      if (cancellation.error) {
+        slot.setAttribute("role", "status");
+        slot.textContent = cancellation.error.message;
+        return;
+      }
+      paintMoveOutCancellations(slot, cancellation.data || [], context.api, () => render(context), focusId);
+    };
     const contractsById = new Map(contracts.map((contract) => [String(contract.ma_hop_dong), contract]));
     const rows = approvedMoveOutRequests(response.data);
-    if (!rows.length) { content.innerHTML = '<div class="empty-state moveout-empty"><h3>Chưa có yêu cầu trả phòng đã duyệt</h3><p>Khách thuê gửi yêu cầu tại Yêu cầu → Trả phòng; sau khi chủ trọ duyệt, hợp đồng sẽ xuất hiện ở đây cùng ngày trả đã duyệt.</p><a class="btn btn--secondary" href="#/residents-contracts/requests">Xem yêu cầu cư dân</a></div>'; return; }
-    content.innerHTML = `<section class="moveout-requests panel"><header><div><span class="settlement-eyebrow">THEO DÕI TRẢ PHÒNG</span><h2>Yêu cầu trả phòng đã duyệt</h2></div><div class="moveout-header-actions"><span class="moveout-count">${rows.length} yêu cầu</span><button class="btn btn--secondary" type="button" data-refresh-move-outs>Cập nhật danh sách</button></div></header><div class="moveout-request-list">${rows.map((row, index) => {
+    if (!rows.length) { content.innerHTML = '<div class="empty-state moveout-empty"><h3>Chưa có yêu cầu trả phòng đã duyệt</h3><p>Khách thuê gửi yêu cầu tại Yêu cầu → Trả phòng; sau khi chủ trọ duyệt, hợp đồng sẽ xuất hiện ở đây cùng ngày trả đã duyệt.</p><a class="btn btn--secondary" href="#/residents-contracts/requests">Xem yêu cầu cư dân</a></div>'; renderCancellations(); return; }
+    content.innerHTML = `<section class="moveout-requests panel"><header><div><span class="settlement-eyebrow">THEO DÕI TRẢ PHÒNG</span><h2>Yêu cầu trả phòng đã duyệt</h2></div><div class="moveout-header-actions"><span class="moveout-count">${Number(rows.length)} yêu cầu</span><button class="btn btn--secondary" type="button" data-refresh-move-outs>Cập nhật danh sách</button></div></header><div class="moveout-request-list">${rows.map((row, index) => {
       const contract = contractsById.get(String(row.ma_hop_dong));
       const room = contract?.phongTro?.so_phong ? `Phòng ${contract.phongTro.so_phong}` : "Không rõ phòng";
       const tenant = contract?.khachThue?.ho_ten || "Khách thuê";
       const state = moveOutStatus(row);
       return `<article class="moveout-request" data-move-out-request="${escapeHtml(row.ma_yeu_cau)}"><div class="moveout-request__contract"><span>${escapeHtml(room)}</span><strong>${escapeHtml(tenant)}</strong></div><div><span>Nội dung</span><strong>${escapeHtml(row.noi_dung || "Đề nghị trả phòng")}</strong></div><div><span>Ngày trả đã duyệt</span><strong>${escapeHtml(date(row.ngay_tra_da_duyet))}</strong><small class="moveout-request__status">${escapeHtml(state.label)}</small></div><button class="btn btn--secondary" data-open-context="${index}" ${state.action ? "" : "disabled"}>${state.action ? "Mở quyết toán" : "Chưa thể quyết toán"}</button>${row.co_the_xu_ly_ngay ? "<button class='btn btn--primary' type='button' data-start-today='" + index + "' >Xử lý ngay hôm nay</button>" : ""}</article>`;
     }).join("")}</div></section><div class="moveout-workspace" data-workspace></div>`;
+    renderCancellations();
     content.querySelector("[data-refresh-move-outs]").addEventListener("click", () => render(context));
     content.querySelectorAll("[data-start-today]").forEach((button) => button.addEventListener("click", () => {
       const row = rows[Number(button.dataset.startToday)];
@@ -118,7 +134,7 @@ async function render(context, openRequestId) {
             if (assetDeductions.some((x) => !x.reason)) throw new Error("Tài sản hỏng/mất phải có lý do.");
             const violationDeductions = [...form.querySelectorAll("[data-violation-row]")].filter((x) => x.querySelector("[data-violation-selected]").checked).map((x) => ({ violationId: x.dataset.violationId, amount: integerVnd(x.querySelector("[data-violation-amount]").value, "Mức phạt") }));
             const payload = { inspectionDate: raw.inspectionDate, finalElectricityReading: integerVnd(raw.finalElectricityReading, "Chỉ số điện cuối"), roomCondition: requiredText(raw.roomCondition, "Tình trạng phòng"), assetsChecked: raw.assetsChecked === "on", debtReviewed: raw.debtReviewed === "on", deduction: integerVnd(raw.deduction, "Khấu trừ khác"), reason: raw.reason.trim() || undefined, assetDeductions, violationDeductions, moveOutRequestId: row.ma_yeu_cau };
-            const result = await submitWithPeriodConfirmation((body) => context.api.post(`/v1/move-outs/${row.ma_hop_dong}/settle`, body), payload);
+            const result = await submitWithPeriodConfirmation((payload) => context.api.post(`/v1/move-outs/${row.ma_hop_dong}/settle`, payload), payload);
             if (!result) return;
             const settled = result.data;
             workspace.innerHTML = resultMarkup(settled);

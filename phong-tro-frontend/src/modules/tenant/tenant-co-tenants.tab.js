@@ -59,5 +59,8 @@ export default {
       finally { loading = false; if (active()) updateBusy(); }
     }
     refresh.onclick = load; await load();
+    const requestId = new URLSearchParams(window.location?.hash?.split("?")[1] || "").get("requestId");
+    if (requestId && active()) [...history.querySelectorAll("[data-co-tenant-request-id]")]
+      .find((node) => node.dataset.coTenantRequestId === requestId)?.scrollIntoView?.({ block: "center" });
   },
 };

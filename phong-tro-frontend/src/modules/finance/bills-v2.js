@@ -450,4 +450,11 @@ export async function renderBillsV2(context) {
   root.querySelector("[data-send]").onclick = () => sendDialog([...selected]);
   root.querySelectorAll(".bill-disclosure").forEach((details) => details.addEventListener("toggle", () => { if (details.open) (details.querySelector("[data-definitions]") ? loadDefinitions : loadPayments)(); }));
   await refresh();
+  const billId = new URLSearchParams(window.location.hash.split("?")[1] || "").get("billId");
+  if (billId && root.isConnected) {
+    try {
+      const { data: bill } = await context.api.get(`/khoan-phai-thu/${encodeURIComponent(billId)}`);
+      if (root.isConnected) dialog("Chi tiết phiếu thu", renderBillInvoice(bill, status(bill), date(bill.ngay_gui)));
+    } catch (error) { if (root.isConnected && error.status !== 401) showToast(error.message, "error"); }
+  }
 }

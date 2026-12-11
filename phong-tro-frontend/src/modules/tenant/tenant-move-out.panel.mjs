@@ -1,10 +1,29 @@
 import { icons } from "../../shared/components/icons.js";
+import { openFormModal } from "../../shared/components/view.js";
 import { formMarkup, historyMarkup, needsException, moveOutPayload } from "./tenant-move-out.model.mjs";
 
 export function createMoveOutPanel(panel, api, active, onChanged = () => {}) {
   panel.innerHTML = `<div class="renewal-toolbar"><button class="btn btn--secondary" type="button" data-move-refresh>${icons.refresh()} Cập nhật trạng thái</button></div><p class="renewal-notice" data-move-message role="status" aria-live="polite"></p><div data-move-form-slot></div><section class="renewal-history"><h2>Kết quả yêu cầu trả phòng</h2><div data-move-history></div></section>`;
   const slot = panel.querySelector("[data-move-form-slot]"), history = panel.querySelector("[data-move-history]"), message = panel.querySelector("[data-move-message]"), refresh = panel.querySelector("[data-move-refresh]");
   let data = { contracts: [] }, loading = false, busy = false, loaded = false;
+  history.onclick = (event) => {
+    const button = event.target.closest("[data-cancel-action]");
+    if (!button || loading || busy || !active()) return;
+    const withdraw = button.dataset.cancelAction === "withdraw";
+    const id = button.closest("[data-move-request-id]").dataset.moveRequestId;
+    openFormModal({
+      title: withdraw ? "Rút yêu cầu trả phòng" : "Đề nghị hủy trả phòng",
+      submitLabel: withdraw ? "Xác nhận rút" : "Gửi đề nghị",
+      fields: [{ name: "reason", label: withdraw ? "Lý do (tùy chọn)" : "Lý do (ít nhất 10 ký tự)", type: "textarea", required: !withdraw, maxLength: 1000 }],
+      submit: async ({ reason }) => {
+        const action = withdraw ? "withdraw" : "cancellation-proposals";
+        await api.post(`/v1/me/move-out-requests/${encodeURIComponent(id)}/${action}`, { reason });
+        onChanged();
+        await load();
+        if (active()) message.textContent = withdraw ? "Đã rút yêu cầu trả phòng." : "Đã gửi đề nghị hủy. Vui lòng chờ Chủ trọ xử lý.";
+      },
+    });
+  };
   const draft = { contractId: "", expectedMoveOutDate: "", content: "", earlyReturnReason: "" };
   const selected = () => data.contracts.find((c) => c.contractId === draft.contractId);
   const updateBusy = () => {

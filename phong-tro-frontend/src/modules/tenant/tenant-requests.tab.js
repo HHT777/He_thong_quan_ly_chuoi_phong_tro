@@ -92,11 +92,15 @@ export default {
     refresh.onclick = load;
     await load();
     const params = new URLSearchParams(window.location?.hash?.split("?")[1] || "");
+    const requestedId = params.get("requestId");
     if (params.get("tab") === "move-out") {
       await showTab(1);
-      const requestedId = params.get("requestId");
       const item = [...panels[1].querySelectorAll("[data-move-request-id]")].find((node) => node.dataset.moveRequestId === requestedId);
-      item?.scrollIntoView?.({ block: "center" });
+      const proposal = item?.querySelector("[data-move-proposal-id]");
+      (proposal?.dataset.moveProposalId === params.get("proposalId") ? proposal : item)?.scrollIntoView?.({ block: "center" });
+    } else if (requestedId) {
+      [...history.querySelectorAll("[data-renewal-request-id]")]
+        .find((node) => node.dataset.renewalRequestId === requestedId)?.scrollIntoView?.({ block: "center" });
     }
   },
 };

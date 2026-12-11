@@ -54,7 +54,7 @@ export function billDetailMarkup(bill) {
 export function paymentsMarkup(rows, pagination) {
   if (!Array.isArray(rows)) throw new Error("Phản hồi lịch sử thanh toán không hợp lệ");
   if (!rows.length) return "<p>Chưa có giao dịch thanh toán.</p>";
-  return `<div class="table-wrap"><table><thead><tr><th>Ngày ghi nhận</th><th>Số tiền</th><th>Nguồn</th><th>Trạng thái</th><th>Minh chứng</th></tr></thead><tbody>${rows.map((row, index) => `<tr>
+  return `<div class="table-wrap"><table><thead><tr><th>Ngày ghi nhận</th><th>Số tiền</th><th>Nguồn</th><th>Trạng thái</th><th>Minh chứng</th></tr></thead><tbody>${rows.map((row, index) => `<tr data-payment-id="${shown(row.ma_giao_dich)}">
       <td>${shown(day(row.thoi_diem_ghi_nhan))}</td><td>${shown(amount(row.so_tien))}</td><td>${shown(sourceLabels[row.nguon_thanh_toan] || row.nguon_thanh_toan)}</td>
       <td>${shown(paymentLabels[row.trang_thai_xac_nhan] || row.trang_thai_xac_nhan)}${row.trang_thai_xac_nhan === "DA_HUY" && row.ngay_huy ? `<br><small>Ngày hủy ${shown(day(row.ngay_huy))}</small>` : ""}</td>
       <td>${row.evidenceUrl && row.ma_giao_dich ? `<button type="button" class="btn btn--secondary" data-view-proof="${index}">Xem ảnh minh chứng</button>` : "—"}</td></tr>`).join("")}</tbody></table></div>${pagerMarkup(pagination, "payment")}`;

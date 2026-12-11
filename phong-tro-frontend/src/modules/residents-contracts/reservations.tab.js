@@ -11,7 +11,8 @@ export default {
     const actions = context.main.querySelector("[data-actions]");
     try {
       const [holdResult, scope] = await Promise.all([context.api.get("/v1/reservations"), loadBuildingScope(context.api)]);
-      const holds = (holdResult.data || []).filter((row) => scope.matchesRoom(row.ma_phong));
+      const reservationId = new URLSearchParams(window.location.hash.split("?")[1] || "").get("reservationId");
+      const holds = (holdResult.data || []).filter((row) => reservationId ? row.ma_dat_giu === reservationId : scope.matchesRoom(row.ma_phong));
       const vacant = scope.rooms.filter((room) => scope.matchesRoom(room.ma_phong) && room.trang_thai === "TRONG");
       actions.innerHTML = '<button type="button" class="btn btn--primary" data-create-hold>Giữ phòng mới</button>';
       scope.mount(actions, () => this.render(context), null, { showBuildingLabel: false });
@@ -27,7 +28,7 @@ export default {
         ],
         submit: async (raw) => { await context.api.post("/v1/reservations", { ...raw, amount: integerVnd(raw.amount, "Tiền giữ"), terms: requiredText(raw.terms, "Điều kiện") }); await this.render(context); },
       }));
-      content.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Phòng</th><th>Người giữ</th><th>Tiền giữ</th><th>Hạn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${holds.map((row, index) => `<tr><td>${escapeHtml(row.phongTro?.so_phong ? `Phòng ${row.phongTro.so_phong}` : "Không rõ phòng")}</td><td>${escapeHtml(row.ho_ten_nguoi_giu)}</td><td>${escapeHtml(money(row.so_tien_giu))}</td><td>${escapeHtml(date(row.han_giu))}</td><td>${escapeHtml(row.trang_thai)} ${row.quaHan ? '<span class="badge badge--checkout">Quá hạn — phòng vẫn đang giữ, cần Chủ trọ xử lý</span>' : ""}</td><td>${row.trang_thai === "DANG_GIU" ? `<button data-history="${index}">Lịch sử gia hạn</button> <button data-extend="${index}">Gia hạn</button> <button data-cancel="${index}">Hủy</button> <button data-convert="${index}">Lập hợp đồng</button>` : "—"}</td></tr>`).join("")}</tbody></table></div><p data-message role="status"></p>`;
+      content.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Phòng</th><th>Người giữ</th><th>Tiền giữ</th><th>Hạn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${holds.map((row, index) => `<tr><td>${escapeHtml(row.phongTro?.so_phong ? `Phòng ${row.phongTro.so_phong}` : "Không rõ phòng")}</td><td>${escapeHtml(row.ho_ten_nguoi_giu)}</td><td>${escapeHtml(money(row.so_tien_giu))}</td><td>${escapeHtml(date(row.han_giu))}</td><td>${escapeHtml(row.trang_thai)} <span class="badge badge--checkout">${escapeHtml(row.quaHan ? "Quá hạn — phòng vẫn đang giữ, cần Chủ trọ xử lý" : "")}</span></td><td>${row.trang_thai === "DANG_GIU" ? `<button data-history="${index}">Lịch sử gia hạn</button> <button data-extend="${index}">Gia hạn</button> <button data-cancel="${index}">Hủy</button> <button data-convert="${index}">Lập hợp đồng</button>` : "—"}</td></tr>`).join("")}</tbody></table></div><p data-message role="status"></p>`;
       const message = content.querySelector("[data-message]");
       content.addEventListener("click", async (event) => {
         const button = event.target.closest("[data-history],[data-extend],[data-cancel],[data-convert]"); if (!button) return;

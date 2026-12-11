@@ -132,6 +132,9 @@ export default readOnlyTab({
   title: "Phòng thuê và hợp đồng",
   description: "",
   load: async (api) => {
+    if (new URLSearchParams(window.location.hash.split("?")[1] || "").has("billId")) {
+      return { settlements: (await api.get("/v1/me/move-out-settlements")).data };
+    }
     try { return { contracts: await loadContracts(api) }; }
     catch (error) {
       if (error.code !== "SETTLED_TENANT_READ_ONLY") throw error;
@@ -140,11 +143,15 @@ export default readOnlyTab({
   },
   view: ({ contracts, settlements }) => settlements ? settlementMarkup(settlements) : overviewMarkup(contracts),
   bind: (content, context, { contracts, settlements }) => {
-    const requestedContract = new URLSearchParams(window.location.hash.split("?")[1] || "").get("contract");
+    const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+    const requestedContract = params.get("contract");
     if (settlements) {
       content.querySelectorAll("[data-settlement]").forEach((section) => {
         const record = settlements[Number(section.dataset.settlement)];
         section.querySelectorAll("[data-settlement-bill]").forEach((slot) => {
+          if (record.bills[Number(slot.dataset.settlementBill)]?.ma_thanh_toan === params.get("billId")) {
+            queueMicrotask(() => slot.scrollIntoView?.({ block: "center" }));
+          }
           if (!slot.querySelector("[data-open-proof]")) return;
           bindEvidenceForm(slot, record.bills[Number(slot.dataset.settlementBill)], context, () => {
             slot.querySelector("[data-proof-form]").hidden = true;
