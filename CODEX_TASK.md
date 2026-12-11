@@ -204,12 +204,12 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 
 ### Phase 4 — Rút yêu cầu và thông báo (P1)
 
-- [ ] Endpoint khách rút yêu cầu trả phòng ở `CHO_XU_LY` (`DA_RUT`, giữ bản ghi)
-- [ ] Luồng "đề nghị hủy" cho yêu cầu đã duyệt + chủ trọ xác nhận + thông báo hai bên
-- [ ] Lập `docs/notification-matrix.md` (loại → vai trò → ID → màn hình)
-- [ ] Backend cấp `target` sau kiểm quyền cho `PHIEU_THU`, `CONG_NO`, `THANH_TOAN` trước, rồi các loại còn lại
-- [ ] UI điều hướng theo `target`; xử lý bản ghi đã hủy/xóa
-- [ ] **Test**: không mở được `target` của người khác; rút sau khi đã duyệt bị từ chối ở luồng trực tiếp
+- [x] Endpoint khách rút yêu cầu trả phòng ở `CHO_XU_LY` (`DA_RUT`, giữ bản ghi)
+- [x] Luồng "đề nghị hủy" cho yêu cầu đã duyệt + chủ trọ xác nhận + thông báo hai bên
+- [x] Lập `docs/notification-matrix.md` (loại → vai trò → ID → màn hình)
+- [x] Backend cấp `target` sau kiểm quyền cho `PHIEU_THU`, `CONG_NO`, `THANH_TOAN` trước, rồi các loại còn lại
+- [x] UI điều hướng theo `target` và xử lý bản ghi đã hủy/xóa
+- [x] **Test** chặn đích thông báo của người khác và rút trực tiếp sau khi đã duyệt
 
 ### Phase 5 — Thanh toán giả lập và demo (P1/P2)
 

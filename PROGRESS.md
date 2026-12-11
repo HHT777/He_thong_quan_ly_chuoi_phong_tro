@@ -258,3 +258,55 @@ Mỗi bộ dùng kết quả của một lượt cuối đầy đủ. Các lư�
 - D27. Khi thu nợ cũ hoặc khấu trừ cọc hôm nay, báo cáo kỳ khóa nên giữ số dư chốt tại thời điểm khóa hay tiếp tục hiển thị số dư hiện tại? Cách xử lý nợ trực tiếp trên phiếu có thể tiếp tục độc lập với quyết định về báo cáo.
 - Với thanh lý hồi tố và chuyển phòng khác căn, có cần đóng băng ngày ghi sổ và căn của phiếu tại kỳ khóa hay duy trì cách quy theo hồ sơ hiện tại?
 - Có áp dụng mốc thu hồi phiên của D26 cho chủ trọ khi đổi mật khẩu để xử lý KT02 ở đợt sau không?
+
+## Phase 4 — Rút yêu cầu trả phòng và điều hướng thông báo
+
+Nhánh `feat/phase-4-withdraw-notifications` bắt đầu từ `2c64875`. Quyết định D30–D35 đã ghi vào `CODEX_TASK.md`. Kiểm thử integration dùng `phongtro_test` trên cổng 3307 trong namespace của container test. `approvedTestTarget()` và preload unit giữ nguyên.
+
+### A1–A4
+
+| Mục | Thay đổi và kiểm thử |
+|---|---|
+| A1 · D32 | Mở khóa ghi mốc phiên trong cùng transaction với trạng thái và audit. Test bao gồm khóa/mở trong cùng giây và tài khoản đã khóa từ trước 030 có mốc NULL. |
+| A2 · D33 | Mọi vai trò đổi mật khẩu trong transaction, cập nhật mốc và nhận JWT mới. Chủ trọ tra tài khoản khi xác thực. Đặt lại mật khẩu của khách cũng thu hồi phiên đang có. Integration KT02 đạt trong lượt tập trung. Dashboard trước là 56 truy vấn ở service. Sau vẫn là 56 ở service và 57 khi tính cả middleware xác thực, dưới ngưỡng dừng 70. Tái dùng migration 030. |
+| A3 · D30 | Báo cáo tháng có thêm `periodAccounting.closed` và `currentBalance.asOf` khi toàn bộ căn trong phạm vi đã khóa. Các trường cũ vẫn được trả về. Trên UI, phần số dư mang nhãn “Số dư tại thời điểm xem”. Test thu 25.000 đồng hôm nay đối chiếu nhóm đã chốt, số dư và mốc tính. |
+| A4 · D31 | Thanh lý hồi tố và chuyển khác căn trả cảnh báo với kỳ, căn và số phiếu. Xác nhận gửi lại kèm mã của cảnh báo hiện tại, audit ghi danh sách ảnh hưởng. Hai ca API kiểm trạng thái trước xác nhận và kết quả sau xác nhận. Phiếu hiện lưu mã hợp đồng, phần phát sinh xác định căn qua phòng hiện tại. Đóng băng căn trên phiếu là backlog. |
+
+### Rút yêu cầu và đề nghị hủy
+
+- Khách rút yêu cầu chờ xử lý và có thể gửi lại. Yêu cầu đã duyệt đi qua đề nghị hủy. Một đề nghị mở trên mỗi yêu cầu được ràng buộc bằng chỉ mục unique với cờ NULL cho lịch sử đã đóng.
+- Dùng `DA_RUT` của schema cho cả rút trực tiếp và hủy sau duyệt. Ngày duyệt và lịch sử quyết định được giữ. UI phân biệt hai kết quả. Chủ trọ xử lý đề nghị tại **Trả phòng & thanh lý**. Sau khi phòng vào xử lý, đề nghị mở hết hiệu lực và tiếp tục dùng quy trình thanh lý.
+- Cron, xử lý ngay và quyết định hủy cùng khóa hàng yêu cầu trước khi chuyển trạng thái. Test đồng thời MySQL kiểm một bên thắng, trạng thái cuối, số thông báo và audit. Test chèn lỗi audit xác minh rollback trạng thái, đề nghị và thông báo.
+- Migration 031 có up/down, đã chạy up → up → down → down → up. MySQL xác nhận unique `(maYeuCau, dangMo)`. Down giữ bảng khi đã có lịch sử. Chạy lại dùng hướng dẫn PowerShell 5 trong `docs/migrations-to-apply.md`.
+
+### Thông báo
+
+- Backend cấp đích đã xác minh trong danh sách, chi tiết và phản hồi đánh dấu đọc. Ngay lúc nhấn, giao diện dùng kết quả kiểm quyền mới. API ẩn nội dung gắn với bản ghi không còn quyền hoặc đã hủy và trả lý do hiển thị. Giao dịch bị hủy giữ lịch sử nghiệp vụ.
+- Phiếu thu, công nợ, giao dịch và các loại còn lại có chính sách trong `docs/notification-matrix.md`. Thông báo cũ thiếu mã chỉ tới trang chung phù hợp với vai trò. `THANH_TOAN_KY` là một trường hợp điển hình. `SU_CO_DA_XU_LY` cũ dùng khóa ngoại (maSuCo). Truyền tin chung không có tài nguyên đích. D12 giữ quyền đọc thông báo, biên bản và nợ sau thanh lý của chính tài khoản.
+- Cùng fixture 1 và 12 thông báo nhắc đối soát, đường truy vấn cũ dùng 6 và 50 truy vấn. Đường mới dùng 5 và 5. Phép đo trực tiếp service gồm truy vấn đếm, đọc danh sách và các truy vấn kiểm quyền, không tính middleware xác thực dùng chung.
+
+### Kiểm thử
+
+Docker daemon tạm không khả dụng khi tiếp tục ngày 11/12/2026. Sau khi người dùng bật lại, runner đã xác minh nhãn và chỉ khởi động container MySQL test.
+
+Lượt chẩn đoán toàn bộ phát hiện test migration 030 thử bỏ cột sau khi các fixture đổi mật khẩu đã ghi mốc theo D33. Đưa ca migration lên đầu file và thực hiện chuỗi up/down trước lần ghi mốc đầu tiên. Vẫn giữ phép thử down bảo toàn dữ liệu sau khi ghi mốc. File kiểm thử sửa xong đạt 7/7 trên MySQL test. Bảng dưới chỉ dùng số từ lượt kiểm chứng đầy đủ cuối cho mỗi bộ.
+
+Ca FR-168/169 từng tự ký JWT của chủ trọ đã khóa để kiểm quyền tài nguyên khác căn. D33 đưa tính hợp lệ của tài khoản vào middleware, nên token đó hết quyền ở bước xác thực. Fixture dùng đăng nhập thật khi đang hoạt động để giữ kiểm tra 404 khác căn. Sau đó khóa tài khoản và kiểm 401 với cùng token.
+
+| Bộ kiểm thử | Baseline 3B | Phase 4 |
+|---|---|---|
+| Integration MySQL | 112/133, 21 lỗi | 120/139 qua 60 file. Sáu ca mới đạt, 19 lỗi cũ, không có lỗi mới |
+| Backend unit trực tiếp | 307/313, 6 lỗi | 307/313, cùng 6 tên lỗi |
+| Frontend | 195/201, 5 lỗi, bỏ qua 1 | 197/203, cùng 5 tên lỗi, bỏ qua 1 |
+| Vite | Đạt, 119 module | Đạt, 121 module |
+
+KT-01 vẫn có bốn ca lỗi trong lượt chung, gồm đăng nhập lỗi, kiểm tra hồ sơ/401, 401 từ yêu cầu cũ và dọn phiên khi tải HTML/blob. KT-02 frontend vẫn lỗi ca thay JWT trong lượt chung. Các file chạy cùng một tiến trình làm ghi đè đối tượng `window` và `localStorage` của fixture. Khi chạy các file đó trong tiến trình Node riêng, KT-01, KT-02 và KT13 đạt 28/28. Kỳ vọng KT-01 và KT-02 frontend được giữ nguyên.
+
+Integration KT02 và ca KT13 về kiểm quyền người nhận, phân trang và đánh dấu đọc chuyển sang đạt. Ca FR-168/169 đối chiếu đúng 404 đối với chủ trọ khác căn và 401 với token của tài khoản đã khóa. Đẳng thức đối soát Phase 1 và kịch bản báo cáo 3A vẫn đạt. Các file mới Phase 4 và ca hồi quy Phase 1/3A có 0 vi phạm bất biến. `incidentBranches=2` trong file quyết toán cũ xuất hiện như baseline.
+
+Log của các lượt được dùng trong bảng là `tmp/phase4-integration-release.log`, `tmp/phase4-unit-verified.log`, `tmp/phase4-frontend-verified.log` và `tmp/phase4-build-verified.log`. Phase 4 hoàn tất và chờ duyệt.
+
+### Cần xác nhận
+
+- Có mở rộng nhãn số dư cho báo cáo quý, năm hoặc phạm vi gồm cả căn đã khóa và chưa khóa không? Hiện nhãn “Đã chốt” dành cho tháng có toàn bộ phạm vi đã khóa.
+- Việc đóng băng căn trên phiếu cần chốt cách xử lý phiếu lịch sử đã chuyển phòng. D31 vẫn cho phép thao tác sau khi chủ trọ xác nhận ảnh hưởng.
