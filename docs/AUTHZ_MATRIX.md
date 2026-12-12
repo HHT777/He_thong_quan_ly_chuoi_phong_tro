@@ -333,7 +333,7 @@ Ba route auth công khai dùng cho đăng nhập, khôi phục quyền truy cậ
 
 ## Phase 5A — MOCKPAY
 
-Các route dùng tiền tố `/api/v1/payment-simulator`. Chúng chỉ được gắn khi `PAYMENT_SIMULATOR_ENABLED=true` và `NODE_ENV` khác `production`. Khi tắt, toàn bộ tiền tố trả 404. D12 cho phép khách ở chế độ chỉ xem mở và xem phiên dành cho phiếu nợ sau thanh lý của chính mình.
+Các route dùng tiền tố `/api/v1/payment-simulator`. Chúng chỉ được gắn khi `PAYMENT_SIMULATOR_ENABLED=true` và môi trường ngoài production hoặc có `APP_PROFILE=demo`. Khi tắt, toàn bộ tiền tố trả 404. D12 cho phép khách ở chế độ chỉ xem mở và xem phiên dành cho phiếu nợ sau thanh lý của chính mình.
 
 | Tệp | Phương thức | Đường dẫn | Quyền |
 | --- | --- | --- | --- |

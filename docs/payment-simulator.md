@@ -32,7 +32,7 @@ Trước Phase 5B, backend sau nginx lấy IP socket của nginx cho mọi lư�
 
 | Biến | Giá trị và phạm vi |
 |---|---|
-| PAYMENT_SIMULATOR_ENABLED | Chỉ `true` và NODE_ENV khác production mới mount route. |
+| PAYMENT_SIMULATOR_ENABLED | Chỉ `true` mới mount route trong môi trường ngoài production hoặc khi APP_PROFILE=demo. |
 | PAYMENT_WEBHOOK_SECRET | Cấu hình riêng phía máy chủ. Thiếu hoặc rỗng thì webhook từ chối 503. |
 | PAYMENT_SESSION_TTL_MINUTES | Mặc định 15. |
 | PAYMENT_WEBHOOK_TOLERANCE_SECONDS | Mặc định 300. |

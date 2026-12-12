@@ -206,12 +206,16 @@ test("MOCKPAY routes are disabled by default and in production, and simulator ac
     ["POST", webhookPath], ["GET", `${prefix}/events`], ["PATCH", `${prefix}/events/${randomUUID()}`],
   ];
   for (const overrides of [
-    { PAYMENT_SIMULATOR_ENABLED: "" }, { PAYMENT_SIMULATOR_ENABLED: "true", NODE_ENV: "production" },
+    { PAYMENT_SIMULATOR_ENABLED: "" }, { PAYMENT_SIMULATOR_ENABLED: "true", NODE_ENV: "production", APP_PROFILE: "" },
+    { PAYMENT_SIMULATOR_ENABLED: "false", NODE_ENV: "production", APP_PROFILE: "demo" },
   ]) {
     await localApp(overrides, async (send) => {
       for (const [method, url] of urls) await api(url, method, null, undefined, 404, send);
     });
   }
+  await localApp({ PAYMENT_SIMULATOR_ENABLED: "true", NODE_ENV: "production", APP_PROFILE: "demo" }, async (send) => {
+    assert.deepEqual(await api(`${prefix}/status`, "GET", rental.tenantToken, undefined, 200, send), { enabled: true });
+  });
   const before = await writeCounts();
   const webhook = require("../src/services/paymentWebhook.service");
   const originalSignature = webhook.signature;

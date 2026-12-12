@@ -4,10 +4,11 @@ const app = require("./app");
 const sequelize = require("./config/database");
 const { initCronJobs } = require("./jobs/cron.jobs");
 const { checkSchema, requiredSchema } = require("./services/schemaReadiness.service");
-const { enabled: simulatorEnabled } = require("./config/paymentSimulator");
+const { enabled: simulatorEnabled, warnIgnoredReset } = require("./config/paymentSimulator");
 const { syncSchemaIfApproved } = require("./config/testDatabaseSafety");
 
 const PORT = process.env.PORT || 3001;
+warnIgnoredReset();
 
 // Inspect the existing schema before any optional test/development sync.
 sequelize.authenticate()
