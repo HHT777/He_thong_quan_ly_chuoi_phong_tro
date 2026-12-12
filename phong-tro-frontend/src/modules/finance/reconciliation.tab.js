@@ -1,4 +1,5 @@
 import { escapeHtml, money, openFormModal, shellPage } from "../../shared/components/view.js";
+import { mountMockpayEvents } from "./mockpay-events.js";
 
 const statuses = { CHO_XAC_NHAN: "Chờ xác nhận", DA_XAC_NHAN: "Đã xác nhận", DA_HUY: "Đã hủy", TU_CHOI: "Từ chối" };
 const filterOptions = { ALL: "Tất cả", MISMATCH: "Lệch số", STALE: "Chờ quá lâu", CANCELLED: "Đã hủy", SURPLUS: "Tiền thừa chờ xử lý" };
@@ -14,7 +15,8 @@ export default {
       <label>Trạng thái <select name="status">${Object.entries(filterOptions).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}</select></label>
       <button class="btn btn--primary" type="submit">Áp dụng bộ lọc</button>
       </form><p role="status" data-message></p><div class="table-wrap" data-results></div>
-      <div class="table-actions"><button class="btn btn--secondary" data-back>Trang trước</button><button class="btn btn--secondary" data-next>Trang sau</button></div>`;
+      <div class="table-actions"><button class="btn btn--secondary" data-back>Trang trước</button><button class="btn btn--secondary" data-next>Trang sau</button></div>
+      <section class="panel" data-mockpay-events hidden></section>`;
     const form = root.querySelector("form");
     const results = root.querySelector("[data-results]");
     const message = root.querySelector("[data-message]");
@@ -42,7 +44,7 @@ export default {
         results.innerHTML = `<table><thead><tr><th>Phiếu thu</th><th>Đối chiếu</th><th>Giao dịch</th><th>Biên nhận</th><th>Thao tác</th></tr></thead><tbody>${rows.map((row, index) => `
           <tr><td>Phòng ${escapeHtml(row.roomName)} · ${escapeHtml(`${row.month}/${row.year}`)}<br><code>${escapeHtml(row.billId)}</code>${row.billType === "SAU_THANH_LY" ? "<br>Nợ sau thanh lý" : ""}</td>
           <td>${money(row.billed)} phải thu<br>${money(row.confirmedCash)} đã xác nhận<br>${money(row.depositOffset)} khấu trừ cọc<br>${money(row.remaining)} còn nợ${row.mismatch ? "<br><strong>Lệch số</strong>" : ""}</td>
-          <td><code>${escapeHtml(row.paymentId || "—")}</code><br>${escapeHtml(statuses[row.paymentStatus] || "—")}${row.stale ? " · <strong>Chờ quá lâu</strong>" : ""}${row.paymentId ? `<br>${money(row.paymentAmount)}` : ""}</td>
+          <td><code>${escapeHtml(row.paymentId || "—")}</code><br>${escapeHtml(statuses[row.paymentStatus] || "—")}${row.stale ? " · <strong>Chờ quá lâu</strong>" : ""}${row.paymentId ? `<br>${money(row.paymentAmount)}` : ""}${row.paymentSource === "CONG_THANH_TOAN" ? "<br>Thanh toán trực tuyến" : ""}</td>
           <td><code>${escapeHtml(row.receiptId || "—")}</code>${row.receiptStatus === "DA_HUY" ? "<br>Đã đảo" : ""}</td>
           <td>${row.paymentStatus === "CHO_XAC_NHAN" ? `<button type="button" class="btn btn--secondary" data-action="reject" data-row="${index}">Từ chối</button>` : ""}
           ${row.paymentStatus === "DA_HUY" && row.receiptId ? `<button type="button" class="btn btn--secondary" data-action="replace" data-row="${index}">Tạo thay thế</button>` : ""}
@@ -72,6 +74,6 @@ export default {
         await load();
       } });
     });
-    await load();
+    await Promise.all([load(), mountMockpayEvents(root.querySelector("[data-mockpay-events]"), api, load)]);
   },
 };

@@ -2,6 +2,7 @@ import { shellPage } from "../../shared/components/view.js";
 import { showToast } from "../../shared/components/toast.js";
 import { summaryMarkup, postDebtMarkup, billsMarkup, billDetailMarkup, paymentsMarkup, canSubmitEvidence, billListPath, paymentListPath, requestLoader } from "./tenant-billing.model.mjs";
 import { bindEvidenceForm, evidenceFormMarkup } from "./tenant-payment-evidence.js";
+import { addSimulatorButton } from "./tenant-payment-simulator.js";
 import "../residents-contracts/contracts.css";
 import "../../shared/components/content-card.css";
 import "./tenant-finance.css";
@@ -65,6 +66,7 @@ function openBill(context, id, trigger, refreshPage, alive, paymentId) {
   const loadBill = sectionLoader(overlay.querySelector("[data-bill-info]"), context.api,
     (result) => billDetailMarkup(result.data) + (canSubmitEvidence(result.data) ? evidenceFormMarkup : ""),
     (slot, result) => {
+      addSimulatorButton(slot, result.data, context);
       clearForm = slot.querySelector("[data-proof-form]") ? bindEvidenceForm(slot, result.data, context, async (payment) => {
         const pending = payment.trang_thai_xac_nhan === "CHO_XAC_NHAN";
         const message = pending ? "Đã gửi minh chứng. Vui lòng chờ Chủ trọ xác nhận." : "Minh chứng này đã được ghi nhận trước đó. Xem trạng thái trong lịch sử.";

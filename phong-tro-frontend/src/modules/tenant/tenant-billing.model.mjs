@@ -7,7 +7,7 @@ const day = (value) => value ? datePadded(value) : "—";
 const field = (label, value) => `<div><dt>${label}</dt><dd>${shown(value)}</dd></div>`;
 const lineLabels = { TIEN_PHONG: "Tiền phòng", TIEN_DIEN: "Tiền điện", TIEN_NUOC: "Tiền nước", PHI_DICH_VU: "Phí dịch vụ", PHI_PHAT_SINH: "Phát sinh", GIAM_TRU: "Giảm trừ", DIEU_CHINH_TANG: "Điều chỉnh tăng", DIEU_CHINH_GIAM: "Điều chỉnh giảm", NO_SAU_THANH_LY: "Nợ sau thanh lý", SUA_CHUA: "Sửa chữa" };
 const paymentLabels = { CHO_XAC_NHAN: "Chờ xác nhận", DA_XAC_NHAN: "Đã xác nhận", DA_HUY: "Đã hủy", TU_CHOI: "Từ chối (hồ sơ cũ)" };
-const sourceLabels = { THU_TIEN: "Thu tiền", KHAU_TRU_COC: "Bù từ cọc" };
+const sourceLabels = { THU_TIEN: "Thu tiền", KHAU_TRU_COC: "Bù từ cọc", CONG_THANH_TOAN: "Thanh toán trực tuyến" };
 const periodLabel = (bill) => `${String(bill.thang).padStart(2, "0")}/${bill.nam}`;
 const placeLabel = (bill) => [bill.hopDong?.phongTro?.canTro?.ten_can, bill.hopDong?.phongTro?.so_phong].filter(Boolean).join(" · ");
 export const canSubmitEvidence = (bill) => bill?.da_gui === true && bill.loai_thanh_toan === "DINH_KY"

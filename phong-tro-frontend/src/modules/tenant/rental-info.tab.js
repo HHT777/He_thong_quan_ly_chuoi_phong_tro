@@ -2,6 +2,7 @@ import { readOnlyTab } from "../../shared/components/tab-factory.js";
 import { detailMarkup, historyMarkup, loadContracts, overviewMarkup, roomMembersMarkup, violationsMarkup } from "./rental-contract.model.mjs";
 import { loadDepositSection } from "./rental-deposit.model.mjs";
 import { bindEvidenceForm, evidenceFormMarkup } from "./tenant-payment-evidence.js";
+import { addSimulatorButton } from "./tenant-payment-simulator.js";
 import { escapeHtml } from "../../shared/components/view.js";
 import "../residents-contracts/contracts.css";
 import "../../shared/components/content-card.css";
@@ -149,11 +150,13 @@ export default readOnlyTab({
       content.querySelectorAll("[data-settlement]").forEach((section) => {
         const record = settlements[Number(section.dataset.settlement)];
         section.querySelectorAll("[data-settlement-bill]").forEach((slot) => {
-          if (record.bills[Number(slot.dataset.settlementBill)]?.ma_thanh_toan === params.get("billId")) {
+          const bill = record.bills[Number(slot.dataset.settlementBill)];
+          if (bill?.ma_thanh_toan === params.get("billId")) {
             queueMicrotask(() => slot.scrollIntoView?.({ block: "center" }));
           }
+          addSimulatorButton(slot, bill, context);
           if (!slot.querySelector("[data-open-proof]")) return;
-          bindEvidenceForm(slot, record.bills[Number(slot.dataset.settlementBill)], context, () => {
+          bindEvidenceForm(slot, bill, context, () => {
             slot.querySelector("[data-proof-form]").hidden = true;
             slot.querySelector("[data-proof-status]").textContent = "Đã gửi minh chứng, chờ chủ trọ xác nhận.";
           });

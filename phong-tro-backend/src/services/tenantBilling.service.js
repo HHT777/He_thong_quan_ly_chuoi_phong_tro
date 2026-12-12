@@ -5,6 +5,7 @@ const { actionDue } = require("./debtLifecycle.service");
 const { getPersistedSystemConfig } = require("./systemConfig.service");
 const { businessDate } = require("../utils/businessDate.util");
 const { roundedMoney } = require("../utils/billLine.util");
+const { enabled: simulatorEnabled } = require("../config/paymentSimulator");
 
 const plain = (row) => row?.toJSON ? row.toJSON() : row;
 const pick = (row, fields) => Object.fromEntries(fields.map((key) => [key, row[key] ?? null]));
@@ -36,6 +37,7 @@ function billView(row, context) {
   return {
     ...pick(bill, ["ma_thanh_toan", "ma_hop_dong", "thang", "nam", "loai_thanh_toan", "tong_phai_tra", "tong_da_thanh_toan", "so_tien_con_no", "trang_thai", "ngay_lap", "da_gui", "ngay_gui"]),
     isOverdue: isOverdue(bill, context),
+    ...(simulatorEnabled() && isVisible(bill) && Number(bill.so_tien_con_no) > 0 ? { canSimulatePayment: true } : {}),
     hopDong: { ma_hop_dong: bill.ma_hop_dong, phongTro: room ? {
       ...pick(room, ["ma_phong", "so_phong", "ma_can"]),
       ...(room.canTro ? { canTro: pick(room.canTro, ["ma_can", "ten_can"]) } : {}),

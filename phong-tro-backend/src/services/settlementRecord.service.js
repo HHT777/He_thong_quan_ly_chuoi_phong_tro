@@ -1,4 +1,5 @@
 const { HopDong, BienBanTraPhong, KhoanKhauTru, TienCoc, ThanhToan, GiaoDichHoanCoc } = require("../models");
+const { enabled: simulatorEnabled } = require("../config/paymentSimulator");
 
 async function getRecord(report) {
   const deposit = await TienCoc.findOne({ where: { ma_hop_dong: report.ma_hop_dong },
@@ -21,7 +22,11 @@ async function listForTenant(user) {
       where: { ma_khach_thue: user.ma_khach_thue, trang_thai: "DA_THANH_LY" } }],
     order: [["ngay_kiem_tra", "DESC"]],
   });
-  return Promise.all(reports.map(getRecord));
+  const records = await Promise.all(reports.map(getRecord));
+  if (!simulatorEnabled()) return records;
+  return records.map((record) => ({ ...record, bills: record.bills.map((bill) => ({
+    ...bill.toJSON(), canSimulatePayment: Number(bill.so_tien_con_no) > 0,
+  })) }));
 }
 
 module.exports = { getRecord, listForTenant };

@@ -7,6 +7,7 @@ const mockpay = require("../services/mockpay.service");
 
 const router = express.Router();
 const tenant = authorize("KHACH_THUE");
+const landlord = authorize("CHU_TRO");
 const requestsByIp = new Map();
 let currentMinute;
 
@@ -60,6 +61,12 @@ router.post("/sessions/:id/events", tenant, async (req, res, next) => {
     if (error.code === "PAYMENT_WEBHOOK_UNAVAILABLE") return res.apiError(error.status, error.code, error.message);
     next(error);
   }
+});
+router.get("/events", landlord, async (req, res, next) => {
+  try { res.apiSuccess(await webhook.listReview(req.user, req.query)); } catch (error) { next(error); }
+});
+router.patch("/events/:id", landlord, async (req, res, next) => {
+  try { res.apiSuccess(await webhook.review(req.user, req.params.id, req.body)); } catch (error) { next(error); }
 });
 
 module.exports = router;

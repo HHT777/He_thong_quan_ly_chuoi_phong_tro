@@ -342,3 +342,5 @@ Các route dùng tiền tố `/api/v1/payment-simulator`. Chúng chỉ được 
 | paymentSimulator.routes.js | GET | /sessions/:id | Khách thuê sở hữu phiên và phiếu đủ điều kiện |
 | paymentSimulator.routes.js | POST | /webhook | Công khai, xác thực HMAC trên raw body trước khi xử lý |
 | paymentSimulator.routes.js | POST | /sessions/:id/events | Khách thuê sở hữu phiên, ký phía máy chủ và xác thực qua cùng webhook |
+| paymentSimulator.routes.js | GET | /events | Chủ trọ, chỉ sự kiện của căn sở hữu |
+| paymentSimulator.routes.js | PATCH | /events/:id | Chủ trọ sở hữu căn của phiên, có lý do và audit |

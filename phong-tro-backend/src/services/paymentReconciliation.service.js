@@ -32,7 +32,8 @@ async function list(user, query) {
       b.tongPhaiTra AS billed, b.soTienConNo AS remaining, COALESCE(s.cash,0) AS confirmedCash,
       COALESCE(s.deposit,0) AS depositOffset, r.soPhong AS roomName,
       p.maGiaoDich AS paymentId, p.maGiaoDichGoc AS replacesPaymentId, p.soTien AS paymentAmount,
-      p.trangThaiXacNhan AS paymentStatus, k.maKhoanThu AS receiptId, k.trangThaiGhiNhan AS receiptStatus,
+      p.trangThaiXacNhan AS paymentStatus, p.nguonThanhToan AS paymentSource,
+      k.maKhoanThu AS receiptId, k.trangThaiGhiNhan AS receiptStatus,
       e.trangThai AS surplusStatus, e.soTien AS surplusAmount,
       (${filters.MISMATCH}) AS mismatch, (${filters.STALE}) AS stale
     FROM ThanhToan b
