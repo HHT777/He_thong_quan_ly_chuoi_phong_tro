@@ -1,5 +1,54 @@
 # Migration cần áp dụng
 
+| Mã | Up trong `phong-tro-backend/migrations` | Down trong `phong-tro-backend/migrations/rollback` | Bảng, cột hoặc ràng buộc | Đã áp dụng trên DEV |
+|---|---|---|---|---|
+| 025 | `025_payment_receipt_unique.sql` | `025_payment_receipt_unique.sql` | Unique `KhoanThu.maGiaoDichThanhToan` | |
+| 026 | `026_payment_replacement.sql` | `026_payment_replacement.sql` | `GiaoDichThanhToan.maGiaoDichGoc`, unique và FK tự tham chiếu | |
+| 027 | `027_payment_surplus.sql` | `027_payment_surplus.sql` | `TienThuaThanhToan`, kiểm tra số tiền áp dụng ở `GiaoDichThanhToan` | |
+| 028 | `028_account_lock_task.sql` | `028_account_lock_task.sql` | `TacVuKhoaTaiKhoan` và FK đến tài khoản, biên bản | |
+| 029 | `029_supplier_costs_and_period_locks.sql` | `029_supplier_costs_and_period_locks.sql` | `ChiPhiNhaCungCap`, `KhoaKy`, `KhoanChi.thayTheBoi` | |
+| 030 | `030_tenant_session_cutoff.sql` | `030_tenant_session_cutoff.sql` | `TaiKhoan.phienHopLeTu` | |
+| 031 | `031_move_out_cancellation.sql` | `031_move_out_cancellation.sql` | `DeNghiHuyTraPhong` và unique đề nghị mở | |
+| 032 | `032_payment_simulator.sql` | `032_payment_simulator.sql` | `PhienThanhToan`, `SuKienWebhook`, CHECK khoản thu trực tuyến | |
+
+## Hàm chung cho PowerShell 5
+
+Chạy từ thư mục gốc với tên project MySQL đã xác nhận. `Rel` là tên file trong hai thư mục trên, thêm `rollback/` khi cần down. Dùng mô tả từng lần down ở các mục bên dưới để đọc trạng thái giữ schema.
+
+```powershell
+function Apply-Migration {
+    param(
+        [Parameter(Mandatory = $true)][string] $Rel,
+        [Parameter(Mandatory = $true)][string] $Project
+    )
+    if ($Rel -cnotmatch '^(rollback/)?0(?:2[5-9]|3[0-2])_[a-z0-9_]+\.sql$' -or
+        $Project -cnotmatch '^[a-z0-9][a-z0-9_-]*$') {
+        throw 'Chọn tên migration 025–032 và project MySQL tường minh.'
+    }
+    $sql = (Resolve-Path -LiteralPath (Join-Path 'phong-tro-backend/migrations' $Rel)).Path
+    $stem = 'qlpt-migration-' + [Guid]::NewGuid().ToString('N')
+    $local = Join-Path ([IO.Path]::GetTempPath()) ($stem + '.sh')
+    $script = @'
+#!/bin/sh
+set -eu
+export MYSQL_PWD="$MYSQL_PASSWORD"
+exec mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" < "$1"
+'@
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    [IO.File]::WriteAllText($local, ($script -replace [char]13, '') + [char]10, $utf8)
+    try {
+        docker compose -p $Project cp $sql "mysql:/tmp/$stem.sql"
+        if ($LASTEXITCODE -ne 0) { throw 'Không chép được migration.' }
+        docker compose -p $Project cp $local "mysql:/tmp/$stem.sh"
+        if ($LASTEXITCODE -ne 0) { throw 'Không chép được script.' }
+        docker compose -p $Project exec -T mysql sh "/tmp/$stem.sh" "/tmp/$stem.sql"
+        if ($LASTEXITCODE -ne 0) { throw 'Migration thất bại.' }
+    } finally {
+        Remove-Item -LiteralPath $local -ErrorAction SilentlyContinue
+    }
+}
+```
+
 ## 029 — Chi phí nhà cung cấp và khóa kỳ
 
 - Up `phong-tro-backend/migrations/029_supplier_costs_and_period_locks.sql`.
