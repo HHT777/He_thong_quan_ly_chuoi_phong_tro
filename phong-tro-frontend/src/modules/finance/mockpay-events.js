@@ -40,7 +40,9 @@ export async function mountMockpayEvents(panel, api, refreshPayments) {
       content.innerHTML = `<table><thead><tr><th>Sự kiện</th><th>Phiếu thu</th><th>Kết quả</th><th>Thao tác</th></tr></thead><tbody>
         ${rows.map((row, index) => `<tr><td><code>${escapeHtml(row.eventId)}</code><br>
           ${escapeHtml(row.type)} · ${decimalVnd(row.amount)} đ<br>${escapeHtml(new Date(row.receivedAt).toLocaleString("vi-VN"))}</td>
-          <td><code>${escapeHtml(row.session.billId)}</code>${row.session.late ? "<br>Ghi thu đến trễ" : ""}</td>
+          <td><code>${escapeHtml(row.session.billId)}</code>
+          ${row.reportedBillId?.toLowerCase() === row.session.billId.toLowerCase() ? "" : `<br>Mã phiếu webhook báo <code>${escapeHtml(row.reportedBillId)}</code>`}
+          ${row.session.late ? "<br>Ghi thu đến trễ" : ""}</td>
           <td>${row.reviewed ? "Đã đối soát" : escapeHtml(labels[row.result] || row.result)}
           ${row.reason ? `<br>${escapeHtml(labels[row.reason] || row.reason)}` : ""}</td>
           <td>${row.result === "CAN_XEM_LAI" && !row.reviewed ? `<button type="button" class="btn btn--secondary" data-review-event="${index}">Xử lý</button>` : ""}</td></tr>`).join("")}
@@ -59,14 +61,18 @@ export async function mountMockpayEvents(panel, api, refreshPayments) {
     const button = event.target.closest("[data-review-event]");
     if (!button) return;
     const row = rows[Number(button.dataset.reviewEvent)];
+    const mismatch = row.reportedBillId && row.reportedBillId.toLowerCase() !== row.session.billId.toLowerCase();
     const options = [{ value: "ignore", label: "Đánh dấu bỏ qua" }];
     if (row.session.status !== "SUCCESS") options.push({ value: "record", label: "Xác nhận ghi thu theo số tiền sự kiện" });
     openFormModal({
       title: "Đối soát sự kiện MOCKPAY",
-      fields: [{ name: "decision", label: "Cách xử lý", options }, { name: "reason", label: "Lý do", type: "textarea", required: true }],
+      fields: [{ name: "decision", label: "Cách xử lý", options },
+        { name: "reason", label: mismatch ? "Lý do (ít nhất 10 ký tự nếu ghi thu)" : "Lý do", type: "textarea", required: true },
+        ...(mismatch && options.length > 1 ? [{ name: "confirmBillMismatch", type: "checkbox",
+          label: `Tôi xác nhận ghi thu vào phiếu của phiên ${row.session.billId}. Webhook báo phiếu ${row.reportedBillId}.` }] : [])],
       submitLabel: "Xác nhận",
       submit: async (input) => {
-        await api.patch(`${path}/${encodeURIComponent(row.id)}`, input);
+        await api.patch(`${path}/${encodeURIComponent(row.id)}`, { ...input, confirmBillMismatch: input.confirmBillMismatch === "true" });
         await Promise.all([load(), refreshPayments()]);
       },
     });

@@ -77,6 +77,14 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 | D40 | Phiên chờ duy nhất | Một phiên PENDING mỗi phiếu, ràng buộc tại MySQL. Hết hạn không thay đổi sổ tiền. |
 | D41 | SUCCESS đến trễ | Phiên EXPIRED vẫn ghi thu và cảnh báo. Phiên FAILED hoặc sai thông tin chuyển đối soát thủ công. |
 | D42 | Đối soát webhook | Unique provider và eventId. Ghi thu qua Phase 1 trong cùng transaction với phiên, sự kiện, audit và thông báo. |
+| D43 | Đối soát lệch mã phiếu | Ghi thu vào phiếu của phiên sau xác nhận có chủ đích và lý do từ 10 ký tự. Audit lưu cả hai mã. |
+| D44 | Liên kết sự kiện | Đưa liên kết mở thẳng sự kiện từ thông báo vào backlog. |
+| D45 | Cô lập demo | Compose độc lập, project, database, cổng loopback và volume riêng. |
+| D46 | MOCKPAY trong demo | Cờ bật vẫn bắt buộc. Production cho phép mount khi APP_PROFILE=demo. |
+| D47 | Reset có bảo vệ | Xác thực project, database và marker trước khi xử lý hai volume demo trong danh sách trắng. |
+| D48 | Thời gian demo | Kịch bản dùng ngày theo mốc reset. Đồng hồ giả lập toàn cục đưa vào backlog. |
+| D49 | Kịch bản demo | Seed qua service, mã ổn định, báo cáo có giá trị kỳ vọng và kiểm tra bất biến. |
+| D50 | Dữ liệu demo | Tài khoản giả, mật khẩu và secret sinh ngẫu nhiên, ảnh cục bộ và uploads riêng. |
 
 ---
 
@@ -153,7 +161,7 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - Luồng: khách chọn phiếu + số tiền → tạo giao dịch `PENDING` → bộ mô phỏng gửi webhook `SUCCESS`/`FAILED`/`EXPIRED`.
 - Chỉ `SUCCESS` **đã xác thực** mới ghi `GiaoDichThanhToan` + `KhoanThu` + giảm nợ trong một transaction.
 - Bảo vệ: chữ ký (HMAC), kiểm tra số tiền/mã phiếu, unique `(provider, event_id)` chống lặp, xử lý webhook đến trễ/lặp. Giữ kênh tiền mặt/ảnh minh chứng thủ công.
-### 2.6 Chế độ demo (Phase 5B, chờ duyệt 5A)
+### 2.6 Chế độ demo (Phase 5B)
 
 - Chế độ demo: Compose profile riêng, cờ reset, kiểm tra đúng DB/container demo trước khi xóa, reset cả DB lẫn `uploads`, seed theo phiên bản, ID ổn định, ngày giả lập.
 - Mock bổ sung: đồng hồ tổng căn, hóa đơn điện/nước theo tháng, webhook thành công/thất bại/trùng, trả phòng đúng hạn/sớm/rút, tài khoản chờ khóa, công nợ một phần và sau thanh lý, kèm kết quả báo cáo kỳ vọng.
@@ -220,7 +228,7 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] UI điều hướng theo `target` và xử lý bản ghi đã hủy/xóa
 - [x] **Test** chặn đích thông báo của người khác và rút trực tiếp sau khi đã duyệt
 
-### Phase 5A — Cổng thanh toán giả lập và webhook (P1)
+### Phase 5A — Cổng thanh toán giả lập và webhook (P1) [x]
 
 - [x] Mô-đun cổng thanh toán giả lập + webhook `SUCCESS`/`FAILED`/`EXPIRED`
 - [x] Chữ ký HMAC, kiểm tra số tiền/mã phiếu, unique `(provider, event_id)`
@@ -228,7 +236,7 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] Nhật ký đối soát webhook với xử lý đến trễ và gửi lặp
 - [x] **Test** webhook lặp, sai chữ ký, ghi thu đúng và rollback
 
-### Phase 5B — Demo reset và kịch bản demo (P2, chờ duyệt 5A)
+### Phase 5B — Demo reset và kịch bản demo (P2)
 - [ ] Compose profile demo + cờ reset an toàn (kiểm tra đúng DB/volume demo)
 - [ ] Reset cả DB và `uploads`; seed theo phiên bản, ID ổn định, ngày giả lập
 - [ ] Bộ kịch bản demo + kết quả báo cáo kỳ vọng

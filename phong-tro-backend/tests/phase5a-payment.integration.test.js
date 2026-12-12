@@ -300,6 +300,33 @@ test("MOCKPAY expires without a receipt and records a late success with notice",
   await accounting(owner, bill, 3000000, 1000000, 2000000);
 });
 
+test("D43 requires consent and a reason for mismatched bill reviews and credits only the session bill", async () => {
+  const owner = await login(integration.landlord);
+  const rental = await createFreshRental(owner, "MOCKPAY D43");
+  const bill = await billFor(rental, 3000000);
+  const reported = await billFor(rental, 3000000, day.slice(0, 7));
+  const session = await start(bill, rental.tenantToken, 1000000);
+  const event = eventFor(session, "SUCCESS", { billId: reported.ma_thanh_toan });
+  assert.equal((await deliver(event)).result, "CAN_XEM_LAI");
+  const { rows } = await api(`${prefix}/events?review=true`, "GET", owner);
+  const review = rows.find((row) => row.eventId === event.eventId);
+  assert.equal(review.reportedBillId, reported.ma_thanh_toan);
+  assert.equal(review.session.billId, bill.ma_thanh_toan);
+  const url = `${prefix}/events/${review.id}`;
+  for (const decision of [{ reason: "Ngắn", confirmBillMismatch: true }, { reason: "Có chứng từ đối chiếu", confirmBillMismatch: false }]) {
+    const rejected = await api(url, "PATCH", owner, { decision: "record", ...decision }, 422);
+    assert.equal(rejected.code, "WEBHOOK_BILL_MISMATCH_CONFIRMATION_REQUIRED");
+  }
+  await accounting(owner, bill, 3000000, 0, 3000000);
+  const reason = "Có chứng từ đối chiếu";
+  await api(url, "PATCH", owner, { decision: "record", reason, confirmBillMismatch: true });
+  await accounting(owner, bill, 3000000, 1000000, 2000000);
+  await accounting(owner, reported, 3000000, 0, 3000000);
+  const audit = await AuditLog.findOne({ where: { action: "MOCKPAY_EVENT_REVIEWED", entity_id: review.id } });
+  assert.deepEqual([audit.reason, audit.after_json.reportedBillId, audit.after_json.sessionBillId],
+    [reason, reported.ma_thanh_toan, bill.ma_thanh_toan]);
+});
+
 test("MOCKPAY routes only the portion exceeding the remaining balance to unapplied surplus", async () => {
   const owner = await login(integration.landlord);
   const rental = await createFreshRental(owner, "MOCKPAY surplus");

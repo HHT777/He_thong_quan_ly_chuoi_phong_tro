@@ -155,6 +155,7 @@ async function listReview(user, query) {
   return { rows: rows.map((event) => ({
     id: event.ma_su_kien, eventId: event.event_id, type: event.loai, amount: event.so_tien, result: event.ket_qua,
     reviewed: Boolean(event.da_doi_soat), reason: event.ly_do, receivedAt: event.nhan_luc, session: sessions.dto(event.session),
+    reportedBillId: event.ma_thanh_toan_bao,
   })), page, hasNext: page * 25 < count };
 }
 
@@ -172,14 +173,20 @@ async function review(user, id, input, now = new Date()) {
     await assertOwned(user, "bill", bill.ma_thanh_toan, { transaction });
     const event = await SuKienWebhook.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
     if (event.ket_qua !== "CAN_XEM_LAI" || event.da_doi_soat) throw fail(409, "WEBHOOK_REVIEW_CLOSED", "Sự kiện không còn chờ đối soát.");
+    const reportedBillId = event.ma_thanh_toan_bao;
+    const sessionBillId = bill.ma_thanh_toan;
     if (input.decision === "record") {
+      if (reportedBillId.toLowerCase() !== sessionBillId.toLowerCase() && (input.confirmBillMismatch !== true || [...reason].length < 10)) {
+        throw fail(422, "WEBHOOK_BILL_MISMATCH_CONFIRMATION_REQUIRED", "Xác nhận ghi vào phiếu của phiên và nhập lý do từ 10 ký tự.");
+      }
       if (session.trang_thai === "SUCCESS") throw fail(409, "PAYMENT_SESSION_ALREADY_PAID", "Phiên đã có giao dịch ghi thu.");
       const { buildingId, ownerId } = await sessions.contractOwner(session.ma_hop_dong, transaction);
       await credit({ session, bill, event, buildingId, ownerId, actorId: user.ma_tai_khoan, now }, transaction);
     }
     await event.update({ da_doi_soat: true }, { transaction });
     await writeAuditLog({ transaction, actorId: user.ma_tai_khoan, action: "MOCKPAY_EVENT_REVIEWED",
-      entityType: "SuKienWebhook", entityId: id, after: { decision: input.decision, paymentId: session.ma_giao_dich }, reason });
+      entityType: "SuKienWebhook", entityId: id,
+      after: { decision: input.decision, paymentId: session.ma_giao_dich, reportedBillId, sessionBillId }, reason });
     return { ...eventResult(event), reviewed: true, paymentId: session.ma_giao_dich };
   });
 }
