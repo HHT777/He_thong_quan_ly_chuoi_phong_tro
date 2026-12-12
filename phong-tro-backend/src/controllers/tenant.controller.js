@@ -17,7 +17,7 @@ class TenantController {
       const result = await require("../services/tenantIncident.service").mutate(req.user, {
         contractId: req.body.contractId, type: req.body.loai_su_co, priority: req.body.muc_do_uu_tien,
         description: req.body.noi_dung, confirmSimilar: req.body.confirmSimilar,
-      }, { idempotencyKey: req.get("Idempotency-Key") });
+      }, undefined, { idempotencyKey: req.get("Idempotency-Key") });
       return res.status(result.duplicate ? 200 : 201).json({ success: true, data: result.incident });
     } catch (error) {
       next(error);

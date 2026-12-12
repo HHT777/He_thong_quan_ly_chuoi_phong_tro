@@ -206,9 +206,13 @@ async function createFinancialBranch(incident, payload, transaction) {
 
 async function update(incidentId, payload, user) {
   return sequelize.transaction(async (transaction) => {
-    await assertOwned(user, "incident", incidentId, { transaction });
+    const owned = await assertOwned(user, "incident", incidentId, { transaction });
     if (Object.hasOwn(payload, "previousIncidentId") || Object.hasOwn(payload, "ma_su_co_truoc") || Object.hasOwn(payload, "maSuCoTruoc")) {
       throw fail(409, "Chỉ được liên kết khi tạo sự cố mới", "INCIDENT_LINK_CREATE_ONLY");
+    }
+    if (payload.status === "DANG_XU_LY") {
+      // Match tenant edit/cancel order before the update takes a foreign-key lock on the room.
+      await PhongTro.findByPk(owned.ma_phong, { transaction, lock: transaction.LOCK.SHARE });
     }
     const incident = await SuCo.findByPk(incidentId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!incident || incident.da_xoa) throw fail(404, "Sự cố không tồn tại", "INCIDENT_NOT_FOUND");

@@ -163,6 +163,22 @@ test("KT12 HTTP incident scope private multipart edit cancel race migration and 
     const otherCancelled=await call(ob.token,"GET","/api/v1/incidents?status=DA_HUY",null,200);assert.equal(otherCancelled.data.some(r=>r.ma_su_co===id),false);
     await call(a.token,"POST","/api/su-co",{roomId:c.room.ma_phong},400); await call(oa.token,"POST","/api/su-co",{},403);
     await call(a.token,"POST","/api/su-co",{contractId:a.contract.ma_hop_dong,loai_su_co:body.type,muc_do_uu_tien:body.priority,noi_dung:"TEST LEGACY"},201);
+    const legacyReplayHeaders = headers(a.token, { "Idempotency-Key": "kt12-legacy-replay" });
+    const adapted = { contractId: a.contract.ma_hop_dong, type: body.type, priority: body.priority, description: "TEST LEGACY REPLAY" };
+    const legacyCreated = await request("/api/su-co", {
+      method: "POST", headers: legacyReplayHeaders, body: JSON.stringify({
+        contractId: adapted.contractId, loai_su_co: adapted.type, muc_do_uu_tien: adapted.priority, noi_dung: adapted.description,
+      }),
+    });
+    assert.equal(legacyCreated.response.status, 201);
+    const beforeReplay = await snapshot();
+    const replay = await request("/api/v1/incidents", { method: "POST", headers: legacyReplayHeaders, body: JSON.stringify(adapted) });
+    assert.equal(replay.response.status, 200);
+    assert.equal(replay.body.duplicate, true);
+    for (const field of ["id", "type", "priority", "description", "status"]) {
+      assert.equal(replay.body.data[field], legacyCreated.body.data[field]);
+    }
+    assert.deepEqual(await snapshot(), beforeReplay);
     const raceRow = await call(a.token,"POST","/api/v1/incidents",{...body,description:"TEST CANCEL ACCEPT RACE"},201);
     const transitions=await Promise.all([
       request("/api/v1/incidents/"+raceRow.data.id,{method:"DELETE",headers:headers(a.token)}),
@@ -191,7 +207,7 @@ test("KT12 HTTP incident scope private multipart edit cancel race migration and 
     }
     await a.contract.update({trang_thai:"HET_HAN",ngay_ket_thuc:days(today,-1)});
     await call(a.token,"GET","/api/v1/incidents/"+id,null,200);
-    const pending=await m.SuCo.findOne({where:{ma_nguoi_gui:a.account.ma_tai_khoan,trang_thai:"CHO_TIEP_NHAN"}}); await call(a.token,"DELETE","/api/v1/incidents/"+pending.ma_su_co,null,409);
+    await call(a.token, "DELETE", "/api/v1/incidents/" + legacyCreated.body.data.id, null, 409);
     step="rollback refuses cancelled history"; const before=await snapshot(); await assert.rejects(migration.query(rollback)); assert.deepEqual(await snapshot(),before);
     const [checks]=await migration.query("SELECT CHECK_CLAUSE FROM information_schema.check_constraints WHERE constraint_schema=DATABASE() AND constraint_name='ck_SuCo_1'");assert.equal(checks[0].CHECK_CLAUSE.includes("DA_HUY"),true);await migration.query(sql);
     await assert.rejects(db.query("UPDATE SuCo SET trangThai='INVALID' WHERE maSuCo=:id",{replacements:{id}}));
