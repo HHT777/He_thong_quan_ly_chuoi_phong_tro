@@ -9,6 +9,13 @@ const { createIdempotent } = require("./notification.service");
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
 const active = (contract) => ["DANG_HIEU_LUC", "SAP_HET_HAN"].includes(contract.trang_thai)
   && contract.ngay_bat_dau <= businessDate() && contract.ngay_ket_thuc >= businessDate();
+const phaseStarted = (roomStatus, contractStatus, hasReport) =>
+  roomStatus === "DANG_XU_LY_TRA_PHONG" || contractStatus === "DA_THANH_LY" || hasReport;
+const canCancel = (action, requestStatus, proposalStatus) => ({
+  withdraw: requestStatus === "CHO_XU_LY",
+  propose: requestStatus === "DA_PHE_DUYET",
+  decide: requestStatus === "DA_PHE_DUYET" && proposalStatus === "CHO_XU_LY",
+})[action] === true;
 const requiredReason = (reason, min) => {
   const value = typeof reason === "string" ? reason.trim() : "";
   if ((reason != null && typeof reason !== "string") || value.length < min || value.length > 1000) {
@@ -32,8 +39,10 @@ async function lockedRequest(user, id, transaction) {
   await assertOwned(user, "contract", contract.ma_hop_dong, { transaction });
   const room = await PhongTro.findByPk(contract.ma_phong, { transaction, lock: transaction.LOCK.UPDATE });
   if (!room) throw notFoundError();
-  if (room.trang_thai === "DANG_XU_LY_TRA_PHONG" || contract.trang_thai === "DA_THANH_LY"
-    || await BienBanTraPhong.findOne({ where: { ma_hop_dong: contract.ma_hop_dong }, attributes: ["ma_bien_ban"], transaction })) {
+  if (phaseStarted(room.trang_thai, contract.trang_thai, false)
+    || phaseStarted(room.trang_thai, contract.trang_thai, Boolean(await BienBanTraPhong.findOne({
+      where: { ma_hop_dong: contract.ma_hop_dong }, attributes: ["ma_bien_ban"], transaction,
+    })))) {
     throw fail(409, "MOVE_OUT_CANCELLATION_TOO_LATE", "Phòng đã vào xử lý trả phòng. Tiếp tục theo quy trình thanh lý.");
   }
   if (user.vai_tro === "KHACH_THUE" && !active(contract)) throw fail(409, "CONTRACT_NOT_ACTIVE", "Hợp đồng không còn hiệu lực.");
@@ -54,7 +63,7 @@ async function withdraw(user, id, body) {
   return mutate(async (transaction) => {
     const { request, room } = await lockedRequest(user, id, transaction);
     if (request.trang_thai === "DA_PHE_DUYET") throw fail(409, "MOVE_OUT_USE_CANCELLATION_PROPOSAL", "Yêu cầu đã duyệt. Hãy gửi đề nghị hủy.");
-    if (request.trang_thai !== "CHO_XU_LY") throw fail(409, "MOVE_OUT_WITHDRAWAL_NOT_PENDING", "Chỉ rút được yêu cầu đang chờ xử lý.");
+    if (!canCancel("withdraw", request.trang_thai)) throw fail(409, "MOVE_OUT_WITHDRAWAL_NOT_PENDING", "Chỉ rút được yêu cầu đang chờ xử lý.");
     await request.update({ trang_thai: "DA_RUT", ly_do_xu_ly: reason }, { transaction });
     await notify(await getLandlordAccountForRoom(room.ma_phong, transaction), "RUT_YEU_CAU_TRA_PHONG", id, "Khách thuê đã rút yêu cầu trả phòng.", transaction);
     await writeAuditLog({ transaction, actorId: user.ma_tai_khoan, action: "MOVE_OUT_REQUEST_WITHDRAWN", entityType: "YeuCau", entityId: id,
@@ -67,7 +76,7 @@ async function propose(user, id, body) {
   const reason = requiredReason(body?.reason, 10);
   return mutate(async (transaction) => {
     const { request, room } = await lockedRequest(user, id, transaction);
-    if (request.trang_thai !== "DA_PHE_DUYET") throw fail(409, "MOVE_OUT_NOT_APPROVED", "Chỉ đề nghị hủy được yêu cầu đã duyệt.");
+    if (!canCancel("propose", request.trang_thai)) throw fail(409, "MOVE_OUT_NOT_APPROVED", "Chỉ đề nghị hủy được yêu cầu đã duyệt.");
     let proposal;
     try {
       proposal = await DeNghiHuyTraPhong.create({ ma_yeu_cau: id, ly_do_de_nghi: reason }, { transaction });
@@ -91,7 +100,7 @@ async function decide(user, proposalId, body) {
     if (!candidate) throw notFoundError();
     const { request } = await lockedRequest(user, candidate.ma_yeu_cau, transaction);
     const proposal = await DeNghiHuyTraPhong.findByPk(proposalId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (proposal.trang_thai !== "CHO_XU_LY" || request.trang_thai !== "DA_PHE_DUYET") {
+    if (!canCancel("decide", request.trang_thai, proposal.trang_thai)) {
       throw fail(409, "MOVE_OUT_CANCELLATION_NOT_OPEN", "Đề nghị hủy đã đóng.");
     }
     await proposal.update({ trang_thai: approved ? "DA_PHE_DUYET" : "TU_CHOI", dang_mo: null,
@@ -154,4 +163,4 @@ async function expireOpen(request, actorId, reason, transaction) {
     entityId: proposal.ma_de_nghi, after: { requestId: request.ma_yeu_cau }, reason });
 }
 
-module.exports = { withdraw, propose, decide, listOwner, attachTenantHistory, expireOpen };
+module.exports = { withdraw, propose, decide, listOwner, attachTenantHistory, expireOpen, canCancel, phaseStarted };

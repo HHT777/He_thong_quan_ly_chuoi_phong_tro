@@ -190,4 +190,4 @@ async function targets(user, rows) {
   });
 }
 
-module.exports = { targets };
+module.exports = { targets, fallback, tenantActive };
