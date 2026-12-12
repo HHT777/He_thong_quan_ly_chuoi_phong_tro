@@ -80,3 +80,25 @@ test("MOCKPAY reconciliation hides unavailable events and scopes the review filt
   await new Promise(setImmediate);
   assert.deepEqual(calls, ["/v1/payment-simulator/events?page=1", "/v1/payment-simulator/events?page=1&review=true"]);
 });
+
+test("D43 shows both bill references and sends explicit consent with the review reason", async (t) => {
+  const panel = mounted(t);
+  const saved = [];
+  const row = {
+    id: "event-review", eventId: "event-1", result: "CAN_XEM_LAI", type: "SUCCESS",
+    amount: 1000000, receivedAt: "2026-12-12T10:30:00Z", reportedBillId: "reported-bill",
+    session: { billId: "session-bill", status: "PENDING" },
+  };
+  await mountMockpayEvents(panel, { get: async () => ({ data: { rows: [row] } }),
+    patch: async (...args) => saved.push(args) }, async () => {});
+  assert.match(panel.textContent, /session-bill[\s\S]+reported-bill/);
+  panel.querySelector("[data-review-event]").click();
+  const form = document.querySelector("form");
+  form.elements.decision.value = "record";
+  form.elements.reason.value = "Đã kiểm tra mã phiếu";
+  form.elements.confirmBillMismatch.checked = true;
+  form.dispatchEvent(new window.Event("submit", { cancelable: true }));
+  await new Promise(setImmediate);
+  assert.deepEqual(saved, [["/v1/payment-simulator/events/event-review",
+    { decision: "record", reason: "Đã kiểm tra mã phiếu", confirmBillMismatch: true }]]);
+});

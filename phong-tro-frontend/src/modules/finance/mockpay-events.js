@@ -41,7 +41,7 @@ export async function mountMockpayEvents(panel, api, refreshPayments) {
         ${rows.map((row, index) => `<tr><td><code>${escapeHtml(row.eventId)}</code><br>
           ${escapeHtml(row.type)} · ${decimalVnd(row.amount)} đ<br>${escapeHtml(new Date(row.receivedAt).toLocaleString("vi-VN"))}</td>
           <td><code>${escapeHtml(row.session.billId)}</code>
-          ${row.reportedBillId?.toLowerCase() === row.session.billId.toLowerCase() ? "" : `<br>Mã phiếu webhook báo <code>${escapeHtml(row.reportedBillId)}</code>`}
+          ${row.reportedBillId && row.reportedBillId.toLowerCase() !== row.session.billId.toLowerCase() ? `<br>Mã phiếu webhook báo <code>${escapeHtml(row.reportedBillId)}</code>` : ""}
           ${row.session.late ? "<br>Ghi thu đến trễ" : ""}</td>
           <td>${row.reviewed ? "Đã đối soát" : escapeHtml(labels[row.result] || row.result)}
           ${row.reason ? `<br>${escapeHtml(labels[row.reason] || row.reason)}` : ""}</td>
