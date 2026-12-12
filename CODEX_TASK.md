@@ -85,6 +85,10 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 | D48 | Thời gian demo | Kịch bản dùng ngày theo mốc reset. Đồng hồ giả lập toàn cục đưa vào backlog. |
 | D49 | Kịch bản demo | Seed qua service, mã ổn định, báo cáo có giá trị kỳ vọng và kiểm tra bất biến. |
 | D50 | Dữ liệu demo | Tài khoản giả, mật khẩu và secret sinh ngẫu nhiên, ảnh cục bộ và uploads riêng. |
+| D51 | Phản hồi 404 đồng nhất | Đường nhập chỉ số của chủ trọ dùng phản hồi 404 chung cho tài nguyên ngoài phạm vi, thiếu hoặc phòng thiếu hợp đồng hiệu lực. |
+| D52 | Đánh giá PostgreSQL | Phase 6A kiểm kê mã và chạy spike cô lập. Quyết định đổi dialect thuộc Phase 6B sau duyệt riêng. |
+| D53 | File mẫu môi trường | Commit file mẫu sau khi quét. Khóa xác thực để trống và giữ default vận hành theo danh sách cho phép. |
+| D54 | Báo cáo tổng kết | Ánh xạ mười mục trong confirm.md với phase, bằng chứng kiểm thử, migration và mã kịch bản. |
 
 ---
 
@@ -243,7 +247,20 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] Bộ kịch bản demo và kết quả báo cáo kỳ vọng.
 - [x] Kiểm chứng cấu hình Compose thường giữ dữ liệu và hai lần seed tự kiểm khớp nhau.
 
-### Phase 6 — PostgreSQL (P2, chỉ làm khi các phase trên ổn định)
+### Phase 5C — Dọn dẹp và tổng kết
+
+- [ ] D51 đồng nhất 404 và kiểm thử phòng thiếu hợp đồng.
+- [ ] Quét và cập nhật file mẫu D53.
+- [ ] Ghi lỗi còn lại, tổng kết D54 và hướng dẫn migration dùng chung.
+- [ ] So sánh một lượt kiểm thử đầy đủ với baseline Phase 5B.
+
+### Phase 6A — Đánh giá PostgreSQL (P2)
+
+- [ ] Kiểm kê phụ thuộc MySQL và bằng chứng truy vấn theo vị trí.
+- [ ] Đo spike trên bản sao cô lập, kiểm schema, seed và đường dịch vụ.
+- [ ] Ghi đánh giá, chi phí, điều kiện GO/NO-GO và dọn đối tượng spike.
+
+### Phase 6B — Chuyển PostgreSQL (chờ duyệt riêng)
 
 - [ ] Nhánh `feat/postgres-migration` riêng
 - [ ] Thêm `pg`, cấu hình dialect qua biến môi trường
