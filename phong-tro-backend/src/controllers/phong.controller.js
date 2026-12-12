@@ -11,7 +11,7 @@ class PhongController {
         return next(error);
       }
 
-      const phong = await phongService.createPhong(value);
+      const phong = await phongService.createPhong(value, req.user);
 
       res.status(201).json({
         success: true,
@@ -73,7 +73,7 @@ class PhongController {
         return next(error);
       }
 
-      const phong = await phongService.updatePhong(req.params.id, value, req.user.ma_tai_khoan);
+      const phong = await phongService.updatePhong(req.params.id, value, req.user);
 
       res.json({
         success: true,
@@ -87,7 +87,7 @@ class PhongController {
 
   async deletePhong(req, res, next) {
     try {
-      const result = await phongService.deletePhong(req.params.id);
+      const result = await phongService.deletePhong(req.params.id, req.user);
 
       res.json({
         success: true,

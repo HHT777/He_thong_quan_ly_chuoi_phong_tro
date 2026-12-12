@@ -54,6 +54,18 @@ async function getOwnedBuildingIds(user, transaction) {
   return rows.map((r) => r.ma_can);
 }
 
+async function lockOwnedBuilding(user, buildingId, transaction, lock = transaction.LOCK.SHARE) {
+  const owner = await getLandlordProfile(user, transaction);
+  if (!owner) throw Object.assign(new Error("Quyền truy cập bị từ chối"), { status: 403, code: "FORBIDDEN" });
+  const building = await CanTro.findOne({
+    where: { ma_can: buildingId, ma_chu_tro: owner.ma_chu_tro },
+    transaction,
+    lock,
+  });
+  if (!building) throw notFoundError();
+  return building;
+}
+
 async function getLandlordAccountForRoom(roomId, transaction) {
   const room = await PhongTro.findByPk(roomId, { attributes: ["ma_can"], transaction });
   if (!room) return null;
@@ -363,6 +375,7 @@ module.exports = {
   notFoundError,
   getLandlordProfile,
   getOwnedBuildingIds,
+  lockOwnedBuilding,
   getLandlordAccountForRoom,
   assertOwned,
 };

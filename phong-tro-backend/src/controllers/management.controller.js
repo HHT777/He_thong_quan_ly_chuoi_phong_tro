@@ -4,7 +4,7 @@ const AuditLog = require("../models/AuditLog");
 const sequelize = require("../config/database");
 const schemas = require("../validations/management.validation");
 const { writeAuditLog } = require("../services/auditLog.service");
-const { getOwnedBuildingIds, assertOwned } = require("../services/ownership.service");
+const { getOwnedBuildingIds, assertOwned, lockOwnedBuilding } = require("../services/ownership.service");
 const { Op } = require("sequelize");
 const { isDuplicate } = require("../services/notification.service");
 const { assertPeriodOpen } = require("../services/periodLock.service");
@@ -116,7 +116,18 @@ class ManagementController {
 
   async updateCanTro(req, res, next) {
     try {
-      const patch = validated(schemas.updateBuilding, req.body); const item = await sequelize.transaction(async (transaction) => { const row = await CanTro.findByPk(req.params.id, { transaction, lock: transaction.LOCK.UPDATE }); if (!row) throw notFound("Căn trọ không tồn tại"); const before = row.get({ plain: true }); if (patch.trang_thai === "NGUNG_HOAT_DONG") { const occupied = await PhongTro.count({ where: { ma_can: row.ma_can, trang_thai: ["DANG_THUE", "DA_GIU", "DANG_XU_LY_TRA_PHONG"] }, transaction }); if (occupied) throw { status: 409, message: "Không thể ngừng hoạt động căn còn phòng đang thuê/giữ/xử lý trả" }; } await row.update(patch, { transaction }); await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "BUILDING_UPDATED", entityType: "CanTro", entityId: row.ma_can, before, after: row }); return row; });
+      const patch = validated(schemas.updateBuilding, req.body);
+      const item = await sequelize.transaction(async (transaction) => {
+        const row = await lockOwnedBuilding(req.user, req.params.id, transaction, transaction.LOCK.UPDATE);
+        const before = row.get({ plain: true });
+        if (patch.trang_thai === "NGUNG_HOAT_DONG") {
+          const occupied = await PhongTro.count({ where: { ma_can: row.ma_can, trang_thai: ["DANG_THUE", "DA_GIU", "DANG_XU_LY_TRA_PHONG"] }, transaction });
+          if (occupied) throw { status: 409, message: "Không thể ngừng hoạt động căn còn phòng đang thuê/giữ/xử lý trả" };
+        }
+        await row.update(patch, { transaction });
+        await writeAuditLog({ transaction, actorId: req.user.ma_tai_khoan, action: "BUILDING_UPDATED", entityType: "CanTro", entityId: row.ma_can, before, after: row });
+        return row;
+      });
       res.json({
         success: true,
         data: item,
@@ -129,11 +140,12 @@ class ManagementController {
 
   async deleteCanTro(req, res, next) {
     try {
-      const item = await CanTro.findByPk(req.params.id);
-      if (!item) throw notFound("Căn trọ không tồn tại");
-      const roomCount = await PhongTro.count({ where: { ma_can: item.ma_can } });
-      if (roomCount > 0) throw { status: 409, message: "Không thể xóa căn đã có phòng; hãy chuyển sang Ngừng hoạt động" };
-      await item.destroy();
+      await sequelize.transaction(async (transaction) => {
+        const item = await lockOwnedBuilding(req.user, req.params.id, transaction, transaction.LOCK.UPDATE);
+        const roomCount = await PhongTro.count({ where: { ma_can: item.ma_can }, transaction });
+        if (roomCount > 0) throw { status: 409, message: "Không thể xóa căn đã có phòng; hãy chuyển sang Ngừng hoạt động" };
+        await item.destroy({ transaction });
+      });
       res.json({
         success: true,
         data: null,

@@ -2,30 +2,29 @@ const { PhongTro, CanTro, ThanhVienPhong, HopDong, KhachThue, TaiSan } = require
 const { Op } = require("sequelize");
 const sequelize = require("../config/database");
 const { writeAuditLog } = require("./auditLog.service");
-const { assertOwned, getOwnedBuildingIds } = require("./ownership.service");
+const { assertOwned, getOwnedBuildingIds, lockOwnedBuilding, notFoundError } = require("./ownership.service");
+
+async function lockOwnedRoom(maPhong, requester, transaction) {
+  const room = await PhongTro.findByPk(maPhong, { transaction, lock: transaction.LOCK.UPDATE });
+  if (!room) throw notFoundError();
+  await lockOwnedBuilding(requester, room.ma_can, transaction);
+  return room;
+}
 
 class PhongService {
-  async createPhong(data, transaction = null) {
-    // Check if can exists
-    const canTro = await CanTro.findByPk(data.ma_can, { transaction });
-    if (!canTro) {
-      throw {
-        status: 404,
-        message: "Căn trọ không tồn tại",
-      };
-    }
-
-    const phong = await PhongTro.create({
-      ma_can: data.ma_can,
-      so_phong: data.so_phong,
-      dien_tich: data.dien_tich,
-      gia_thue: data.gia_thue,
-      so_nguoi_toi_da: data.so_nguoi_toi_da,
-      trang_thai: data.trang_thai || "TRONG",
-      noi_that_mo_ta: data.noi_that_mo_ta || null,
-    }, { transaction });
-
-    return phong;
+  async createPhong(data, requester) {
+    return sequelize.transaction(async (transaction) => {
+      const building = await lockOwnedBuilding(requester, data.ma_can, transaction);
+      return PhongTro.create({
+        ma_can: building.ma_can,
+        so_phong: data.so_phong,
+        dien_tich: data.dien_tich,
+        gia_thue: data.gia_thue,
+        so_nguoi_toi_da: data.so_nguoi_toi_da,
+        trang_thai: data.trang_thai || "TRONG",
+        noi_that_mo_ta: data.noi_that_mo_ta || null,
+      }, { transaction });
+    });
   }
 
   async getPhongList(filters, pagination, requester) {
@@ -109,36 +108,31 @@ class PhongService {
     return phong;
   }
 
-  async updatePhong(maPhong, data, actorId) {
+  async updatePhong(maPhong, data, requester) {
     return sequelize.transaction(async (transaction) => {
-      const phong = await PhongTro.findByPk(maPhong, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!phong) throw { status: 404, message: "Phòng trọ không tồn tại" };
+      const phong = await lockOwnedRoom(maPhong, requester, transaction);
       const before = phong.get({ plain: true });
       const priceChanged = data.gia_thue !== undefined && Number(before.gia_thue) !== Number(data.gia_thue);
-      await phong.update(data, { transaction });
+      await phong.update(data, { transaction, fields: Object.keys(data).filter((field) => field !== "ma_can") });
       if (priceChanged) {
-        await writeAuditLog({ transaction, actorId, action: "ROOM_PRICE_UPDATED", entityType: "PhongTro", entityId: phong.ma_phong, before: { price: before.gia_thue }, after: { price: Number(data.gia_thue) } });
+        await writeAuditLog({ transaction, actorId: requester.ma_tai_khoan, action: "ROOM_PRICE_UPDATED", entityType: "PhongTro", entityId: phong.ma_phong, before: { price: before.gia_thue }, after: { price: Number(data.gia_thue) } });
       }
       return phong;
     });
   }
 
-  async deletePhong(maPhong) {
-    const phong = await this.getPhongById(maPhong);
-
-    // BR-15: Không xóa nếu có lịch sử hợp đồng
-    const hopDongCount = await phong.countHopDongs();
-    if (hopDongCount > 0) {
-      throw {
-        status: 400,
-        message:
-          "Không thể xóa phòng khi có hợp đồng liên quan. Hãy chuyển trạng thái sang ngừng hoạt động",
-      };
-    }
-
-    await phong.destroy();
-
-    return { message: "Xóa phòng thành công" };
+  async deletePhong(maPhong, requester) {
+    return sequelize.transaction(async (transaction) => {
+      const phong = await lockOwnedRoom(maPhong, requester, transaction);
+      if (await phong.countHopDongs({ transaction })) {
+        throw {
+          status: 400,
+          message: "Không thể xóa phòng khi có hợp đồng liên quan. Hãy chuyển trạng thái sang ngừng hoạt động",
+        };
+      }
+      await phong.destroy({ transaction });
+      return { message: "Xóa phòng thành công" };
+    });
   }
 
   async getPhongByCanAndStatus(maCan, trangThai) {
