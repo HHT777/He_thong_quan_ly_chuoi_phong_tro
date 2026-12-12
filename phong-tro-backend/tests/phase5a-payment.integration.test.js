@@ -184,6 +184,17 @@ test("MOCKPAY rejects bad signatures and stale or missing headers without any wr
   await accounting(owner, bill, 3000000, 0, 3000000);
 });
 
+test("MOCKPAY preserves fractional receipt amounts in the snapshot and reconciliation", async () => {
+  const owner = await login(integration.landlord);
+  const rental = await createFreshRental(owner, "MOCKPAY decimals");
+  const bill = await billFor(rental, 3000000);
+  const session = await start(bill, rental.tenantToken, "500000.25");
+  assert.equal((await deliver(eventFor(session))).result, "DA_GHI_THU");
+  const [receipt] = await receipts(bill);
+  assert.deepEqual([+receipt.so_tien, +receipt.doanh_thu_gop, +receipt.giam_tru_phan_bo], [500000.25, 500000.25, 0]);
+  await accounting(owner, bill, 3000000, 500000.25, 2499999.75);
+});
+
 test("MOCKPAY routes are disabled by default and in production, and simulator actions verify their signatures", async () => {
   const owner = await login(integration.landlord);
   const rental = await createFreshRental(owner, "MOCKPAY gate");

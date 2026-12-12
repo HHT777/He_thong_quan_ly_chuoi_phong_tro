@@ -2,6 +2,16 @@
 
 Phiên thuộc một phiếu, hợp đồng và khách đứng tên. Một phiếu có tối đa một phiên chờ. Phiên hết hạn theo giờ hệ thống. Ngày ghi thu dùng giờ Việt Nam.
 
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> SUCCESS: SUCCESS khớp
+    PENDING --> FAILED: FAILED khớp
+    PENDING --> EXPIRED: EXPIRED khớp hoặc quá hạn
+    EXPIRED --> SUCCESS: SUCCESS khớp, đánh dấu đến trễ
+    FAILED --> SUCCESS: Chủ trọ đối soát và xác nhận ghi thu
+```
+
 | Trạng thái phiên | Sự kiện hợp lệ | Kết quả |
 |---|---|---|
 | PENDING | SUCCESS đúng số tiền và phiếu | SUCCESS, ghi thu |

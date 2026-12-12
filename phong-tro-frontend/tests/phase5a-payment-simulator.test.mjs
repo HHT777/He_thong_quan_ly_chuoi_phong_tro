@@ -46,7 +46,7 @@ test("MOCKPAY renders server state, posts simulator actions and returns to the s
   const main = mounted(t);
   assert.equal(tabForRoute([simulator], route, { vai_tro: "CHU_TRO" }), undefined);
   assert.equal(tabForRoute([simulator], route, { vai_tro: "KHACH_THUE", settledReadOnly: true }), simulator);
-  const session = { amount: "500000.00", reference: "mock-reference", expiresAt: "2026-12-12T11:30:00Z",
+  const session = { amount: "500000.25", reference: "mock-reference", expiresAt: "2026-12-12T11:30:00Z",
     billId: "own-bill", contractId: "own-contract", postLiquidation: true, status: "PENDING" };
   const sent = [];
   await simulator.render({ main, api: {
@@ -58,6 +58,7 @@ test("MOCKPAY renders server state, posts simulator actions and returns to the s
     },
   } });
   assert.equal(main.querySelectorAll("[data-action]").length, 5);
+  assert.match(main.textContent, /500\.000,25 đ/);
   main.querySelector('[data-action="SUCCESS"]').click();
   await new Promise(setImmediate);
   assert.deepEqual(sent, [[`${path}/events`, { action: "SUCCESS" }]]);

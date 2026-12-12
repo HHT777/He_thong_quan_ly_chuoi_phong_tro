@@ -1,4 +1,5 @@
 const { ChiTietThanhToan, KhoanThu, GiaoDichThanhToan } = require("../models");
+const { roundedMoney } = require("../utils/billLine.util");
 
 const roundMoney = (value) => Math.round(Number(value));
 
@@ -18,7 +19,7 @@ function calculateSnapshot({ amount, outstanding, netTotal, discountTotal, prior
     ? remainingDiscount
     : Math.min(remainingDiscount, roundMoney(amount * Number(discountTotal) / (Number(netTotal) || 1)));
   return {
-    doanh_thu_gop: roundMoney(amount + allocatedDiscount),
+    doanh_thu_gop: roundedMoney(amount + allocatedDiscount),
     giam_tru_phan_bo: allocatedDiscount,
     nguon_snapshot: "GHI_NHAN",
   };

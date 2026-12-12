@@ -1,4 +1,5 @@
-import { escapeHtml, money, shellPage } from "../../shared/components/view.js";
+import { escapeHtml, shellPage } from "../../shared/components/view.js";
+import { decimalVnd } from "../../shared/format-money.mjs";
 
 const statuses = { PENDING: "Đang chờ", SUCCESS: "Thành công", FAILED: "Thất bại", EXPIRED: "Hết hạn" };
 const outcomes = {
@@ -33,7 +34,7 @@ export default {
         : `#/tenant/finance?billId=${billId}`;
       panel.innerHTML = `<h3>MOCKPAY</h3>
         <p>Mã phiên <code>${escapeHtml(session.reference)}</code></p>
-        <p>Số tiền <strong>${money(session.amount)}</strong></p>
+        <p>Số tiền <strong>${decimalVnd(session.amount)} đ</strong></p>
         <p>Trạng thái <strong>${escapeHtml(statuses[session.status] || session.status)}</strong>${session.late ? " · Đã ghi thu đến trễ" : ""}</p>
         <p>Hết hạn lúc ${escapeHtml(new Date(session.expiresAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }))}</p>
         <div class="table-actions">${Object.entries(actions).map(([action, label]) => {

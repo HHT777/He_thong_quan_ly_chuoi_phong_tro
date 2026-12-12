@@ -1,4 +1,5 @@
-import { escapeHtml, money, openFormModal } from "../../shared/components/view.js";
+import { escapeHtml, openFormModal } from "../../shared/components/view.js";
+import { decimalVnd } from "../../shared/format-money.mjs";
 
 const path = "/v1/payment-simulator/events";
 const labels = {
@@ -38,7 +39,7 @@ export async function mountMockpayEvents(panel, api, refreshPayments) {
       if (!rows.length) return;
       content.innerHTML = `<table><thead><tr><th>Sự kiện</th><th>Phiếu thu</th><th>Kết quả</th><th>Thao tác</th></tr></thead><tbody>
         ${rows.map((row, index) => `<tr><td><code>${escapeHtml(row.eventId)}</code><br>
-          ${escapeHtml(row.type)} · ${money(row.amount)}<br>${escapeHtml(new Date(row.receivedAt).toLocaleString("vi-VN"))}</td>
+          ${escapeHtml(row.type)} · ${decimalVnd(row.amount)} đ<br>${escapeHtml(new Date(row.receivedAt).toLocaleString("vi-VN"))}</td>
           <td><code>${escapeHtml(row.session.billId)}</code>${row.session.late ? "<br>Ghi thu đến trễ" : ""}</td>
           <td>${row.reviewed ? "Đã đối soát" : escapeHtml(labels[row.result] || row.result)}
           ${row.reason ? `<br>${escapeHtml(labels[row.reason] || row.reason)}` : ""}</td>

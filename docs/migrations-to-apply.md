@@ -79,6 +79,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Migration thất bại' }
 ## 032 — Phiên thanh toán MOCKPAY và nhật ký webhook
 
 Up dùng `phong-tro-backend/migrations/032_payment_simulator.sql`. Down dùng `phong-tro-backend/migrations/rollback/032_payment_simulator.sql`. Down giữ schema nếu đã có phiên, sự kiện hoặc giao dịch trực tuyến. Nhật ký chấp nhận mã phiên chưa tồn tại để lưu kết quả từ chối webhook đã ký. Danh sách chủ trọ chỉ hiển thị sự kiện nối được với phiên trong phạm vi sở hữu.
+
+Khi chạy down, tắt MOCKPAY và chờ các yêu cầu đang xử lý kết thúc trước khi kiểm tra dữ liệu và đổi schema.
 Chạy từ thư mục gốc bằng PowerShell 5. Chọn đường dẫn rollback cho `$sql` khi chạy down và đọc trạng thái trả về.
 
 ```powershell
