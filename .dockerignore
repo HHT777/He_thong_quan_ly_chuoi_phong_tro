@@ -8,6 +8,8 @@
 !phong-tro-backend/scripts/
 !phong-tro-backend/scripts/demo-seed-image.jpg
 !phong-tro-backend/docker-entrypoint.cjs
+!phong-tro-backend/demo/
+!phong-tro-backend/demo/**
 **/node_modules
 **/.env*
 **/*.log

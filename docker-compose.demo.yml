@@ -1,0 +1,80 @@
+name: phongtro-demo
+
+services:
+  demo-mysql:
+    image: mysql:8.0.46
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: ${DEMO_DB_NAME:-phongtro_demo}
+      MYSQL_USER: phongtro_demo
+      MYSQL_PASSWORD: ${DEMO_MYSQL_PASSWORD:?Run scripts/demo/start-demo.ps1 to initialize demo configuration}
+      MYSQL_ROOT_PASSWORD: ${DEMO_MYSQL_ROOT_PASSWORD:?Run scripts/demo/start-demo.ps1 to initialize demo configuration}
+    ports:
+      - "127.0.0.1:${DEMO_MYSQL_PORT:-3319}:3306"
+    volumes:
+      - demo-db:/var/lib/mysql
+    networks: [demo-net]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=TCP -h 127.0.0.1 -u $$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1' --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  demo-api:
+    build:
+      context: .
+      dockerfile: phong-tro-backend/demo/Dockerfile
+    depends_on:
+      demo-mysql:
+        condition: service_healthy
+    environment:
+      APP_PROFILE: demo
+      NODE_ENV: production
+      DB_HOST: demo-mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DEMO_DB_NAME:-phongtro_demo}
+      DB_USER: phongtro_demo
+      DB_PASSWORD: ${DEMO_MYSQL_PASSWORD:?Demo database password missing}
+      JWT_SECRET: ${DEMO_JWT_SECRET:?Demo JWT key missing}
+      DEMO_ACCOUNT_PASSWORD: ${DEMO_ACCOUNT_PASSWORD:-}
+      PAYMENT_SIMULATOR_ENABLED: ${PAYMENT_SIMULATOR_ENABLED:-true}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?Demo webhook key missing}
+      PAYMENT_WEBHOOK_TRUSTED_PROXY: ${DEMO_PROXY_IP:-172.29.50.3}
+      UPLOAD_DIR: /app/uploads
+      TZ: Asia/Ho_Chi_Minh
+      PORT: "3001"
+    ports:
+      - "127.0.0.1:${DEMO_BACKEND_PORT:-3002}:3001"
+    volumes:
+      - demo-uploads:/app/uploads
+    networks: [demo-net]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/ready').then(r => { if (!r.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; })"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  demo-web:
+    build:
+      context: phong-tro-frontend
+      dockerfile: Dockerfile.demo
+    depends_on:
+      demo-api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DEMO_FRONTEND_PORT:-4181}:8080"
+    networks:
+      demo-net:
+        ipv4_address: ${DEMO_PROXY_IP:-172.29.50.3}
+
+networks:
+  demo-net:
+    ipam:
+      config:
+        - subnet: ${DEMO_PROXY_SUBNET:-172.29.50.0/28}
+
+volumes:
+  demo-db:
+    name: phongtro_demo_mysql-data
+  demo-uploads:
+    name: phongtro_demo_uploads
