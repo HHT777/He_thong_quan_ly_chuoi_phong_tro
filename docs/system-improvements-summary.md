@@ -10,7 +10,7 @@ Bảng dùng thứ tự của tài liệu phạm vi `confirm.md` ở thư mục 
 | 4 | Xử lý trả phòng ngay và trạng thái hợp đồng | Hoàn thành | 2, 4 | [Kiểm thử trả phòng và khóa tài khoản](../phong-tro-backend/tests/phase2-moveout-account.integration.test.js), [service quyết toán](../phong-tro-backend/src/services/moveOut.service.js) | TP-01, TP-02 |
 | 5 | Chủ trọ xác nhận khóa tài khoản sau thanh lý | Hoàn thành | 2, 3B, 4 | [Tác vụ khóa](../phong-tro-backend/src/services/accountLockTask.service.js), [quyền chỉ xem](../phong-tro-backend/src/middleware/settledTenantAccess.js), migration 028 và 030 | TK-01, TK-02 |
 | 6 | Điều hướng thông báo đến đối tượng | Một phần | 4, 5A | [Ma trận](notification-matrix.md), [kiểm thử đích thông báo](../phong-tro-backend/tests/phase4-notification-target.integration.test.js). Đích chính xác từng sự kiện MOCKPAY chờ D44. | TB-01 |
-| 7 | Cổng thanh toán và PostgreSQL | Một phần | 5A, 5B, 6A | [MOCKPAY](payment-simulator.md), [kiểm thử webhook](../phong-tro-backend/tests/phase5a-payment.integration.test.js), migration 032. Nhà cung cấp thật và chuyển dialect chưa xác minh trong phạm vi triển khai. | MP-01 đến MP-06 |
+| 7 | Cổng thanh toán và PostgreSQL | Một phần | 5A, 5B, 6A | [MOCKPAY](payment-simulator.md), [kiểm thử webhook](../phong-tro-backend/tests/phase5a-payment.integration.test.js), migration 032, [đánh giá PostgreSQL và kết luận NO-GO](postgres-assessment.md). Tích hợp nhà cung cấp thật chưa xác minh. | MP-01 đến MP-06 |
 | 8 | Demo reset qua Docker | Hoàn thành | 5B | [Hướng dẫn demo](demo-mode.md), [guard PowerShell](../scripts/demo/reset-plan.test.ps1), [selftest](../scripts/demo/selftest.ps1) | Toàn bộ bộ seed |
 | 9 | Các mock bổ sung và tái lập dữ liệu | Một phần | 5A, 5B | [Seed kịch bản](../phong-tro-backend/demo/scenarios.cjs), [kiểm chứng API](../phong-tro-backend/demo/verify.cjs). Đồng hồ toàn cục và dữ liệu lệch đối soát chưa có. | DN-METER, MP-04, TB-01, MC-01 |
 | 10 | File xác nhận ở thư mục gốc | Hoàn thành | 0, 5C | Bảng trong `confirm.md` là đầu vào phạm vi, [lịch sử thực thi](../PROGRESS.md) là kết quả kiểm chứng. | Ngoài phạm vi demo |
@@ -91,7 +91,7 @@ Danh sách dưới đây dùng tên ngắn từ [CODEX_TASK.md](../CODEX_TASK.md
 
 ## Hạn chế đã biết
 
-[Known issues](known-issues.md) ghi lỗi kiểm thử và rủi ro tiền nước khi thanh lý hồi tố. [Backlog](backlog.md) ghi các mục D19, D36, D37, D44, D48, cho phép chia tiền thừa qua nhiều phiếu, KT03 và hoàn tiền tự động. Các kết luận trong báo cáo dựa trên test cô lập và mã nguồn. Ảnh hưởng trên dữ liệu DEV chưa xác minh.
+[Các lỗi đã biết](known-issues.md) ghi lỗi kiểm thử, thiếu kiểm sở hữu trên đường ghi phòng legacy và rủi ro tiền nước khi thanh lý hồi tố. [Backlog](backlog.md) ghi các mục D19, D36, D37, D44, D48, cho phép chia tiền thừa qua nhiều phiếu, KT03 và hoàn tiền tự động. Các kết luận trong báo cáo dựa trên test cô lập và mã nguồn. Ảnh hưởng trên dữ liệu DEV chưa xác minh.
 
 ## Cách chạy lại kiểm chứng
 

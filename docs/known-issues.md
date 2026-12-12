@@ -2,11 +2,12 @@
 
 ## Rủi ro cần xem trước
 
+- **Phân quyền · Cao.** Route ghi phòng legacy `/api/phong` cho vai trò chủ trọ nhưng phần tạo, sửa và xóa thiếu kiểm sở hữu căn/phòng. [Router](../phong-tro-backend/src/routes/phong.routes.js#L12) gọi [controller](../phong-tro-backend/src/controllers/phong.controller.js#L6) và [service](../phong-tro-backend/src/services/phong.service.js#L8) với vai trò hoặc mã người sửa dùng cho audit, còn tra cứu căn/phòng theo khóa riêng lẻ. Hai đường GET có kiểm sở hữu. Thiếu kiểm quyền xác nhận khi đọc mã, chưa tái hiện qua HTTP. Phạm vi sửa riêng gồm thêm kiểm sở hữu trong transaction cho ba đường ghi và kiểm thử dữ liệu ngoài phạm vi, 1–2 ngày công.
 - **Tiền · Cao.** Quyết toán cho phép nhập ngày kiểm tra hồi tố, nhưng tiền nước vẫn gọi `countBillableOccupants` theo trạng thái cư trú hiện tại tại [moveOut.service.js:81](../phong-tro-backend/src/services/moveOut.service.js#L81). Người vào hoặc rời phòng sau ngày kiểm tra có thể làm sai tiền nước và số tiền cọc hoặc nợ cuối. Assertion F.2 thất bại ở mẫu gọi cũ của đường lập phiếu. Rủi ro hồi tố được xác định riêng khi đọc code. Chưa đo chênh lệch trên DEV.
-- **Phân quyền · theo dõi.** KT-08A ở baseline cho phép phân biệt phản hồi của phòng ngoài phạm vi và thực thể thiếu hợp đồng. D51 thống nhất 404 ở ba đường nhập chỉ số. Các ca còn lại trong bảng chưa chứng minh mở được dữ liệu khác chủ trọ.
+- **Phân quyền · đã sửa KT-08A.** KT-08A ở baseline cho phép phân biệt phản hồi của phòng ngoài phạm vi và thực thể thiếu hợp đồng. D51 thống nhất 404 ở ba đường nhập chỉ số.
 - **Tiền · bất biến cũ.** `incidentBranches=2` xuất hiện trong fixture quyết toán. Truy vấn [check-invariants.js:11](../phong-tro-backend/scripts/check-invariants.js#L11) cộng dòng khoản phải thu sự cố và dòng khấu trừ được nối từ cùng khoản. Cần đối chiếu trạng thái khoản đã khấu trừ trước khi kết luận ghi tiền trùng. Chưa xác minh trên dữ liệu DEV.
 
-Cột ước lượng tính theo ngày công cho tái hiện, sửa và kiểm thử. Đây là các tên trong baseline Phase 5B. KT-08A được giữ lại để ghi rõ sự thay đổi ở Phase 5C.
+Cột ước lượng tính theo ngày công cho tái hiện, sửa và kiểm thử. Đây là các tên trong baseline Phase 5B. Lượt toàn bộ Phase 5C xác nhận 11 lỗi integration và 6 lỗi unit trùng tên trong baseline, không có lỗi frontend. KT-08A chuyển sang đạt và được giữ trong bảng để ghi rõ thay đổi. [Kết quả Phase 5C](../PROGRESS.md#phase-5c--dọn-dẹp-và-tổng-kết)
 
 ## Integration
 

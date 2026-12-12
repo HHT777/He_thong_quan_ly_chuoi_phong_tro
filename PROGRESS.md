@@ -431,3 +431,65 @@ Mỗi dòng dùng kết quả một lượt đầy đủ. Log là `tmp/phase5b-i
 - Kịch bản phiếu lệch đối soát được bỏ qua vì để tạo nó phải đi ngoài đường ghi tiền chuẩn. Demo vẫn có thông báo trỏ tới giao dịch đã hủy. D44 và đồng hồ giả lập toàn cục D48 nằm trong backlog.
 - Nếu xử lý tiếp KT-08A, cần xác nhận hợp đồng phản hồi 404 cho trường hợp đối chiếu phòng ngoài phạm vi với phòng thiếu hợp đồng.
 - Phase 5B hoàn tất trên nhánh riêng. Chờ quyết định về Phase 6 PostgreSQL.
+## Phase 5C — Dọn dẹp và tổng kết
+
+Nhánh `feat/phase-5c-wrapup` bắt đầu tại `af8c75a`. D51–D54 và phạm vi 5C/6A được ghi trong [CODEX_TASK.md](CODEX_TASK.md). DEV và DEMO nằm ngoài phạm vi truy cập. Tất cả kiểm thử có cơ sở dữ liệu chạy bằng fixture trên MySQL cô lập.
+
+| Việc | Kết quả | Commit |
+|---|---|---|
+| A1 · D51 | Nhập chỉ số bằng `tenantId` trước đây tra hợp đồng qua hai đường. Kiểm quyền trả `RESOURCE_NOT_FOUND` khi tài nguyên ngoài phạm vi, còn nhánh thiếu hợp đồng trả `ACTIVE_CONTRACT_NOT_FOUND`. Dùng chung phép kiểm hợp đồng hiệu lực và phản hồi 404 cho nhập tay, xem trước OCR chủ trọ và ghi nhận OCR chủ trọ. Thêm ca phòng thiếu hợp đồng và người thuê không có hợp đồng, giữ nguyên kỳ vọng ca KT-08A. | `b77932c` |
+| A2 · D53 | Quét ba file mẫu theo danh sách tường minh, với 14, 13 và 22 biến ở `.env.docker.example`, `phong-tro-backend/.env.example` và `.env.demo.example`. Quét tên biến hợp lệ và duy nhất, chuỗi hex từ 24 ký tự, DSN chứa thông tin xác thực và mẫu lộ mật khẩu, secret hoặc token trong comment. Mọi giá trị ngoài danh sách mặc định không nhạy cảm phải để trống. Phép quét không in giá trị. | `c945f8a` |
+| A3 | [Các lỗi đã biết](docs/known-issues.md) phân loại từng ca baseline. Rủi ro tiền lớn nhất xác nhận từ mã là tiền nước khi thanh lý hồi tố dùng số người đang ở tại thời điểm xử lý, có thể làm sai tiền cọc hoặc nợ cuối. Chưa định lượng trên dữ liệu DEV. Lỗi KT12 ở endpoint sự cố legacy là lỗi chữ ký service, ghi riêng trong tài liệu. | `0088cf2` |
+| A4 · D54 | [Tổng kết cải tiến](docs/system-improvements-summary.md) ánh xạ đủ 10 mục, D1–D54, migration 025–032, hạn chế và cách tái lập kiểm chứng. | `0fd7fb3` |
+| A5 | [Hướng dẫn migration](docs/migrations-to-apply.md) có bảng up/down với cột DEV trống, hàm PowerShell 5 tạo script LF không BOM và yêu cầu tên project tường minh. Đã parse cú pháp và kiểm tồn tại đủ 16 file. Các lệnh hướng dẫn nằm trong tài liệu. | `45901a1` |
+
+Rà cùng nhóm tại [controller chỉ số](phong-tro-backend/src/controllers/meterReading.controller.js), [service thay công tơ](phong-tro-backend/src/services/meterReplacement.service.js) và [service đơn giá](phong-tro-backend/src/services/utilityRates.service.js). Danh sách lọc theo căn/phòng sở hữu. Chi tiết, lịch sử, ảnh riêng, nhập nước, sửa, xóa, xác nhận và hiệu chỉnh chỉ số kiểm tra quyền theo bản ghi hoặc phòng. Các đường danh sách, ảnh và tạo phiếu thay công tơ kiểm quyền căn hoặc phòng. Đơn giá kiểm phạm vi căn/phòng. Quyết định áp dụng điều kiện có hợp đồng hiệu lực cho ba đường nhập chỉ số yêu cầu hợp đồng. Xem lịch sử, cấu hình đơn giá và thay công tơ vẫn hỗ trợ quản trị phòng trống của chính chủ.
+
+Đường đọc phòng và hợp đồng kiểm sở hữu tại [phong.service.js:62](phong-tro-backend/src/services/phong.service.js#L62) và [hopDong.service.js:174](phong-tro-backend/src/services/hopDong.service.js#L174). Rà thêm phát hiện **lỗi phân quyền ưu tiên cao** ở ba thao tác tạo, sửa, xóa phòng legacy. Router kiểm vai trò, còn service thiếu kiểm sở hữu căn/phòng. Đã xác nhận thiếu lớp kiểm qua mã nguồn, chưa đo bằng HTTP. Đây là lỗi thiếu kiểm quyền khi ghi, khác lỗi D51 trả nội dung 404 khác nhau sau khi kiểm quyền. Ghi nhận ở đầu [known-issues.md](docs/known-issues.md) để xử lý riêng.
+
+### Kiểm thử sau A1
+
+Một lượt đầy đủ cho mỗi bộ sau A1. Integration dùng MySQL 8.0.46 riêng, runner giữ guard `approvedTestTarget()` và chỉ làm việc với `phongtro_test` trên cổng nội bộ 3307. Unit chạy trực tiếp từ thư mục backend bằng `npm run test:unit` với preload chặn MySQL. Frontend và build chạy trực tiếp từ thư mục frontend.
+
+| Bộ | Baseline Phase 5B | Lượt Phase 5C | Nhật ký cục bộ |
+|---|---|---|---|
+| Backend integration | 141/153 đạt, 12 lỗi | **143/154 đạt**, 11 lỗi cũ trên 61 file. KT-08A từ lỗi sang đạt, ca D51 phòng thiếu hợp đồng thêm mới đạt. | `tmp/phase5c-integration.log` |
+| Backend unit | 319/325 đạt, 6 lỗi | **319/325 đạt**, cùng 6 tên lỗi. Dấu vân tay thư mục uploads trước/sau khớp. | `tmp/phase5c-unit.log` |
+| Frontend | 206/207 đạt, 0 lỗi, 1 bỏ qua | **206/207 đạt**, 0 lỗi, vẫn bỏ qua ca API trực tiếp UI-1a. | `tmp/phase5c-frontend.log` |
+| Frontend build | Đạt | **Đạt** với `npm run build`. | `tmp/phase5c-build.log` |
+
+So tên lỗi với `tmp/phase5b-integration-release.log` và `tmp/phase5b-unit-final.log`, không có tên lỗi mới. Chỉ số bất biến `incidentBranches=2` vẫn xuất hiện riêng trong fixture `tests/move-out-settlement.integration.test.js`, giống baseline, chưa kết luận ghi tiền trùng. Lượt theo bộ lọc trước khi chạy toàn bộ cho KT-08A và ca mới đạt 2/2, toàn bộ bất biến của lượt lọc bằng 0. Nhật ký lọc ở `tmp/phase5c-focused.log`.
+
+## Phase 6A — Đánh giá PostgreSQL
+
+**NO-GO cho 6B ở thời điểm đánh giá.** Chưa có yêu cầu vận hành bắt buộc. Năm rủi ro lớn nhất là ràng buộc tiền, khóa và retry đồng thời, SQL báo cáo/đối soát, lệch kỳ theo múi giờ, và định danh/collation/khóa ngoại khi chuyển dữ liệu. [Đánh giá PostgreSQL](docs/postgres-assessment.md) và [kiểm kê file:dòng](docs/postgres-inventory.md) nằm trong commit `dd75286`.
+
+PostgreSQL 16.11 từ image ghim chạy trên mạng riêng. Mã đầu dò, driver và sửa kiểu tạm nằm trong bản sao `tmp/pg-spike` được Git bỏ qua. Sync nguyên trạng dừng ở TINYINT. Đổi tạm bốn kiểu tạo được 47 bảng, nhưng còn 0 CHECK nghiệp vụ trong schema sync và thêm được hai phiên PENDING cho một phiếu. DDL/seed MySQL qua 0/82 lệnh. Ghi thu mẫu ghi 1.000.000,25 và nợ còn 1.999.999,75, tạo được phiên PENDING, báo cáo chỉ tiền mặt khớp fixture. Báo cáo mặc định, đối soát và khóa theo tên lỗi tương ứng tại LPAD, tên bảng thiếu quote và GET_LOCK. Kết quả đo trên dữ liệu tổng hợp ở `tmp/phase6a-spike-final.log`.
+
+### Lệnh Docker trong Phase 5C và 6A
+
+Các mẫu bên dưới biểu diễn lệnh đã gọi, gom các lần lặp như dò trạng thái khởi động. Tên MySQL `$db`/`$runner` lần tập trung là `qlpt-demo-selftest-5c-mysql`/`qlpt-demo-selftest-5c-runner` và lần toàn bộ là `qlpt-demo-selftest-5c-release-mysql`/`qlpt-demo-selftest-5c-release-runner`. Cả hai cặp có nhãn `qlpt.scope=qlpt-demo-selftest-5c`. PostgreSQL dùng `qlpt-pg-spike-db`, `qlpt-pg-spike-client`, `qlpt-pg-spike-net` và nhãn `qlpt.scope=qlpt-pg-spike`. Lệnh đọc trạng thái chạy với bộ lọc tên tường minh hoặc nhãn của hai nhóm này.
+
+| Lệnh | Đối tượng và tác động |
+|---|---|
+| `docker ps -a --filter "name=^/<tên>$" --format '{{.Names}}'` | Kiểm tên trống cho hai cặp MySQL và cặp PostgreSQL trước khi chạy. |
+| `docker run -d --rm --name $db --label qlpt.scope=qlpt-demo-selftest-5c -e MYSQL_ROOT_PASSWORD mysql:8.0.46 --port=3307 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci` | Tạo DB test độc lập cho mỗi lượt. Không publish cổng host. Mật khẩu sinh cho tiến trình. |
+| `docker exec $db mysqladmin ping -h 127.0.0.1 -P 3307 --silent` | Dò sẵn sàng tại hai DB MySQL test. |
+| `docker run --rm --name $runner --label qlpt.scope=qlpt-demo-selftest-5c --network container:$db --mount … --env-file phong-tro-backend/test.env.template … --entrypoint sh phongtro-backend -c …` | Runner lấy mã qua bind mount chỉ đọc và chép phần cần thiết sang thư mục tạm. Chạy `node scripts/run-test-suite.js integration`, có thêm bộ lọc KT-08A ở lượt tập trung. Template là fixture test, mật khẩu runtime được ghi đè. Mạng dùng chung với container DB test. |
+| `docker network ls --filter 'name=^qlpt-pg-spike-net$' --format '{{.Name}}'` và `docker network create --label qlpt.scope=qlpt-pg-spike qlpt-pg-spike-net` | Kiểm tên trống và tạo mạng riêng của spike mỗi lượt đo/chẩn đoán. |
+| `docker run -d --rm --name qlpt-pg-spike-db --label qlpt.scope=qlpt-pg-spike --network qlpt-pg-spike-net -e POSTGRES_PASSWORD -e POSTGRES_DB=qlpt_pg_spike postgres:16.11-bookworm` | Khởi động DB dùng một lần với volume ẩn danh, lấy image ghim khi cần. Mật khẩu sinh riêng cho tiến trình. |
+| `docker exec qlpt-pg-spike-db pg_isready -h 127.0.0.1 -U postgres -d qlpt_pg_spike` | Kiểm sẵn sàng trong container spike. |
+| `docker inspect --format '{{json .HostConfig.PortBindings}} {{range .Mounts}}{{.Type}} {{end}}' qlpt-pg-spike-db` | Xác minh không khớp cổng host và có một volume của container spike. |
+| `docker run --rm --name qlpt-pg-spike-client --label qlpt.scope=qlpt-pg-spike --network qlpt-pg-spike-net --mount … -w /spike -e PGHOST=qlpt-pg-spike-db -e PGUSER=postgres -e PGDATABASE=qlpt_pg_spike -e PGPASSWORD -e NODE_PATH=/spike/node_modules:/app/node_modules --entrypoint node phongtro-backend /spike/probe.cjs` | Chạy đầu dò từ bản sao mount chỉ đọc. Container client tự dọn sau khi thoát. |
+| `docker ps --filter "name=^/<tên DB>$" --filter "label=qlpt.scope=<nhãn>" --format '{{.Names}}'`, rồi `docker stop <tên DB>` | Chỉ dừng DB MySQL test hoặc PostgreSQL spike đúng tên và nhãn. Container và volume ẩn danh được Docker dọn qua `--rm`. |
+| `docker network ls --filter 'name=^qlpt-pg-spike-net$' --filter 'label=qlpt.scope=qlpt-pg-spike' --format '{{.Name}}'`, rồi `docker network rm qlpt-pg-spike-net` | Kiểm nhãn rồi dọn mạng riêng của spike. |
+| `docker ps -a --filter 'label=qlpt.scope=<nhãn>' --format '{{.Names}}'` và `docker network ls --filter 'label=qlpt.scope=qlpt-pg-spike' --format '{{.Name}}'` | Kiểm trạng thái và dọn xong bằng nhãn riêng. Lượt kiểm chỉ đọc đầu tiên bị từ chối truy cập named pipe của Docker trong sandbox. Lặp lại với quyền chạy được duyệt. |
+
+Sau khi runner MySQL kết thúc, kiểm tra cuối theo hai nhãn trả danh sách rỗng cho container và mạng spike. Không gọi Compose cho DEV hoặc DEMO trong hai phase.
+
+### Quyết định và điểm cần xác nhận
+
+- Giữ MySQL. Nếu về sau có yêu cầu PostgreSQL bắt buộc, cần xác nhận mục tiêu vận hành, có cần hai dialect hay chuyển hẳn, nguồn bản sao dữ liệu được duyệt, RTO/RPO và cửa sổ chuyển. Ước lượng sơ bộ cho chuyển hẳn là 19–29 ngày công.
+- Cần chốt nghiệp vụ lấy số người tính nước theo ngày kiểm tra khi thanh lý hồi tố. Đề xuất mở việc riêng để tái hiện tình huống thay đổi số người sau ngày kiểm tra trước khi sửa.
+- Cần duyệt riêng việc bổ sung kiểm quyền sở hữu cho đường ghi phòng legacy. Đây là phát hiện ưu tiên cao qua đọc mã tại 5C.
+- Các file mẫu để trống thông tin xác thực. Template fixture đã theo dõi phục vụ runner giữ nguyên. Dữ liệu DEV/DEMO và Phase 6B nằm ngoài phạm vi của lượt thực hiện.

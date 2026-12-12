@@ -9,7 +9,7 @@
 | 029 | `029_supplier_costs_and_period_locks.sql` | `029_supplier_costs_and_period_locks.sql` | `ChiPhiNhaCungCap`, `KhoaKy`, `KhoanChi.thayTheBoi` | |
 | 030 | `030_tenant_session_cutoff.sql` | `030_tenant_session_cutoff.sql` | `TaiKhoan.phienHopLeTu` | |
 | 031 | `031_move_out_cancellation.sql` | `031_move_out_cancellation.sql` | `DeNghiHuyTraPhong` và unique đề nghị mở | |
-| 032 | `032_payment_simulator.sql` | `032_payment_simulator.sql` | `PhienThanhToan`, `SuKienWebhook`, CHECK khoản thu trực tuyến | |
+| 032 | `032_payment_simulator.sql` | `032_payment_simulator.sql` | `PhienThanhToan`, `SuKienWebhook`, CHECK số tiền và thời điểm xác nhận trên `GiaoDichThanhToan` | |
 
 ## Hàm chung cho PowerShell 5
 

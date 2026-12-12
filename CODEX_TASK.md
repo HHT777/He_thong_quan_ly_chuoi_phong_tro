@@ -249,16 +249,16 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 
 ### Phase 5C — Dọn dẹp và tổng kết
 
-- [ ] D51 đồng nhất 404 và kiểm thử phòng thiếu hợp đồng.
-- [ ] Quét và cập nhật file mẫu D53.
-- [ ] Ghi lỗi còn lại, tổng kết D54 và hướng dẫn migration dùng chung.
-- [ ] So sánh một lượt kiểm thử đầy đủ với baseline Phase 5B.
+- [x] D51 đồng nhất 404 và kiểm thử phòng thiếu hợp đồng.
+- [x] Quét và cập nhật file mẫu D53.
+- [x] Ghi lỗi còn lại, tổng kết D54 và hướng dẫn migration dùng chung.
+- [x] So sánh một lượt kiểm thử đầy đủ với baseline Phase 5B.
 
 ### Phase 6A — Đánh giá PostgreSQL (P2)
 
-- [ ] Kiểm kê phụ thuộc MySQL và bằng chứng truy vấn theo vị trí.
-- [ ] Đo spike trên bản sao cô lập, kiểm schema, seed và đường dịch vụ.
-- [ ] Ghi đánh giá, chi phí, điều kiện GO/NO-GO và dọn đối tượng spike.
+- [x] Kiểm kê phụ thuộc MySQL và bằng chứng truy vấn theo vị trí.
+- [x] Đo spike trên bản sao cô lập, kiểm schema, seed và đường dịch vụ.
+- [x] Ghi đánh giá, chi phí, điều kiện GO/NO-GO và dọn đối tượng spike.
 
 ### Phase 6B — Chuyển PostgreSQL (chờ duyệt riêng)
 
