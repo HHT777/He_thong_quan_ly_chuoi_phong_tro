@@ -123,6 +123,10 @@ DatGiuPhong.belongsTo(PhongTro, { foreignKey: "ma_phong", as: "phongTro" });
 DatGiuPhong.hasMany(LichSuGiaHanGiuPhong, { foreignKey: "ma_dat_giu", as: "lichSuGiaHans" });
 LichSuGiaHanGiuPhong.belongsTo(DatGiuPhong, { foreignKey: "ma_dat_giu", as: "datGiuPhong" });
 
+models.PhienThanhToan.belongsTo(ThanhToan, { foreignKey: "ma_thanh_toan", as: "bill" });
+models.PhienThanhToan.belongsTo(HopDong, { foreignKey: "ma_hop_dong", as: "contract" });
+models.SuKienWebhook.belongsTo(models.PhienThanhToan, { foreignKey: "ma_phien", as: "session", constraints: false });
+
 module.exports = {
   ...models,
   AuditLog,

@@ -75,3 +75,26 @@ if ($LASTEXITCODE -ne 0) { throw 'Không chép được script' }
 docker compose exec -T mysql sh /tmp/qlpt-migration-031.sh
 if ($LASTEXITCODE -ne 0) { throw 'Migration thất bại' }
 ```
+
+## 032 — Phiên thanh toán MOCKPAY và nhật ký webhook
+
+Up dùng `phong-tro-backend/migrations/032_payment_simulator.sql`. Down dùng `phong-tro-backend/migrations/rollback/032_payment_simulator.sql`. Down giữ schema nếu đã có phiên, sự kiện hoặc giao dịch trực tuyến. Nhật ký chấp nhận mã phiên chưa tồn tại để lưu kết quả từ chối webhook đã ký. Danh sách chủ trọ chỉ hiển thị sự kiện nối được với phiên trong phạm vi sở hữu.
+Chạy từ thư mục gốc bằng PowerShell 5. Chọn đường dẫn rollback cho `$sql` khi chạy down và đọc trạng thái trả về.
+
+```powershell
+$sql = 'phong-tro-backend/migrations/032_payment_simulator.sql'
+$tempScript = Join-Path ([System.IO.Path]::GetTempPath()) 'qlpt-migration-032.sh'
+$script = @'
+#!/bin/sh
+set -eu
+export MYSQL_PWD="$MYSQL_PASSWORD"
+exec mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" < /tmp/qlpt-migration-032.sql
+'@
+[System.IO.File]::WriteAllText($tempScript, ($script -replace "`r`n", "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
+docker compose cp $sql mysql:/tmp/qlpt-migration-032.sql
+if ($LASTEXITCODE -ne 0) { throw 'Không chép được migration' }
+docker compose cp $tempScript mysql:/tmp/qlpt-migration-032.sh
+if ($LASTEXITCODE -ne 0) { throw 'Không chép được script' }
+docker compose exec -T mysql sh /tmp/qlpt-migration-032.sh
+if ($LASTEXITCODE -ne 0) { throw 'Migration thất bại' }
+```

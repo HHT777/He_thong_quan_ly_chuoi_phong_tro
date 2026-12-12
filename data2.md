@@ -423,8 +423,57 @@ primary key (`maGiaoDich`),
 key `ix_GiaoDichThanhToan_1` (`maThanhToan`, `trangThaiXacNhan`),
 constraint `ck_GiaoDichThanhToan_1` check (`soTien` >= 0),
 constraint `ck_GiaoDichThanhToan_2` check (`trangThaiXacNhan` in ('CHO_XAC_NHAN', 'DA_XAC_NHAN', 'TU_CHOI', 'DA_HUY')),
-constraint `ck_GiaoDichThanhToan_applied` check (`trangThaiXacNhan` not in ('DA_XAC_NHAN','DA_HUY') or (`soTien` is not null and (`soTien` > 0 or (`soTien` = 0 and `nguonThanhToan` = 'THU_TIEN')) and `thoiDiemXacNhan` is not null)),
+constraint `ck_GiaoDichThanhToan_032_applied` check (`trangThaiXacNhan` not in ('DA_XAC_NHAN','DA_HUY') or (`soTien` is not null and (`soTien` > 0 or (`soTien` = 0 and `nguonThanhToan` in ('THU_TIEN','CONG_THANH_TOAN'))) and `thoiDiemXacNhan` is not null)),
 constraint `ck_GiaoDichThanhToan_4` check (`trangThaiXacNhan` <> 'DA_HUY' or (`lyDoHuy` is not null and `ngayHuy` is not null and `nguoiHuyId` is not null))
+) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
+
+create table `PhienThanhToan` (
+  `maPhien` varchar(36) NOT NULL PRIMARY KEY,
+  `maThanhToan` varchar(36) NOT NULL,
+  `maHopDong` varchar(36) NOT NULL,
+  `maKhachThue` varchar(36) NOT NULL,
+  `soTien` decimal(18,2) NOT NULL,
+  `trangThai` varchar(12) NOT NULL,
+  `dangCho` tinyint NULL,
+  `hetHanLuc` datetime(3) NOT NULL,
+  `maThamChieu` varchar(36) NOT NULL,
+  `denTre` tinyint NOT NULL DEFAULT 0,
+  `taoLuc` datetime(3) NOT NULL,
+  `capNhatLuc` datetime(3) NOT NULL,
+  `maGiaoDich` varchar(36) NULL,
+  UNIQUE KEY `uq_PhienThanhToan_pending` (`maThanhToan`, `dangCho`),
+  UNIQUE KEY `uq_PhienThanhToan_reference` (`maThamChieu`),
+  UNIQUE KEY `uq_PhienThanhToan_payment` (`maGiaoDich`),
+  KEY `ix_PhienThanhToan_expiry` (`trangThai`, `hetHanLuc`),
+  FOREIGN KEY (`maThanhToan`) REFERENCES `ThanhToan` (`maThanhToan`),
+  FOREIGN KEY (`maHopDong`) REFERENCES `HopDong` (`maHopDong`),
+  FOREIGN KEY (`maKhachThue`) REFERENCES `KhachThue` (`maKhachThue`),
+  FOREIGN KEY (`maGiaoDich`) REFERENCES `GiaoDichThanhToan` (`maGiaoDich`),
+  CHECK (`soTien` > 0),
+  CHECK ((`trangThai`='PENDING' AND `dangCho` IS NOT NULL AND `dangCho`=1 AND `maGiaoDich` IS NULL)
+    OR (`trangThai` IN ('FAILED','EXPIRED') AND `dangCho` IS NULL AND `maGiaoDich` IS NULL)
+    OR (`trangThai`='SUCCESS' AND `dangCho` IS NULL AND `maGiaoDich` IS NOT NULL))
+) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
+
+create table `SuKienWebhook` (
+  `maSuKien` varchar(36) NOT NULL PRIMARY KEY,
+  `provider` varchar(30) NOT NULL,
+  `eventId` varchar(100) COLLATE utf8mb4_bin NOT NULL,
+  `loai` varchar(12) NOT NULL,
+  `maPhien` varchar(36) NOT NULL,
+  `maThanhToanBao` varchar(36) NOT NULL,
+  `soTien` decimal(18,2) NOT NULL,
+  `ketQua` varchar(30) NOT NULL,
+  `nhanLuc` datetime(3) NOT NULL,
+  `lyDo` varchar(255) NULL,
+  `bodyDigest` char(64) NOT NULL,
+  `daDoiSoat` tinyint NOT NULL DEFAULT 0,
+  UNIQUE KEY `uq_SuKienWebhook_event` (`provider`, `eventId`),
+  KEY `ix_SuKienWebhook_review` (`ketQua`, `daDoiSoat`, `nhanLuc`),
+  KEY `ix_SuKienWebhook_session` (`maPhien`, `nhanLuc`),
+  CHECK (`soTien` > 0),
+  CHECK (`loai` IN ('SUCCESS','FAILED','EXPIRED')),
+  CHECK (`ketQua` IN ('DA_GHI_THU','BO_QUA_DA_XU_LY','CAN_XEM_LAI','TU_CHOI','DA_CAP_NHAT'))
 ) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
 
 create table `TienThuaThanhToan` (

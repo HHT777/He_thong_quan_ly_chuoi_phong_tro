@@ -187,6 +187,24 @@ const GiaoDichThanhToan = sequelize.define("GiaoDichThanhToan", {
   nguon_thanh_toan: { type: DataTypes.STRING(30), field: "nguonThanhToan", allowNull: false, defaultValue: "THU_TIEN" },
   ma_giao_dich_goc: { ...ref("maGiaoDichGoc", true), unique: true },
 }, opts("GiaoDichThanhToan"));
+const simulatorDate = (field) => ({ type: DataTypes.DATE(3), field, allowNull: false });
+const PhienThanhToan = sequelize.define("PhienThanhToan", {
+  ma_phien: id("maPhien"), ma_thanh_toan: ref("maThanhToan"), ma_hop_dong: ref("maHopDong"), ma_khach_thue: ref("maKhachThue"),
+  so_tien: money("soTien"), trang_thai: { type: DataTypes.STRING(12), field: "trangThai", allowNull: false },
+  dang_cho: { type: DataTypes.TINYINT, field: "dangCho" },
+  het_han_luc: simulatorDate("hetHanLuc"), ma_tham_chieu: ref("maThamChieu"),
+  den_tre: { type: DataTypes.BOOLEAN, field: "denTre", allowNull: false, defaultValue: false },
+  tao_luc: simulatorDate("taoLuc"), cap_nhat_luc: simulatorDate("capNhatLuc"), ma_giao_dich: ref("maGiaoDich", true),
+}, opts("PhienThanhToan"));
+const SuKienWebhook = sequelize.define("SuKienWebhook", {
+  ma_su_kien: id("maSuKien"), provider: { type: DataTypes.STRING(30), allowNull: false },
+  event_id: { type: DataTypes.STRING(100), field: "eventId", allowNull: false },
+  loai: { type: DataTypes.STRING(12), allowNull: false }, ma_phien: ref("maPhien"), ma_thanh_toan_bao: ref("maThanhToanBao"),
+  so_tien: money("soTien"), ket_qua: { type: DataTypes.STRING(30), field: "ketQua", allowNull: false },
+  nhan_luc: simulatorDate("nhanLuc"), ly_do: { type: DataTypes.STRING(255), field: "lyDo" },
+  body_digest: { type: DataTypes.CHAR(64), field: "bodyDigest", allowNull: false },
+  da_doi_soat: { type: DataTypes.BOOLEAN, field: "daDoiSoat", allowNull: false, defaultValue: false },
+}, opts("SuKienWebhook"));
 const TienThuaThanhToan = sequelize.define("TienThuaThanhToan", {
   ma_tien_thua: id("maTienThua"),
   ma_giao_dich_nguon: { ...ref("maGiaoDichNguon"), unique: true },
@@ -333,4 +351,4 @@ const KhoaKy = sequelize.define("KhoaKy", {
   ly_do_mo: supplierText("lyDoMo", 1000, true),
 }, opts("KhoaKy"));
 
-module.exports = { TaiKhoan, TacVuKhoaTaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeNghiHuyTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, TienThuaThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu, ChiPhiNhaCungCap, KhoaKy };
+module.exports = { PhienThanhToan, SuKienWebhook, TaiKhoan, TacVuKhoaTaiKhoan, ChuTro, KhachThue, CanTro, PhongTro, TaiSan, HopDong, LichSuGiaHanHopDong, LichSuSuaHopDong, LichSuChuyenPhong, TienCoc, ThanhVienPhong, ViPhamHopDong, ChiSoDien, ThayDongHoDien, LichSuChinhSuaChiSoDien, YeuCau, ThanhToan, SuCo, YeuCauGiaHan, YeuCauTraPhong, DeNghiHuyTraPhong, DeXuatBanCungPhong, GiaoDichThanhToan, TienThuaThanhToan, KhoanDieuChinh, ChiTietThanhToan, KhoanChi, ThongBao, SuCoTaiSan, BienBanTraPhong, KhoanThu, KhoanKhauTru, GiaoDichHoanCoc, ChiPhiSuCoKhachThue, DatGiuPhong, LichSuGiaHanGiuPhong, CauHinhHeThong, DanhMucSuCo, NhatKyLapPhieu, ChiTietNhatKyLapPhieu, ChiPhiNhaCungCap, KhoaKy };
