@@ -209,8 +209,7 @@ router.get("/incident-categories", async (req, res, next) => { try { return data
 router.post("/incident-categories", landlord, async (req, res, next) => { try { const code = String(req.body.code || "").trim(); const name = String(req.body.name || "").trim(); if (!code || !name) throw fail(422, "Mã và tên danh mục là bắt buộc"); return data(res, await DanhMucSuCo.create({ ma: code, ten: name, thu_tu: Number(req.body.order || 0) }), 201); } catch (e) { next(e); } });
 router.get("/contracts/:id/violations", async (req, res, next) => {
   try {
-    const contract = await HopDong.findByPk(req.params.id); if (!contract || (req.user.vai_tro === "KHACH_THUE" && contract.ma_khach_thue !== req.user.ma_khach_thue)) throw fail(404, "Không tìm thấy hợp đồng");
-    return data(res, await contractViolationService.list(req.params.id));
+    return data(res, await contractViolationService.list(req.params.id, req.user));
   } catch (e) { next(e); }
 });
 router.post("/contracts/:id/violations", landlord, async (req, res, next) => {
