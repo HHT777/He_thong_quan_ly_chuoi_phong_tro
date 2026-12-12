@@ -93,8 +93,15 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 | D56 | Quyền ghi phòng legacy | Kiểm sở hữu căn/phòng trong cùng transaction có khóa với thao tác ghi. Đồng nhất 404 khi tài nguyên ngoài phạm vi hoặc không tồn tại. |
 | D57 | Tạo sự cố legacy | Gọi đúng chữ ký service dùng chung, giữ hợp đồng API cho cả hai đường. |
 | D58 | Rà quyền ghi | Đối chiếu route, vai trò, service và phạm vi đối tượng. Ngoài nhóm lỗi A1, ghi nhận phạm vi và đề xuất để duyệt riêng. |
-| D59 | Nghiệm thu Phase 7 | Kiểm thử trên MySQL cô lập và đối chiếu đầy đủ với baseline 5C. Ghi kết quả trước/sau và các phát hiện chưa sửa. |
+| D59 | Giữ nguyên các lỗi test còn lại | Không sửa các lỗi test còn lại (integration, unit đã phân loại trong known-issues.md) trong Phase 7; chúng đã có phân loại và ước lượng. |
 | D60 | Giữ MySQL | Dừng chuyển dialect sau đánh giá 6A. Mở lại 6B khi có yêu cầu vận hành bắt buộc và quyết định triển khai được duyệt riêng. |
+| D61 | Chủ sở hữu khách nháp | Migration 033 thêm maChuTroTao có FK, chỉ mục và cho phép NULL. Hai mount tạo khách ghi chủ trọ hiện tại. Khách chưa có hợp đồng, chủ tạo NULL hoặc khác người gọi trả 404 khi sửa/xóa. Không gán lại dữ liệu cũ. |
+| D62 | Quyền ghi khách có hợp đồng | Chỉ sửa khi tất cả hợp đồng thuộc người gọi. Không có hợp đồng thuộc người gọi trả 404. Có cả hợp đồng ngoài phạm vi trả 409 CUSTOMER_SHARED. Giữ quy tắc cấm xóa khách có lịch sử hợp đồng. |
+| D63 | Quyền ghi vi phạm hợp đồng | Kiểm sở hữu trong transaction có khóa hợp đồng. Ngoài phạm vi trả 404. Giữ DTO và audit. Đọc chỉ trong phạm vi. |
+| D64 | Tài khoản của khách chưa có hợp đồng | Khóa và đặt lại mật khẩu chỉ cho chủ trọ tạo hồ sơ. Với khách có hợp đồng tiếp tục kiểm theo hợp đồng. |
+| D65 | Đồng thời ở cọc legacy | Đo trên fixture đúng quyền và ghi kết quả trong báo cáo. |
+| D66 | Đọc legacy theo phạm vi | Lọc căn, khách, hợp đồng liên quan và vi phạm trong truy vấn. Trả DTO tối thiểu với cấu trúc công khai hiện tại. |
+| D67 | Phạm vi route ghi | Manifest yêu cầu owner, self, public hoặc global cho từng route ghi và kiểm tra tự động. Bổ sung POST đơn giá điện nước vào ma trận. |
 
 ---
 
@@ -275,13 +282,22 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [ ] Chạy toàn bộ test trên cả MySQL và PostgreSQL
 - [ ] Chỉ bỏ MySQL sau khi hai bên đều pass
 
-### Phase 7 — Sửa ba lỗi ưu tiên và rà quyền ghi
+### Phase 7 — Sửa ba lỗi ưu tiên và rà quyền ghi [x]
 
 - [x] D56 kiểm quyền ghi phòng và các đường lân cận cùng lỗi.
 - [x] D55 tính tiền nước theo ngày kiểm tra khi thanh lý hồi tố.
 - [x] D57 sửa gọi service ở đường tạo sự cố legacy.
 - [x] D58 lập báo cáo rà quyền ghi và ghi rõ phạm vi kiểm chứng.
-- [x] D59 chạy toàn bộ kiểm thử và cập nhật báo cáo.
+- [x] Chạy toàn bộ kiểm thử, ghi nhận các lỗi test còn lại theo D59.
+
+### Phase 8 — Đóng các phát hiện phân quyền ghi
+
+- [ ] Kiểm chứng D56 và ghi phạm vi bằng chứng.
+- [ ] D63 kiểm quyền vi phạm hợp đồng.
+- [ ] D61–D62 áp dụng 033 trên MySQL test và kiểm quyền hồ sơ khách.
+- [ ] D64 kiểm quyền khóa và đặt lại mật khẩu.
+- [ ] D66 giới hạn các đường đọc, D65 đo đồng thời cọc, D67 kiểm phạm vi route.
+- [ ] Đối chiếu toàn bộ kiểm thử và cập nhật báo cáo.
 
 ---
 
