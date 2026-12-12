@@ -16,6 +16,8 @@ Baseline trên Node.js `v24.19.0`, commit nghiệp vụ `851714f`. Backend đạ
 
 ## Frontend
 
+Phase 4 chạy chung tiến trình, đạt 197/203, lỗi 5 ca dưới đây và bỏ qua 1 ca. Với runner Phase 5A tách từng file, cả 5 ca chuyển sang đạt. Lượt tách đầu tiên đạt 200/203, lộ 2 ca KT-06 mất biến toàn cục `window` mà các file khác từng cung cấp ngầm. Sửa cách đọc hash với giá trị mặc định rỗng trong mã giao diện, giữ nguyên các kỳ vọng test.
+
 | Test | Kết quả quan sát |
 |---|---|
 | `KT-01 login failure keeps credentials and does not emit session expiry` | Stub `window` thiếu `addEventListener`. |

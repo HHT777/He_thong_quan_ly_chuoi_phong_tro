@@ -175,7 +175,7 @@ export default {
     };
     refreshButton.addEventListener("click", refresh);
     await refresh();
-    const params = new URLSearchParams(window.location?.hash?.split("?")[1] || "");
+    const params = new URLSearchParams(globalThis.window?.location?.hash?.split("?")[1] || "");
     const billId = params.get("billId");
     if (billId && alive()) openBill(context, billId, refreshButton, refresh, alive, params.get("paymentId"));
   },
