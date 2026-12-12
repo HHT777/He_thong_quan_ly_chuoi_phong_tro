@@ -10,6 +10,8 @@
 
 Cột ước lượng tính theo ngày công cho tái hiện, sửa và kiểm thử. Đây là các tên trong baseline Phase 5B. Lượt toàn bộ Phase 5C xác nhận 11 lỗi integration và 6 lỗi unit trùng tên trong baseline, không có lỗi frontend. KT-08A chuyển sang đạt và được giữ trong bảng để ghi rõ thay đổi. [Kết quả Phase 5C](../PROGRESS.md#phase-5c--dọn-dẹp-và-tổng-kết)
 
+Lượt nghiệm thu Phase 7 còn 10 lỗi integration, 6 lỗi unit và 0 lỗi frontend. KT12 chuyển sang đạt. [Kết quả Phase 7](../PROGRESS.md#phase-7--sửa-ba-lỗi-ưu-tiên-và-rà-quyền-ghi)
+
 ## Integration
 
 | Test | Phân loại | Mức | Ảnh hưởng | Hướng xử lý, ước lượng |

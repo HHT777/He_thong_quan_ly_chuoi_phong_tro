@@ -277,11 +277,11 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 
 ### Phase 7 — Sửa ba lỗi ưu tiên và rà quyền ghi
 
-- [ ] D56 kiểm quyền ghi phòng và các đường lân cận cùng lỗi.
-- [ ] D55 tính tiền nước theo ngày kiểm tra khi thanh lý hồi tố.
-- [ ] D57 sửa gọi service ở đường tạo sự cố legacy.
-- [ ] D58 lập báo cáo rà quyền ghi và ghi rõ phạm vi kiểm chứng.
-- [ ] D59 chạy toàn bộ kiểm thử và cập nhật báo cáo.
+- [x] D56 kiểm quyền ghi phòng và các đường lân cận cùng lỗi.
+- [x] D55 tính tiền nước theo ngày kiểm tra khi thanh lý hồi tố.
+- [x] D57 sửa gọi service ở đường tạo sự cố legacy.
+- [x] D58 lập báo cáo rà quyền ghi và ghi rõ phạm vi kiểm chứng.
+- [x] D59 chạy toàn bộ kiểm thử và cập nhật báo cáo.
 
 ---
 

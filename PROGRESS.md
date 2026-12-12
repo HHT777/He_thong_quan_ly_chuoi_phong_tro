@@ -493,3 +493,59 @@ Sau khi runner MySQL kết thúc, kiểm tra cuối theo hai nhãn trả danh s�
 - Cần chốt nghiệp vụ lấy số người tính nước theo ngày kiểm tra khi thanh lý hồi tố. Đề xuất mở việc riêng để tái hiện tình huống thay đổi số người sau ngày kiểm tra trước khi sửa.
 - Cần duyệt riêng việc bổ sung kiểm quyền sở hữu cho đường ghi phòng legacy. Đây là phát hiện ưu tiên cao qua đọc mã tại 5C.
 - Các file mẫu để trống thông tin xác thực. Template fixture đã theo dõi phục vụ runner giữ nguyên. Dữ liệu DEV/DEMO và Phase 6B nằm ngoài phạm vi của lượt thực hiện.
+## Phase 7 — Sửa ba lỗi ưu tiên và rà quyền ghi
+
+Nhánh `feat/phase-7-fixes` từ `fcd8d2c`. Phase 5C và 6A đã duyệt. D60 đóng 6B, giữ MySQL và ghi điều kiện xem xét lại trong [đánh giá PostgreSQL](docs/postgres-assessment.md#quyết-định). D55–D60 được thêm vào [CODEX_TASK.md](CODEX_TASK.md).
+
+D59 ghi quy tắc nghiệm thu theo mục C của yêu cầu Phase 7 để hoàn chỉnh dãy quyết định.
+
+| Hạng mục | Kết quả thực tế | Commit |
+|---|---|---|
+| A1 · D56 | Đọc mã cũ xác nhận phòng legacy thiếu kiểm sở hữu ở ba thao tác ghi. Hồi quy HTTP trên mã đã vá trả cùng 404 cho tài nguyên ngoài phạm vi/không tồn tại, không đổi DB/audit/upload khi từ chối, khách thuê nhận 403 và thao tác đúng quyền vẫn hoạt động. Ca đồng thời cho người đúng quyền 200 và người ngoài phạm vi 404. Không chạy ghi trái quyền trên bản cũ để đo HTTP trước vá. | `28a1c66` |
+| A2 · D55 | Trước sửa ngày 15/11 tính 50.000 đồng thay vì 100.000 đồng với hai người ở tại thời điểm kiểm tra. Ca người vào 16/11 vướng CHECK ngày rời. Sau sửa cả sáu tình huống đều đạt, ca hôm nay ở 133.333,33 đồng như trước, một người ở nửa tháng là 50.000 đồng. Cả file quyết toán đạt 12/12. | `9bda4e5` |
+| A3 · D57 | KT12 trước sửa legacy trả 400 thay vì 201. Sau khi truyền tùy chọn ở tham số thứ tư, legacy tạo 201 và gọi lại cùng khóa ở đường mới trả 200 với cùng nghiệp vụ và không ghi thêm. MySQL test cũng phát hiện deadlock giữa tiếp nhận và hủy, khắc phục bằng khóa phòng trước khi khóa sự cố ở nhánh tiếp nhận. Fixture hết hợp đồng dùng chính sự cố đang chờ vừa tạo để tránh chọn nhầm bản ghi đã xóa mềm. KT12 đạt 1/1. | `73c710d` |
+
+A1 kiểm sở hữu căn dưới khóa chia sẻ khi thêm phòng và khóa ghi phòng khi sửa/xóa. Hai đường cập nhật và xóa căn của quản lý legacy thiếu cùng phép kiểm, nên A1 gọi chung helper dưới khóa ghi. Tạo căn vẫn gán chủ sở hữu theo tài khoản đăng nhập. Cập nhật phòng qua `ma_can` trong body bị Joi từ chối 400 như hợp đồng API cũ, kể cả khi phòng nguồn thuộc người gọi. Các đường ghi hợp đồng đã rà gồm tạo (phòng, khách và phiếu giữ), chuyển phòng (hợp đồng và phòng đích), cập nhật hợp đồng (hợp đồng sở hữu) và gia hạn trực tiếp (khóa 409). Danh sách từng route, alias và vị trí guard nằm trong [authz-sweep.md](docs/authz-sweep.md).
+
+A2 dùng lại bộ đếm theo ngày của đường lập phiếu. Lỗi trong bộ đếm cũ là vẫn lọc `DANG_O` kể cả khi đã cung cấp ngày tham chiếu, khiến người rời sau ngày đó bị loại. Quy ước khoảng cư trú gồm ngày vào, loại đúng ngày rời. Quyết toán hồi tố chốt người còn ở và vào sau ngày kiểm tra bằng ngày xử lý, tối thiểu bằng ngày vào để giữ ràng buộc MySQL. Biên ngày và số liệu được ghi tại [moveout-lifecycle.md](docs/moveout-lifecycle.md). Quyết toán hoàn tất giữ snapshot cũ. F.2 vẫn lỗi do regex đòi lời gọi trực tiếp trong file sinh phiếu, trong khi đường này đi qua `waterBreakdown`.
+
+B đối chiếu **103 khai báo ghi** tương ứng **112 đường dẫn nếu tính bí danh** từ route manifest, ma trận và mã nguồn. Còn hai khai báo mức Cao và một khai báo Cao có điều kiện. Thiếu quyền được ghi ở mức kết luận từ mã. Không chạy HTTP tái hiện ghi trái quyền ở B2. Ngoài nhóm phòng/căn A1, các phát hiện dành cho lượt duyệt riêng.
+
+### Kiểm thử nghiệm thu
+
+Một lượt đầy đủ hợp lệ cho mỗi bộ, trên mã ứng dụng đã sửa A1–A3. Lượt integration chạy trên MySQL 8.0.46 với guard giữ nguyên. Backend unit chạy trực tiếp với preload chặn MySQL. Frontend test và build chạy trực tiếp từ thư mục frontend. Lần thử trực tiếp ban đầu bị sandbox Windows chặn tiến trình con (`EPERM spawn`). Lượt nghiệm thu môi trường có quyền sinh tiến trình con khớp baseline. Dấu vân tay uploads unit trước/sau giống nhau.
+
+| Bộ | Baseline 5C | Phase 7 | Nhật ký cục bộ |
+|---|---|---|---|
+| Integration | 143/154 đạt, 11 lỗi | **152/162 đạt**, 10 lỗi cũ, đủ 61 file. Thêm 8 ca tính theo runner, gồm 1 ca D56, 1 nhóm D55 và 6 ca con. KT12 là ca cũ duy nhất từ lỗi sang đạt. | `tmp/phase7-integration-release.log` |
+| Backend unit | 319/325 đạt, 6 lỗi | **319/325 đạt**, cùng 6 tên lỗi. F.2 giữ kết quả. | `tmp/phase7-unit-release.log` |
+| Frontend | 206/207 đạt, 0 lỗi, 1 bỏ qua | **206/207 đạt**, 0 lỗi, vẫn bỏ qua UI-1a. | `tmp/phase7-frontend-release.log` |
+| Frontend build | Đạt | **Đạt** | `tmp/phase7-build-release.log` |
+
+Đối chiếu tên lỗi và chỉ số bất biến với `tmp/phase5c-integration.log` và `tmp/phase5c-unit.log`. Không có lỗi mới. Bất biến `incidentBranches=2` vẫn chỉ xuất hiện ở fixture quyết toán, giống baseline. Đối soát Phase 1, thu nợ sau thanh lý và hai ca tổng hợp tài chính Phase 3A đều đạt. Bằng chứng tập trung gồm `tmp/phase7-a1-after.log`, `tmp/phase7-a2-before.log`, `tmp/phase7-a2-after.log`, `tmp/phase7-a3-before.log` và `tmp/phase7-a3-verified.log`. Các log `phase7-a3-after` và `phase7-a3-final` ghi các bước chẩn đoán trước khi hoàn tất.
+
+### Lệnh Docker trong Phase 7
+
+Tên dùng riêng gồm `qlpt-demo-selftest-phase7-mysql` (DB), `qlpt-demo-selftest-phase7-runner` (runner theo lượt), `qlpt-demo-selftest-phase7-net` (mạng) và `qlpt-demo-selftest-phase7-data` (volume). Tất cả mang nhãn `qlpt.scope=qlpt-demo-selftest-phase7`. Không ánh xạ cổng host. MySQL chỉ có trong mạng test riêng và runner chia sẻ namespace với DB. `approvedTestTarget()` vẫn yêu cầu `phongtro_test` và `127.0.0.1:3307`.
+
+| Lệnh | Đối tượng và tác động |
+|---|---|
+| `docker ps -a --filter "name=^/<tên>$" --format '{{.Names}}'` | Dò tên trống của DB, runner trước khi tạo hoặc chạy lại. |
+| `docker volume ls --filter "name=^<volume>$" --format '{{.Name}}'`, `docker network ls --filter "name=^<mạng>$" --format '{{.Name}}'` | Dò tên trống của đúng volume/mạng test. |
+| `docker volume create --label qlpt.scope=qlpt-demo-selftest-phase7 qlpt-demo-selftest-phase7-data`, `docker network create --label qlpt.scope=qlpt-demo-selftest-phase7 qlpt-demo-selftest-phase7-net` | Tạo volume và mạng có nhãn dành riêng. |
+| `docker run -d --rm --name qlpt-demo-selftest-phase7-mysql --label … --network qlpt-demo-selftest-phase7-net --mount type=volume,source=qlpt-demo-selftest-phase7-data,target=/var/lib/mysql --env MYSQL_ALLOW_EMPTY_PASSWORD mysql:8.0.46 --port=3307 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci` | Tạo DB dùng một lần giới hạn trong mạng test. Fixture chạy trong namespace đó. |
+| `docker exec qlpt-demo-selftest-phase7-mysql mysqladmin ping -h 127.0.0.1 -P 3307 --silent` | Dò DB test sẵn sàng. |
+| `docker ps --filter "name=^/qlpt-demo-selftest-phase7-mysql$" --filter 'label=qlpt.scope=qlpt-demo-selftest-phase7' --format '{{.Names}}'` | Xác nhận DB đúng tên/nhãn trước khi chạy test, đo khóa hoặc dọn. |
+| `docker run --rm --name qlpt-demo-selftest-phase7-runner --label … --network container:qlpt-demo-selftest-phase7-mysql --mount … --env-file phong-tro-backend/test.env.template … --entrypoint sh phongtro-backend -c …` | Mount repo chỉ đọc, chép phần test vào container, chạy runner trên `phongtro_test`. Lượt tập trung dùng bộ lọc `room-owner`, `move-out-settlement`, `kt12-tenant`. Lượt release quét đủ file. |
+| `docker exec qlpt-demo-selftest-phase7-mysql mysql -h 127.0.0.1 -P 3307 -uroot -N -B -e 'SHOW ENGINE INNODB STATUS'` | Đọc chẩn đoán fixture KT12. Xác nhận transaction giữ khóa ghi sự cố chờ khóa chia sẻ phòng, trong khi transaction còn lại giữ khóa ghi phòng và chờ sự cố. |
+
+| `docker volume inspect --format '{{index .Labels "qlpt.scope"}}' <volume>` | Lần đầu kiểm đúng volume test nhưng mẫu Go template mất dấu nháy qua PowerShell. Dừng tại bước đọc nhãn. |
+| `docker volume inspect --format '{{json .Labels}}' <volume>`, `docker network inspect --format '{{json .Labels}}' <mạng>` | Đọc nhãn dạng JSON và xác nhận đúng scope test trước khi dọn. |
+| `docker stop qlpt-demo-selftest-phase7-mysql`, `docker volume rm qlpt-demo-selftest-phase7-data`, `docker network rm qlpt-demo-selftest-phase7-net` | Dừng DB đã cấu hình tự xóa container, gỡ volume và mạng test đúng tên. Runner đã tự xóa khi thoát. |
+| `docker ps -a`, `docker volume ls`, `docker network ls` với bộ lọc nhãn `qlpt.scope=qlpt-demo-selftest-phase7` | Xác nhận không còn container, volume hoặc mạng Phase 7. Không có lệnh Docker Compose trong lượt này. |
+
+### Điểm cần xác nhận
+
+- Chốt hồ sơ khách chưa có hợp đồng thuộc riêng người tạo, một căn hay dùng chung. Xác định quyền sửa danh tính của khách có nhiều hợp đồng thuộc nhiều chủ trọ. Hai quy tắc này quyết định cách sửa quyền khách legacy và cách xử lý tài khoản legacy thiếu hợp đồng.
+- Duyệt thứ tự xử lý các phát hiện còn lại trong [authz-sweep.md](docs/authz-sweep.md), ưu tiên ghi vi phạm hợp đồng và chỉnh sửa khách legacy.
+- Quyết định kỹ thuật của lượt này là giữ lỗi validation 400 khi truyền `ma_can` vào PUT phòng legacy và giữ ngày rời đã ghi. Người vào sau ngày kiểm tra chốt ngày rời tại ngày xử lý theo giới hạn đã mô tả. Phase 6B đã đóng theo D60.
