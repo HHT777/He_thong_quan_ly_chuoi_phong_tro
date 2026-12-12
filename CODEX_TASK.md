@@ -70,6 +70,13 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 | D33 | Phiên khi đổi mật khẩu | Đặt mốc cùng transaction cho mọi vai trò và cấp token mới cho phiên vừa đổi. |
 | D34 | Rút và đề nghị hủy | Khách rút yêu cầu đang chờ. Yêu cầu đã duyệt cần đề nghị hủy và chủ trọ quyết định trước khi phòng vào xử lý. |
 | D35 | Đích thông báo | Kiểm quyền lại khi đọc, cấp đích theo vai trò và giải thích khi tài nguyên đã hủy hoặc quyền thay đổi. |
+| D36 | Báo cáo hỗn hợp | Đưa vào backlog nhãn kỳ khóa cho phạm vi có cả kỳ mở và kỳ khóa. |
+| D37 | Căn gốc của phiếu | Backlog đóng băng căn trên phiếu. Cần migration và quy tắc điền dữ liệu lịch sử. |
+| D38 | Kiểm thử frontend | Tách mỗi file vào một tiến trình, concurrency 1. Bổ sung kiểm thử thuần cho Phase 4. |
+| D39 | Cổng MOCKPAY | Chỉ bật rõ ràng ngoài production. Xác minh HMAC trên byte gốc với mốc thời gian và secret cấu hình. |
+| D40 | Phiên chờ duy nhất | Một phiên PENDING mỗi phiếu, ràng buộc tại MySQL. Hết hạn không thay đổi sổ tiền. |
+| D41 | SUCCESS đến trễ | Phiên EXPIRED vẫn ghi thu và cảnh báo. Phiên FAILED hoặc sai thông tin chuyển đối soát thủ công. |
+| D42 | Đối soát webhook | Unique provider và eventId. Ghi thu qua Phase 1 trong cùng transaction với phiên, sự kiện, audit và thông báo. |
 
 ---
 
@@ -141,11 +148,13 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - Ở `DA_PHE_DUYET`: khách tạo "đề nghị hủy" → chủ trọ xác nhận/từ chối, thông báo hai bên.
 - Ma trận thông báo: loại → vai trò nhận → ID bản ghi → màn hình chi tiết. Backend sinh `target` **sau khi kiểm quyền sở hữu**; UI điều hướng theo `target`. Ưu tiên `PHIEU_THU`, `CONG_NO`, `THANH_TOAN`. Bản ghi đã hủy/xóa thì mở lịch sử kèm giải thích. Thông báo truyền tin chung được phép không có đích.
 
-### 2.5 Cổng thanh toán giả lập và demo (Phase 5)
+### 2.5 Cổng thanh toán giả lập (Phase 5A)
 
 - Luồng: khách chọn phiếu + số tiền → tạo giao dịch `PENDING` → bộ mô phỏng gửi webhook `SUCCESS`/`FAILED`/`EXPIRED`.
 - Chỉ `SUCCESS` **đã xác thực** mới ghi `GiaoDichThanhToan` + `KhoanThu` + giảm nợ trong một transaction.
 - Bảo vệ: chữ ký (HMAC), kiểm tra số tiền/mã phiếu, unique `(provider, event_id)` chống lặp, xử lý webhook đến trễ/lặp. Giữ kênh tiền mặt/ảnh minh chứng thủ công.
+### 2.6 Chế độ demo (Phase 5B, chờ duyệt 5A)
+
 - Chế độ demo: Compose profile riêng, cờ reset, kiểm tra đúng DB/container demo trước khi xóa, reset cả DB lẫn `uploads`, seed theo phiên bản, ID ổn định, ngày giả lập.
 - Mock bổ sung: đồng hồ tổng căn, hóa đơn điện/nước theo tháng, webhook thành công/thất bại/trùng, trả phòng đúng hạn/sớm/rút, tài khoản chờ khóa, công nợ một phần và sau thanh lý, kèm kết quả báo cáo kỳ vọng.
 
@@ -202,7 +211,7 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] Tài liệu, API, tab chi phí và kiểm thử cho gợi ý kWh, đối chiếu đồng hồ tổng và lưu bản chụp khi xác nhận.
 - [x] Đối chiếu lượt kiểm thử toàn bộ với baseline và ghi kết quả vào `PROGRESS.md`.
 
-### Phase 4 — Rút yêu cầu và thông báo (P1)
+### Phase 4 — Rút yêu cầu và thông báo (P1) [x]
 
 - [x] Endpoint khách rút yêu cầu trả phòng ở `CHO_XU_LY` (`DA_RUT`, giữ bản ghi)
 - [x] Luồng "đề nghị hủy" cho yêu cầu đã duyệt + chủ trọ xác nhận + thông báo hai bên
@@ -211,16 +220,19 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] UI điều hướng theo `target` và xử lý bản ghi đã hủy/xóa
 - [x] **Test** chặn đích thông báo của người khác và rút trực tiếp sau khi đã duyệt
 
-### Phase 5 — Thanh toán giả lập và demo (P1/P2)
+### Phase 5A — Cổng thanh toán giả lập và webhook (P1)
 
 - [ ] Mô-đun cổng thanh toán giả lập + webhook `SUCCESS`/`FAILED`/`EXPIRED`
 - [ ] Chữ ký HMAC, kiểm tra số tiền/mã phiếu, unique `(provider, event_id)`
 - [ ] Chỉ `SUCCESS` đã xác thực mới ghi giao dịch + `KhoanThu` + giảm nợ (một transaction)
 - [ ] Nhật ký đối soát webhook; xử lý đến trễ/lặp
+- [ ] **Test** webhook lặp, sai chữ ký, ghi thu đúng và rollback
+
+### Phase 5B — Demo reset và kịch bản demo (P2, chờ duyệt 5A)
 - [ ] Compose profile demo + cờ reset an toàn (kiểm tra đúng DB/volume demo)
 - [ ] Reset cả DB và `uploads`; seed theo phiên bản, ID ổn định, ngày giả lập
 - [ ] Bộ kịch bản demo + kết quả báo cáo kỳ vọng
-- [ ] **Test**: webhook lặp không ghi hai lần; sai chữ ký bị từ chối; cấu hình thường **không** reset dữ liệu
+- [ ] **Test** cấu hình thường **không** reset dữ liệu
 
 ### Phase 6 — PostgreSQL (P2, chỉ làm khi các phase trên ổn định)
 
