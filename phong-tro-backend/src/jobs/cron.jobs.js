@@ -45,8 +45,8 @@ async function scheduled(name, hourKey, work, now = new Date()) {
   return withNamedLock(`qlpt:${name}:${localDate(now, config.timezone)}`, work, { timeoutSeconds: config.namedLockTimeoutSeconds });
 }
 
-const initCronJobs = () => {
-  if (require("../config/paymentSimulator").enabled()) cron.schedule("* * * * *", () => {
+const initCronJobs = ({ paymentSimulatorReady = false } = {}) => {
+  if (paymentSimulatorReady) cron.schedule("* * * * *", () => {
     require("../services/paymentSession.service").expireDue().catch(() => console.error("[CRON] Payment session expiry failed"));
   });
   cron.schedule("25 * * * *", () => require("../services/accountLockTask.service").remind().catch((error) => console.error("[CRON] Account lock reminder failed:", error)));

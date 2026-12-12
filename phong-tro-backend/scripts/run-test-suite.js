@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
+const { randomBytes } = require("node:crypto");
 const bcrypt = require("bcryptjs");
 const mysql = require("mysql2/promise");
 const { applyTestAuthDefaults } = require("../src/config/environment");
@@ -172,6 +173,8 @@ async function runIntegrationFile(file, databaseName, port, baseUrl) {
     TEST_BASE_URL: baseUrl,
     UPLOAD_DIR: uploadDir,
     UPLOAD_TEST_SESSION_ROOT: uploadDir,
+    PAYMENT_SIMULATOR_ENABLED: path.basename(file) === "phase5a-payment.integration.test.js" ? "true" : "false",
+    PAYMENT_WEBHOOK_SECRET: randomBytes(32).toString("hex"),
   });
   let server;
   try {

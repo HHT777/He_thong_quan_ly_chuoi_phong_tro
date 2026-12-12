@@ -19,6 +19,7 @@ const mvpRoutes = require("./routes/mvp.routes");
 const { installApiResponse } = require("./utils/apiResponse");
 const app = express();
 app.locals.schemaReady = false;
+app.locals.paymentSimulatorReady = false;
 
 // Middleware
 app.use(cors());
@@ -28,6 +29,7 @@ const simulatorPrefix = "/api/v1/payment-simulator";
 if (require("./config/paymentSimulator").enabled()) {
   app.use(simulatorPrefix, (req, res, next) => {
     if (!app.locals.schemaReady) return res.apiError(503, "DB_SCHEMA_OUTDATED", "Cơ sở dữ liệu chưa được nâng cấp");
+    if (!app.locals.paymentSimulatorReady) return res.apiError(503, "PAYMENT_SIMULATOR_SCHEMA_OUTDATED", "Cần áp dụng migration 032 cho MOCKPAY.");
     next();
   }, require("./routes/paymentSimulator.routes"));
 }

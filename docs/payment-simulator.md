@@ -12,9 +12,11 @@ Phiên thuộc một phiếu, hợp đồng và khách đứng tên. Một phi�
 | SUCCESS | Sự kiện mới | Bỏ qua và lưu kết quả sự kiện |
 | Mọi trạng thái | Cùng mã sự kiện đã nhận | Trả lại kết quả trước đó và đánh dấu phản hồi trùng |
 
-Job hết hạn đặt phiên chờ thành EXPIRED. Đối soát thủ công cho phép chủ trọ xác nhận giao dịch đã về theo đúng phiếu của phiên hoặc bỏ qua kèm lý do. Ghi tiền dùng `paymentLifecycle.recordConfirmedCash` cùng transaction với phiên, audit và nhật ký. Số tiền vượt nợ vào sổ tiền thừa của Phase 1. Giữ cả giao dịch giá trị áp dụng bằng 0 nếu toàn bộ tiền vào sổ tiền thừa.
+Job hết hạn đặt phiên chờ thành EXPIRED. Sự kiện FAILED hoặc EXPIRED hợp lệ làm đổi trạng thái với kết quả `DA_CAP_NHAT`. Webhook trùng trả `BO_QUA_TRUNG` kèm `originalResult` và dùng lại hàng sự kiện đã lưu. Đối soát thủ công cho phép chủ trọ xác nhận giao dịch đã về theo đúng phiếu của phiên hoặc bỏ qua kèm lý do. Ghi tiền dùng `paymentLifecycle.recordConfirmedCash` cùng transaction với phiên, audit và nhật ký. Số tiền vượt nợ vào sổ tiền thừa của Phase 1. Giữ cả giao dịch giá trị áp dụng bằng 0 nếu toàn bộ tiền vào sổ tiền thừa.
 
 Webhook POST `/api/v1/payment-simulator/webhook`. Header `X-Mockpay-Timestamp` là giây epoch UTC và `X-Mockpay-Signature` là hex của HMAC-SHA256 trên chuỗi timestamp, dấu chấm, rồi byte body gốc. Ví dụ dữ liệu được ký bắt đầu bằng `1700000000.{"eventId":"evt-1",…}`. Body gửi `eventId`, `type`, `sessionId`, `billId`, `amount`. Máy chủ chỉ lưu digest và các trường đã xác thực. Dùng cùng bộ xác minh khi ký sự kiện từ giao diện mô phỏng.
+
+Webhook chấp nhận JSON tối đa 8 KiB ở dạng gốc, giới hạn 60 yêu cầu mỗi phút cho một IP kết nối trong từng tiến trình. Bật MOCKPAY cần migration 032. Kiểm tra schema khi khởi động cô lập cổng và job hết hạn khỏi các luồng đang chạy.
 
 | Biến | Giá trị và phạm vi |
 |---|---|

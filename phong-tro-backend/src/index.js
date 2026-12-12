@@ -3,7 +3,8 @@ require("./config/environment").assertRuntimeAuthConfig();
 const app = require("./app");
 const sequelize = require("./config/database");
 const { initCronJobs } = require("./jobs/cron.jobs");
-const { checkSchema } = require("./services/schemaReadiness.service");
+const { checkSchema, requiredSchema } = require("./services/schemaReadiness.service");
+const { enabled: simulatorEnabled } = require("./config/paymentSimulator");
 const { syncSchemaIfApproved } = require("./config/testDatabaseSafety");
 
 const PORT = process.env.PORT || 3001;
@@ -12,9 +13,14 @@ const PORT = process.env.PORT || 3001;
 sequelize.authenticate()
   .then(async () => {
     console.log("✓ Database connected successfully");
-    const schema = await checkSchema();
+    const schema = await checkSchema(sequelize, requiredSchema("core"));
     app.locals.schemaReady = schema.ready;
     if (!schema.ready) console.error("DB_SCHEMA_OUTDATED missing schema objects:", schema.missing);
+    if (schema.ready && simulatorEnabled()) {
+      const simulatorSchema = await checkSchema(sequelize, requiredSchema("simulator"));
+      app.locals.paymentSimulatorReady = simulatorSchema.ready;
+      if (!simulatorSchema.ready) console.error("PAYMENT_SIMULATOR_SCHEMA_OUTDATED", simulatorSchema.missing);
+    }
     const synced = await syncSchemaIfApproved(sequelize, process.env, console, { schemaReady: schema.ready });
     console.log(
       synced
@@ -22,7 +28,7 @@ sequelize.authenticate()
         : "✓ Database schema sync skipped",
     );
     // Do not run jobs against an incomplete schema.
-    if (schema.ready) initCronJobs();
+    if (schema.ready) initCronJobs({ paymentSimulatorReady: app.locals.paymentSimulatorReady });
 
     const server = app.listen(PORT, () => {
       console.log(`\n✓ Server is running on port ${PORT}`);

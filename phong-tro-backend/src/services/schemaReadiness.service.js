@@ -1,12 +1,16 @@
 const models = require("../models");
 const sequelize = require("../config/database");
 
-// The model registry is the single runtime contract; schema-contract.test.js
+const simulatorTables = new Set(["PhienThanhToan", "SuKienWebhook"]);
+
+// The model registry is the schema contract; schema-contract.test.js
 // compares the same registry with data2.md.
-function requiredSchema() {
+function requiredSchema(scope = "all") {
   const tables = new Map();
   for (const model of Object.values(models)) {
     if (!model?.tableName || tables.has(model.tableName)) continue;
+    if (scope === "core" && simulatorTables.has(model.tableName)) continue;
+    if (scope === "simulator" && !simulatorTables.has(model.tableName)) continue;
     tables.set(model.tableName, Object.values(model.rawAttributes).map((attribute) => attribute.field));
   }
   return tables;
