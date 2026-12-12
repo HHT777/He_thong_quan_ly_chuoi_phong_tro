@@ -36,6 +36,7 @@ services:
       DB_USER: phongtro_demo
       DB_PASSWORD: ${DEMO_MYSQL_PASSWORD:?Demo database password missing}
       JWT_SECRET: ${DEMO_JWT_SECRET:?Demo JWT key missing}
+      JWT_EXPIRE: "7d"
       DEMO_ACCOUNT_PASSWORD: ${DEMO_ACCOUNT_PASSWORD:-}
       PAYMENT_SIMULATOR_ENABLED: ${PAYMENT_SIMULATOR_ENABLED:-true}
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?Demo webhook key missing}

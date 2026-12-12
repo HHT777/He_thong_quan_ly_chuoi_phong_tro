@@ -1,4 +1,4 @@
-$DemoRoot = (Resolve-Path (Join-Path $PSScriptRoot '....')).Path
+$DemoRoot = (Get-Item -LiteralPath $PSScriptRoot).Parent.Parent.FullName
 $DemoCompose = Join-Path $DemoRoot 'docker-compose.demo.yml'
 $DemoConfig = Join-Path $DemoRoot '.env.demo'
 
