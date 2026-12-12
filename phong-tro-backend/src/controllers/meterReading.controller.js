@@ -211,8 +211,7 @@ class MeterReadingController {
         await PhongTro.findByPk(selectedRoomId, { transaction, lock: transaction.LOCK.UPDATE });
         const owned = await assertOwned(req.user, "room", selectedRoomId, { transaction });
         await periodLocks.assertPeriodOpen(owned.ma_can, req.body.period, transaction);
-        const contract = await HopDong.findOne({ where: { ma_phong: selectedRoomId, trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN"] } }, order: [["ngay_bat_dau", "DESC"]], transaction, lock: transaction.LOCK.UPDATE });
-        if (!contract || (req.body.tenantId && contract.ma_khach_thue !== req.body.tenantId)) throw { status: 404, code: "ACTIVE_CONTRACT_NOT_FOUND", message: "Phòng chưa có hợp đồng hiệu lực" };
+        const contract = await service.requireActiveRoomContract(selectedRoomId, transaction, req.body.tenantId);
         const existing = await ChiSoDien.findOne({ where: { ma_phong: selectedRoomId, ...parsed, loai_chi_so: "DINH_KY" }, transaction, lock: transaction.LOCK.UPDATE });
         if (existing && !existing.da_xoa) throw { status: 409, code: "PENDING_READING_EXISTS", message: "Kỳ này đã có chỉ số." };
         const previous = await service.editingMinimum(selectedRoomId, req.body.period, transaction);

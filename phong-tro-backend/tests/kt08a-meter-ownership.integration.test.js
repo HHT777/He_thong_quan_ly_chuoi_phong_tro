@@ -9,7 +9,7 @@ const { getUploadContext } = require("../src/config/uploadFilesystem");
 const sequelize = require("../src/config/database");
 const { TaiKhoan, ChuTro, ChiSoDien } = require("../src/models");
 const service = require("../src/services/meterReading.service");
-const { integration, request, headers, login, createFreshRental } = require("./helpers/integration-api");
+const { integration, request, headers, login, createBaseRental, createFreshRental } = require("./helpers/integration-api");
 const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6WQAAAAASUVORK5CYII=", "base64");
 const digest = (value) => crypto.createHash("sha256").update(value).digest("hex");
 const uploadContext = getUploadContext();
@@ -122,4 +122,29 @@ test("KT-08A every owner meter route rejects cross-building access without DB au
     await checked(ownerA, `/meter-readings/${readingA.ma_chi_so}/correction-requests`, { method: "POST", body: {}, expected: 409 });
     await checked(ownerB, `/meter-readings/${readingB.ma_chi_so}`);
   } finally { await new Promise((resolve) => stub.close(resolve)); }
+});
+
+test("D51 owner meter entry points return the same opaque 404 for an owned room without a contract", async () => {
+  const owner = await login(integration.landlord);
+  const account = await TaiKhoan.findOne({ where: { ten_dang_nhap: integration.landlord.username } });
+  const vacant = await createBaseRental(owner, "d51-vacant");
+  const missing = crypto.randomUUID();
+  const period = "2026-11";
+  const denied = await preview(owner, vacant.room.ma_phong, period, 404);
+  const expected = shape(await preview(owner, missing, period, 404));
+  assert.equal(expected.code, "RESOURCE_NOT_FOUND");
+  assert.deepEqual(shape(denied), expected);
+
+  const manual = (body) => checked(owner, "/meter-readings/manual", {
+    method: "POST", body: { period, readingValue: 50, ...body }, expected: 404,
+  });
+  assert.deepEqual(shape(await manual({ roomId: vacant.room.ma_phong })), expected);
+  assert.deepEqual(shape(await manual({ tenantId: vacant.tenant.ma_khach_thue })), expected);
+  const uploadToken = service.signUploadPayload({
+    sub: account.ma_tai_khoan, tenantId: null, roomId: vacant.room.ma_phong, period,
+    fileName: "d51-vacant.png", ocrStatus: "RECOGNIZED", ocrValue: "50", exp: Date.now() + 60000,
+  });
+  assert.deepEqual(shape(await checked(owner, "/meter-readings/ocr-submit", {
+    method: "POST", body: { period, readingValue: 50, uploadToken }, expected: 404,
+  })), expected);
 });

@@ -94,7 +94,15 @@ async function tenantContract(tenantId) {
     },
     order: [["ngay_bat_dau", "DESC"]],
   });
-  if (!contract) throw { status: 404, code: "ACTIVE_CONTRACT_NOT_FOUND", message: "Khách thuê chưa có hợp đồng hiệu lực" };
+  if (!contract) throw notFoundError();
+  return contract;
+}
+async function requireActiveRoomContract(roomId, transaction, tenantId) {
+  const contract = await HopDong.findOne({
+    where: { ma_phong: roomId, trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN"] } },
+    order: [["ngay_bat_dau", "DESC"]], transaction, lock: transaction?.LOCK.UPDATE,
+  });
+  if (!contract || (tenantId && contract.ma_khach_thue !== tenantId)) throw notFoundError();
   return contract;
 }
 function requirePreviousReading(row, period, roomId) {
@@ -300,9 +308,7 @@ async function submitForLandlord(payload, actorId, uploadContext = getUploadCont
   const value = Number(payload.readingValue);
   if (!Number.isInteger(value) || value < 0) throw { status: 422, code: "INVALID_READING", message: "Chỉ số điện phải là số nguyên không âm" };
   return sequelize.transaction(async (transaction) => {
-    const contract = await HopDong.findOne({ where: { ma_phong: preview.roomId, trang_thai: { [Op.in]: ["DANG_HIEU_LUC", "SAP_HET_HAN"] } },
-      order: [["ngay_bat_dau", "DESC"]], transaction, lock: transaction.LOCK.UPDATE });
-    if (!contract) throw { status: 404, code: "ACTIVE_CONTRACT_NOT_FOUND", message: "Phòng chưa có hợp đồng hiệu lực" };
+    const contract = await requireActiveRoomContract(preview.roomId, transaction);
     const room = await assertOwned(owner, "room", preview.roomId, { transaction });
     await require("./periodLock.service").assertPeriodOpen(room.ma_can, payload.period, transaction);
     const previous = await submissionMinimum(contract.ma_phong, payload.period, transaction);
@@ -317,4 +323,4 @@ async function submitForLandlord(payload, actorId, uploadContext = getUploadCont
   });
 }
 
-module.exports = { parsePeriod, toDto, reviewVersion, include, getContext, createPreview, findReading, submit, submitForLandlord, tenantContract, requirePreviousReading, previousReading, periodBaseline, submissionMinimum, editingMinimum, signUploadPayload, verifyUploadToken, cleanupExpiredUploads, callOcr, tenantSelection, tenantPrevious };
+module.exports = { parsePeriod, toDto, reviewVersion, include, getContext, createPreview, findReading, submit, submitForLandlord, tenantContract, requireActiveRoomContract, requirePreviousReading, previousReading, periodBaseline, submissionMinimum, editingMinimum, signUploadPayload, verifyUploadToken, cleanupExpiredUploads, callOcr, tenantSelection, tenantPrevious };

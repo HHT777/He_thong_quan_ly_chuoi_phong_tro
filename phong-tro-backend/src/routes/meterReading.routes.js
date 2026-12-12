@@ -8,6 +8,7 @@ const authorize = require("../middleware/authorize");
 const controller = require("../controllers/meterReading.controller");
 const { getPersistedSystemConfig } = require("../services/systemConfig.service");
 const { assertLandlordOwnsRoom } = require("../services/propertyAccess.service");
+const { requireActiveRoomContract } = require("../services/meterReading.service");
 
 const upload = multer({
   storage: {
@@ -50,6 +51,7 @@ const ownerUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize
 async function storeOwnedPreview(req, res, next) {
   try {
     await assertLandlordOwnsRoom(req.user, req.body.roomId);
+    await requireActiveRoomContract(req.body.roomId);
     if (!req.file) return next();
     const config = await getPersistedSystemConfig();
     if (req.file.size > config.maxFileSizeBytes) return res.apiError(413, "FILE_TOO_LARGE", "Ảnh vượt quá giới hạn cho phép.");
