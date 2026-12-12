@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("node:crypto");
 const moveOutRequestService = require("../src/services/moveOutRequest.service");
+const { businessDate } = require("../src/utils/businessDate.util");
 const { TaiKhoan, ChuTro, TienCoc, ThanhToan, GiaoDichThanhToan, KhoanDieuChinh, PhongTro,
   HopDong, KhoanThu, AuditLog, ThongBao, BienBanTraPhong, GiaoDichHoanCoc, ChiTietThanhToan } = require("../src/models");
 const { integration, request, headers, login, createFreshRental, createBaseRental } = require("./helpers/integration-api");
@@ -41,7 +42,8 @@ async function setupTwoLandlords() {
 async function prepareApprovedMoveOut(landlordToken, rental) {
   const created = await request("/api/v1/requests", {
     method: "POST", headers: headers(rental.tenantToken),
-    body: JSON.stringify({ type: "TRA_PHONG", content: "Trả phòng kiểm thử quyền", date: new Date().toISOString(), earlyReturnReason: "Hai bên thống nhất" }),
+    body: JSON.stringify({ type: "TRA_PHONG", contractId: rental.contract.ma_hop_dong,
+      content: "Trả phòng kiểm thử quyền", date: businessDate(), earlyReturnReason: "Hai bên thống nhất" }),
   });
   assert.equal(created.response.status, 201, JSON.stringify(created.body));
   const approved = await request(`/api/v1/requests/${created.body.data.ma_yeu_cau}`, {

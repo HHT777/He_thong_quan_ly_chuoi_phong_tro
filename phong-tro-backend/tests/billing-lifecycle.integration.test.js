@@ -264,7 +264,12 @@ test("FR-151 enabled automatic schedule creates one July draft and disabled sche
   await confirmedReading(fresh, "2027-06", 80);
   const original = await request("/api/v1/bills/schedule", { headers: headers(landlord) });
   assert.equal(original.response.status, 200, JSON.stringify(original.body));
-  const putSchedule = (enabled) => request("/api/v1/bills/schedule", { method: "PUT", headers: headers(landlord), body: JSON.stringify({ enabled, day: 2, hour: 8, buildingIds: [fresh.building.ma_can] }) });
+  const putSchedule = async (enabled) => {
+    const response = await request("/api/v1/bills/schedule", { method: "PUT", headers: headers(landlord),
+      body: JSON.stringify({ enabled, day: 2, hour: 8, buildingIds: [fresh.building.ma_can] }) });
+    require("../src/services/systemConfig.service").invalidateSystemConfigCache();
+    return response;
+  };
   try {
     assert.equal((await putSchedule(false)).response.status, 200);
     const dueTime = new Date("2027-07-02T08:00:00+07:00");

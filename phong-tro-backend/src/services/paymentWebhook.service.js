@@ -176,10 +176,10 @@ async function review(user, id, input, now = new Date()) {
     const reportedBillId = event.ma_thanh_toan_bao;
     const sessionBillId = bill.ma_thanh_toan;
     if (input.decision === "record") {
+      if (session.trang_thai === "SUCCESS") throw fail(409, "PAYMENT_SESSION_ALREADY_PAID", "Phiên đã có giao dịch ghi thu.");
       if (reportedBillId.toLowerCase() !== sessionBillId.toLowerCase() && (input.confirmBillMismatch !== true || [...reason].length < 10)) {
         throw fail(422, "WEBHOOK_BILL_MISMATCH_CONFIRMATION_REQUIRED", "Xác nhận ghi vào phiếu của phiên và nhập lý do từ 10 ký tự.");
       }
-      if (session.trang_thai === "SUCCESS") throw fail(409, "PAYMENT_SESSION_ALREADY_PAID", "Phiên đã có giao dịch ghi thu.");
       const { buildingId, ownerId } = await sessions.contractOwner(session.ma_hop_dong, transaction);
       await credit({ session, bill, event, buildingId, ownerId, actorId: user.ma_tai_khoan, now }, transaction);
     }

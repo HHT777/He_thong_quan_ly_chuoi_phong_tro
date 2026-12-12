@@ -16,6 +16,11 @@ const { createUploadContext } = require("../src/config/uploadFilesystem");
 
 const root = path.resolve(__dirname, "..");
 const testsDir = path.join(root, "tests");
+const stubOcrPorts = {
+  "kt07-meter-submission.integration.test.js": 18087,
+  "kt08a-meter-ownership.integration.test.js": 18088,
+  "kt08a-upload-http.integration.test.js": 18089,
+};
 
 function testFiles(integration, filter = process.argv[3]) {
   const excluded = filter?.startsWith("!") ? filter.slice(1) : null;
@@ -159,6 +164,7 @@ async function waitUntilReady(baseUrl, server) {
 
 async function runIntegrationFile(file, databaseName, port, baseUrl) {
   const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), "qlpt-integration-"));
+  const stubOcrPort = stubOcrPorts[path.basename(file)];
   const env = applyTestAuthDefaults({
     ...process.env,
     NODE_ENV: "test",
@@ -173,6 +179,7 @@ async function runIntegrationFile(file, databaseName, port, baseUrl) {
     TEST_BASE_URL: baseUrl,
     UPLOAD_DIR: uploadDir,
     UPLOAD_TEST_SESSION_ROOT: uploadDir,
+    ...(stubOcrPort ? { OCR_BASE_URL: `http://127.0.0.1:${stubOcrPort}` } : {}),
     PAYMENT_SIMULATOR_ENABLED: path.basename(file) === "phase5a-payment.integration.test.js" ? "true" : "false",
     PAYMENT_WEBHOOK_SECRET: randomBytes(32).toString("hex"),
   });
