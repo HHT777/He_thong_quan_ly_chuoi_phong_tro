@@ -115,8 +115,9 @@ async function checkLock(user, accountId, tenant, transaction) {
 async function previewLock(accountId, actorId) {
   return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
     const user = ownerUser(actorId);
-    await assertOwned(user, "account", accountId, { transaction });
+    await assertOwned(user, "account", accountId, { transaction, requireDraftOwner: true });
     const { tenant } = await requireTenantAccount(accountId, transaction);
+    await assertOwned(user, "account", accountId, { transaction, requireDraftOwner: true });
     return { warnings: await checkLock(user, accountId, tenant, transaction) };
   });
 }
@@ -127,8 +128,9 @@ async function updateStatus(accountId, status, actorId, options = {}) {
   }
   return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
     const user = ownerUser(actorId);
-    await assertOwned(user, "account", accountId, { transaction });
+    await assertOwned(user, "account", accountId, { transaction, requireDraftOwner: true });
     const { account, tenant } = await requireTenantAccount(accountId, transaction);
+    await assertOwned(user, "account", accountId, { transaction, requireDraftOwner: true });
     if (account.trang_thai === status) {
       throw fail(409, "ACCOUNT_STATUS_UNCHANGED", `Tài khoản đã ở trạng thái ${status}`);
     }
@@ -155,13 +157,15 @@ async function updateStatus(accountId, status, actorId, options = {}) {
 }
 
 async function resetPassword(tenantId, actorId) {
-  return sequelize.transaction(async (transaction) => {
-    await assertOwned(ownerUser(actorId), "tenant", tenantId, { transaction });
+  return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
+    const user = ownerUser(actorId);
+    await assertOwned(user, "tenant", tenantId, { transaction, requireDraftOwner: true });
     const tenant = await KhachThue.findByPk(tenantId, {
       transaction,
       lock: transaction.LOCK.UPDATE,
     });
     if (!tenant?.ma_tai_khoan) throw fail(404, "ACCOUNT_NOT_FOUND", "Tài khoản khách thuê không tồn tại");
+    await assertOwned(user, "tenant", tenantId, { transaction, requireDraftOwner: true });
     const { account } = await requireTenantAccount(tenant.ma_tai_khoan, transaction);
     const cutoff = require("./auth.service").nextSessionCutoff(account);
     await account.update({ mat_khau: "1", bat_buoc_doi_mat_khau: true, phien_hop_le_tu: cutoff }, { transaction });

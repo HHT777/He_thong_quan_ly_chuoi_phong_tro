@@ -320,7 +320,8 @@ async function assertOwned(user, resourceType, id, options = {}) {
 
     if (resourceType === "tenant" || resourceType === "account") {
       if (resolved.hasNoContracts) {
-        if (resolved.item.ma_chu_tro_tao != null && resolved.item.ma_chu_tro_tao !== owner.ma_chu_tro) throw notFoundError();
+        const creator = resolved.item.ma_chu_tro_tao;
+        if ((options.requireDraftOwner || creator != null) && creator !== owner.ma_chu_tro) throw notFoundError();
         return resolved.item;
       }
       const ownedBuildingIds = await getOwnedBuildingIds(user, transaction);

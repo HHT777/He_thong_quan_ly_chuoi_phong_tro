@@ -160,3 +160,46 @@ test("D62 contracted profile writes require ownership of all contracts and retai
   }
   assert.deepEqual(await unchangedSnapshot(), before);
 });
+
+test("D64 draft account lock and reset are limited to the creator without changing contracted access", async () => {
+  const owner = await login(integration.landlord);
+  const other = await secondLandlord();
+  const draftResult = await api(owner, "POST", "/api/khach-thue", customerData());
+  assert.equal(draftResult.response.status, 201);
+  const draft = await models.KhachThue.findByPk(draftResult.body.data.ma_khach_thue);
+  const legacy = await models.KhachThue.create(customerData());
+  async function linkAccount(profile) {
+    const account = await models.TaiKhoan.create({
+      ten_dang_nhap: randomUUID().replaceAll("-", "").slice(0, 15),
+      mat_khau: await bcrypt.hash(randomUUID(), 4),
+      vai_tro: "KHACH_THUE", trang_thai: "HOAT_DONG", bat_buoc_doi_mat_khau: false,
+    });
+    await profile.update({ ma_tai_khoan: account.ma_tai_khoan });
+    return account;
+  }
+  const draftAccount = await linkAccount(draft);
+  const legacyAccount = await linkAccount(legacy);
+  const reset = (token, tenantId) => api(token, "POST", "/api/v1/accounts/reset-password", { tenantId });
+  const setLock = (token, accountId) => api(token, "PATCH", `/api/v1/accounts/${accountId}/status`, { status: "DA_KHOA" });
+  const preview = (token, accountId) => api(token, "GET", `/api/v1/accounts/${accountId}/lock-preview`);
+  const before = await unchangedSnapshot();
+  for (const [token, profile, account] of [[owner, legacy, legacyAccount], [other.token, draft, draftAccount]]) {
+    sameNotFound(await reset(token, profile.ma_khach_thue), await reset(token, randomUUID()));
+    sameNotFound(await setLock(token, account.ma_tai_khoan), await setLock(token, randomUUID()));
+    sameNotFound(await preview(token, account.ma_tai_khoan), await preview(token, randomUUID()));
+  }
+  assert.deepEqual(await unchangedSnapshot(), before);
+  assert.equal((await preview(owner, draftAccount.ma_tai_khoan)).response.status, 200);
+  assert.equal((await reset(owner, draft.ma_khach_thue)).response.status, 200);
+  assert.equal((await setLock(owner, draftAccount.ma_tai_khoan)).response.status, 200);
+  await draftAccount.reload();
+  assert.equal(draftAccount.trang_thai, "DA_KHOA");
+  assert.equal(draftAccount.bat_buoc_doi_mat_khau, true);
+
+  const rental = await createFreshRental(owner, "d64-contracted");
+  assert.equal((await reset(other.token, rental.tenant.ma_khach_thue)).response.status, 404);
+  const unchangedLock = await setLock(owner, rental.account.ma_tai_khoan);
+  assert.equal(unchangedLock.response.status, 409);
+  assert.equal(unchangedLock.body.error.code, "ACCOUNT_HAS_ACTIVE_CONTRACT");
+  assert.equal((await reset(owner, rental.tenant.ma_khach_thue)).response.status, 200);
+});
