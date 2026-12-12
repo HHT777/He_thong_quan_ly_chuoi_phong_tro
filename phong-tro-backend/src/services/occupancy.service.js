@@ -2,11 +2,13 @@ const { Op } = require("sequelize");
 const { ThanhVienPhong } = require("../models");
 
 async function countBillableOccupants(contractId, options = {}) {
-  const where = { ma_hop_dong: contractId, trang_thai_cu_tru: "DANG_O" };
+  const where = { ma_hop_dong: contractId };
   if (options.atDate) {
     const date = String(options.atDate).slice(0, 10);
     where.ngay_vao = { [Op.lte]: date };
     where[Op.or] = [{ ngay_roi: null }, { ngay_roi: { [Op.gt]: date } }];
+  } else {
+    where.trang_thai_cu_tru = "DANG_O";
   }
   const coTenants = await ThanhVienPhong.count({
     where,

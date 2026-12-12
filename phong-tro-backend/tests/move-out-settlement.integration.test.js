@@ -4,7 +4,7 @@ const {
   TaiKhoan, HopDong, PhongTro, TaiSan, TienCoc, ChiSoDien, ThanhToan,
   ChiTietThanhToan, GiaoDichThanhToan, KhoanThu, KhoanKhauTru,
   BienBanTraPhong, GiaoDichHoanCoc, ViPhamHopDong, SuCo,
-  ChiPhiSuCoKhachThue, YeuCau, YeuCauTraPhong,
+  ChiPhiSuCoKhachThue, YeuCau, YeuCauTraPhong, ThanhVienPhong,
 } = require("../src/models");
 const moveOutRequestService = require("../src/services/moveOutRequest.service");
 const moveOutService = require("../src/services/moveOut.service");
@@ -42,6 +42,48 @@ function baseSettlement(overrides = {}) {
     ...overrides,
   };
 }
+
+test("D55 settlement charges for occupancy on the inspection date", async (t) => {
+  const executionTime = new Date("2026-11-20T03:00:00.000Z");
+  const inspectionDate = "2026-11-15";
+  const landlord = await login(integration.landlord);
+  const actor = await TaiKhoan.findOne({ where: { ten_dang_nhap: integration.landlord.username } });
+  const cases = [
+    { label: "leave-after", joined: "2026-11-01", left: "2026-11-16", occupants: 2, water: 100000 },
+    { label: "join-after", joined: "2026-11-16", occupants: 1, water: 50000 },
+    { label: "leave-before", joined: "2026-11-01", left: "2026-11-14", occupants: 1, water: 50000 },
+    { label: "leave-on-date", joined: "2026-11-01", left: inspectionDate, occupants: 1, water: 50000 },
+    { label: "one-occupant", occupants: 1, water: 50000 },
+    { label: "today", date: "2026-11-20", joined: "2026-11-01", occupants: 2, water: 133333.33 },
+  ];
+  for (const scenario of cases) {
+    await t.test(scenario.label, async () => {
+      const fresh = await createFreshRental(landlord, `d55-${scenario.label}`, { createAccount: false });
+      await prepareMoveOut(landlord, fresh);
+      const contractId = fresh.contract.ma_hop_dong;
+      const member = scenario.joined && await ThanhVienPhong.create({
+        ma_phong: fresh.room.ma_phong, ma_hop_dong: contractId, ho_ten: "D55 household member",
+        so_dien_thoai: "0912345678", ngay_vao: scenario.joined, ngay_roi: scenario.left ?? null,
+        trang_thai_cu_tru: scenario.left ? "DA_ROI" : "DANG_O",
+      });
+      const payload = baseSettlement({ inspectionDate: scenario.date ?? inspectionDate });
+      const result = await moveOutService.settle(contractId, payload, actor.ma_tai_khoan, { now: executionTime });
+      assert.equal(result.snapshot.water, scenario.water, "Water charge in VND");
+      assert.equal(result.snapshot.occupants, scenario.occupants);
+      const persisted = await KhoanKhauTru.findOne({ where: {
+        ma_bien_ban_tra_phong: result.report.ma_bien_ban, loai_khau_tru: "TIEN_NUOC_CUOI",
+      } });
+      assert.equal(Number(persisted.so_tien), scenario.water);
+      if (scenario.label === "join-after") {
+        await member.reload();
+        assert.equal(member.ngay_roi, "2026-11-20");
+      }
+      await assert.rejects(moveOutService.settle(contractId, payload, actor.ma_tai_khoan, { now: executionTime }), { status: 409 });
+      await result.report.reload();
+      assert.equal(result.report.snapshot_json.water, scenario.water);
+    });
+  }
+});
 
 async function recordRepairPendingSettlement(landlord, rental, actorId) {
   const incident = await SuCo.create({

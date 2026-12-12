@@ -66,6 +66,8 @@ async function settle(contractId, payload, actorId, { now = new Date() } = {}) {
     if (!request) throw fail(422, "Yêu cầu trả phòng chưa duyệt", "INVALID_MOVE_OUT_REQUEST");
     const approvedMoveOutDate = requireApprovedMoveOutDate(request, now);
     const settlementDate = businessDate(payload.inspectionDate || approvedMoveOutDate);
+    const executionDate = businessDate(now);
+    const isBackdated = settlementDate < executionDate;
     const lockedPeriodImpact = await require("./lockedPeriodImpact.service").checkImpact({
       contractId, buildings: [room.ma_can], date: settlementDate, operation: "settlement", confirmation: payload.lockedPeriodConfirmation, transaction,
     });
@@ -78,7 +80,7 @@ async function settle(contractId, payload, actorId, { now = new Date() } = {}) {
     await ChiSoDien.create({ ma_phong: contract.ma_phong, nam: period.year, thang: period.month, loai_chi_so: "CHOT_TRA_PHONG", khoa_nghiep_vu: contractId, chi_so_moi: finalValue, don_gia_ap_dung: rates.don_gia_dien, trang_thai_xac_nhan: "DA_XAC_NHAN", ngay_ghi_nhan: new Date(`${settlementDate}T16:59:00Z`), nguoi_ghi_nhan_id: actorId, nguoi_xac_nhan_id: actorId, ngay_xac_nhan: new Date(), da_xoa: false }, { transaction });
     const deposit = await TienCoc.findOne({ where: { ma_hop_dong: contractId }, transaction, lock: transaction.LOCK.UPDATE });
     if (!deposit || deposit.trang_thai === "CHUA_NHAN") throw fail(422, "Chưa nhận cọc", "DEPOSIT_NOT_RECEIVED");
-    const occupants = await countBillableOccupants(contractId, { transaction });
+    const occupants = await countBillableOccupants(contractId, { transaction, atDate: isBackdated ? settlementDate : undefined });
     const water = calculateWaterCharge(rates.don_gia_nuoc, occupants, period.ratio);
     const currentBill = await ThanhToan.findOne({ where: { ma_hop_dong: contractId, nam: period.year, thang: period.month, loai_thanh_toan: "DINH_KY" }, include: [{ model: ChiTietThanhToan, as: "chiTiets" }], transaction, lock: transaction.LOCK.UPDATE });
     const prepaid = currentBill?.da_gui && currentBill.trang_thai === "DA_THANH_TOAN" && currentBill.chiTiets.some((x) => x.loai_khoan === BILL_LINE_TYPES.RENT);
@@ -113,7 +115,19 @@ async function settle(contractId, payload, actorId, { now = new Date() } = {}) {
     for (const bill of debts) { const paid = Math.min(offset, Number(bill.so_tien_con_no)); if (paid <= 0) break; await GiaoDichThanhToan.create({ ma_giao_dich: crypto.randomUUID(), ma_thanh_toan: bill.ma_thanh_toan, so_tien: paid, nguon_thanh_toan: "KHAU_TRU_COC", thoi_diem_ghi_nhan: new Date(), trang_thai_xac_nhan: "DA_XAC_NHAN", thoi_diem_xac_nhan: new Date() }, { transaction }); await billService.updateBillStatus(bill.ma_thanh_toan, transaction); offset -= paid; }
     if (postDebt > 0) { const bill = await ThanhToan.create({ ma_hop_dong: contractId, thang: period.month, nam: period.year, loai_thanh_toan: "SAU_THANH_LY", ma_bien_ban_tra_phong: report.ma_bien_ban, tong_phai_tra: postDebt, tong_da_thanh_toan: 0, so_tien_con_no: postDebt, trang_thai: "CHUA_THANH_TOAN" }, { transaction }); await ChiTietThanhToan.create({ ma_thanh_toan: bill.ma_thanh_toan, loai_khoan: BILL_LINE_TYPES.POST_LIQUIDATION_DEBT, so_tien: postDebt, dien_giai: "Nợ sau thanh lý", nguoi_thuc_hien_id: actorId }, { transaction }); }
     await deposit.update({ so_tien_da_khau_tru: Math.min(depositAmount, totalDeduction), trang_thai: totalDeduction >= depositAmount ? "DA_KHAU_TRU_TOAN_BO" : totalDeduction > 0 ? "DA_KHAU_TRU_MOT_PHAN" : "DA_NHAN" }, { transaction });
-    await ThanhVienPhong.update({ trang_thai_cu_tru: "DA_ROI", ngay_roi: settlementDate }, { where: { ma_hop_dong: contractId, trang_thai_cu_tru: "DANG_O" }, transaction });
+    const activeMembers = { ma_hop_dong: contractId, trang_thai_cu_tru: "DANG_O" };
+    await ThanhVienPhong.update({ trang_thai_cu_tru: "DA_ROI", ngay_roi: settlementDate }, {
+      where: isBackdated ? { ...activeMembers, ngay_vao: { [Op.lte]: settlementDate } } : activeMembers,
+      transaction,
+    });
+    if (isBackdated) {
+      // Members who joined after inspection leave when the owner processes the settlement.
+      const entryDate = sequelize.col(ThanhVienPhong.rawAttributes.ngay_vao.field);
+      await ThanhVienPhong.update({
+        trang_thai_cu_tru: "DA_ROI",
+        ngay_roi: sequelize.fn("GREATEST", entryDate, executionDate),
+      }, { where: activeMembers, transaction });
+    }
     const before = contract.get({ plain: true }); await contract.update({ trang_thai: "DA_THANH_LY", ngay_thanh_ly: settlementDate }, { transaction });
     await contractLifecycle.recordChange({ contract, before, after: contract, reason: payload.reason || "Thanh lý", actorId, transaction, action: "LIQUIDATED" }); await room.update({ trang_thai: "TRONG" }, { transaction });
     await writeAuditLog({ transaction, actorId, action: "MOVE_OUT_SETTLED", entityType: "BienBanTraPhong", entityId: report.ma_bien_ban,

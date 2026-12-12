@@ -13,3 +13,11 @@ Trạng thái quy trình được dẫn xuất từ yêu cầu, phòng, ngày du
 - Với `DA_PHE_DUYET`, khách gửi đề nghị hủy có lý do từ 10 ký tự. Mỗi yêu cầu có tối đa một đề nghị `CHO_XU_LY`. Xác nhận chuyển đề nghị sang `DA_PHE_DUYET` và yêu cầu sang `DA_RUT`, giữ ngày đã duyệt để lưu lịch sử. Từ chối có lý do, giữ nguyên yêu cầu đã duyệt. Giao diện dùng kết quả đề nghị để phân biệt “Đã hủy sau duyệt” với “Đã rút”.
 - Khi phòng vào xử lý hoặc đã quyết toán, không nhận hay xác nhận hủy. Nếu xử lý trả phòng thắng trong lúc có đề nghị mở, đề nghị hết hiệu lực và hai bên thấy kết quả. Job bỏ qua yêu cầu đã rút hoặc hủy.
 - Rút, yêu cầu hủy, quyết định và thông báo đi cùng audit trong một transaction. Quyết định hủy không thay đổi phòng hoặc hợp đồng.
+
+## Tiền nước khi quyết toán hồi tố
+
+Chốt ngày kiểm tra theo múi giờ Việt Nam. Đếm người đứng tên hợp đồng và người ở cùng có ngày vào nhỏ hơn hoặc bằng ngày kiểm tra, với ngày rời bỏ trống hoặc lớn hơn ngày kiểm tra. Người vào đúng ngày kiểm tra được tính. Người rời đúng ngày kiểm tra không được tính. Đường lập phiếu dùng cùng bộ đếm theo ngày.
+
+Ngày kiểm tra trùng ngày xử lý vẫn dùng số người đang ở như trước. Khi thanh lý hồi tố, ngày rời đã lưu được giữ. Người còn ở vào thời điểm xử lý và vào sau ngày kiểm tra chốt ngày rời theo ngày xử lý, tối thiểu bằng ngày vào. Quyết toán đã hoàn tất giữ số liệu lưu trong biên bản.
+
+Ví dụ ngày 15/11 với đơn giá 100.000 đồng/người/tháng và hai người ở cùng phòng đến hết ngày đó cho tiền nước 100.000 đồng theo tỷ lệ 15/30. Một người rời ngày 16/11 vẫn được tính. Fixture trước khi sửa ghi 50.000 đồng. [Kiểm thử quyết toán D55](../phong-tro-backend/tests/move-out-settlement.integration.test.js)
