@@ -310,3 +310,54 @@ Log của các lượt được dùng trong bảng là `tmp/phase4-integration-r
 
 - Có mở rộng nhãn số dư cho báo cáo quý, năm hoặc phạm vi gồm cả căn đã khóa và chưa khóa không? Hiện nhãn “Đã chốt” dành cho tháng có toàn bộ phạm vi đã khóa.
 - Việc đóng băng căn trên phiếu cần chốt cách xử lý phiếu lịch sử đã chuyển phòng. D31 vẫn cho phép thao tác sau khi chủ trọ xác nhận ảnh hưởng.
+
+## Phase 5A — Cổng thanh toán giả lập và webhook
+
+Nhánh `feat/phase-5a-payment-simulator` từ `89f4909`. D36–D42 và phạm vi 5A/5B nằm trong `CODEX_TASK.md`. Dùng MySQL 8.0.46 với `phongtro_test`, cổng 3307 trong namespace của container có nhãn test. Runner dùng `approvedTestTarget()` và unit vẫn dùng preload chặn kết nối MySQL.
+
+### Việc chuẩn bị
+
+- A1. Runner frontend mở một tiến trình Node mỗi file, concurrency 1. Phase 4 đạt 197/203 với 5 lỗi và 1 bỏ qua. Lượt đầu sau tách đạt 200/203. Bốn ca KT-01 và ca KT-02 trong `docs/baseline-failures.md` chuyển sang đạt. Hai ca KT-06 lộ phụ thuộc vào biến `window` do file khác tạo. Điều chỉnh đọc hash trong UI rồi chạy lại đạt 202/203, 1 bỏ qua. Kỳ vọng test được giữ nguyên.
+- A2. Ba ca unit kiểm bảng rút, đề nghị, quyết định hủy, điều kiện đã vào xử lý, trang đích theo nhóm thông báo và vai trò, quyền chỉ xem và trạng thái hợp đồng.
+- A3. `docs/backlog.md` ghi D36, D37, chia tiền thừa nhiều phiếu, KT03, D19 và hoàn tiền tự động.
+
+### Ghi thu và trạng thái
+
+Chủ trọ mở nhật ký ở **Tài chính → Đối soát**. Khách có phiếu đã gửi còn nợ hoặc phiếu nợ sau thanh lý của mình mở **Thanh toán trực tuyến (giả lập)** trên phiếu. Cả webhook công khai, trang mô phỏng và quyết định ghi thu thủ công dùng đường `paymentLifecycle.recordConfirmedCash` của Phase 1. Ngày biên nhận dùng Asia/Ho_Chi_Minh và kiểm kỳ của ngày ghi thu. Một transaction bảo toàn giao dịch, biên nhận, số dư, phiên, sự kiện, tiền thừa, audit và thông báo.
+
+| Chuyển trạng thái | Kiểm chứng API trên MySQL |
+|---|---|
+| PENDING + SUCCESS đúng phiếu và tiền → SUCCESS | Phiếu 3.000.000 đồng ghi thu 1.000.000, còn 2.000.000. Hai yêu cầu trùng đồng thời và gửi lại chỉ có một biên nhận. |
+| PENDING + FAILED hoặc EXPIRED → trạng thái tương ứng | Các ca review và hết hạn xác nhận `DA_CAP_NHAT`, nợ giữ nguyên. Job hết hạn ghi audit riêng. |
+| EXPIRED + SUCCESS → SUCCESS, cờ trễ | Thu 500.000 đồng, số dư giảm, có thông báo chủ trọ. |
+| FAILED + SUCCESS hoặc SUCCESS sai mã phiếu hay tiền | `CAN_XEM_LAI`, ghi thông báo, chủ trọ đúng phạm vi mới được đối soát. Cả xác nhận ghi thu và bỏ qua đều ghi audit. |
+| SUCCESS + sự kiện mới | `BO_QUA_DA_XU_LY`, giữ biên nhận và nợ. |
+| Trùng mã sự kiện | HTTP 200, `BO_QUA_TRUNG` kèm kết quả gốc. MySQL giữ một sự kiện. |
+
+Lượt kiểm tra tập trung đạt 13/13. Luồng cũng kiểm thiếu secret 503, chữ ký và thời điểm không hợp lệ 401, cổng tắt/production trả 404, hai yêu cầu tạo phiên cùng lúc, phạm vi D12, ghi thu cho phiếu kỳ khóa, rollback sau khi tạo biên nhận và thử lại bằng chính event ID. Ca thu 500.000,25 đồng giữ đúng hai chữ số thập phân ở biên nhận và trong đối soát. Sau file test, mọi chỉ số bất biến bằng 0. Khi nợ còn 40.000 đồng và nhận 100.000 đồng, 60.000 vào sổ tiền thừa. Doanh thu thực thu của ca đó là 100.000 đồng gồm hai biên nhận 60.000 và 40.000 đồng. Số truy vấn service nhật ký là 4 khi trả 0 sự kiện và 4 khi trả 12 sự kiện, gồm tra phạm vi và đếm/truy vấn trang.
+
+### Migration và cổng bật
+
+Migration 032 đã chạy up → up → down → down → up. `information_schema` xác nhận unique `PhienThanhToan(maThanhToan, dangCho)` và `SuKienWebhook(provider, eventId)`. Down khi chưa có lịch sử bỏ hai bảng. Down sau khi có lịch sử báo giữ dữ liệu và giữ các chỉ mục. Các API cũ có kiểm tra schema riêng với MOCKPAY. `docs/migrations-to-apply.md` có lệnh PowerShell 5 cho up/down. Migration mới chỉ chạy trên MySQL test.
+
+`src/config/paymentSimulator.js` là nơi backend đọc `PAYMENT_SIMULATOR_ENABLED`, `PAYMENT_WEBHOOK_SECRET`, `PAYMENT_SESSION_TTL_MINUTES` và `PAYMENT_WEBHOOK_TOLERANCE_SECONDS`. Startup và app dùng cờ bật cộng với `NODE_ENV`. Service phiên đọc TTL qua module cấu hình. Webhook đọc secret/tolerance qua module, dùng HMAC-SHA256 trên byte gốc và `timingSafeEqual`. Compose chuyển tiếp các biến, mặc định chuỗi rỗng. Hai tệp mẫu được bổ sung tên trường trống ở working tree theo quy tắc không commit `.env*`. Runner tạo secret ngẫu nhiên cho tiến trình test và chỉ bật MOCKPAY ở file Phase 5A. Test độc lập đọc secret được truyền từ runner để dựng chữ ký, đồng thời thử sai secret. Trình duyệt chỉ nhận trạng thái phiên và kết quả xử lý. DB lưu digest thay cho body. Giới hạn webhook là 8 KiB và 60 yêu cầu/phút theo IP kết nối trong mỗi tiến trình.
+
+### Kiểm thử toàn bộ
+
+| Bộ kiểm thử | Baseline | Phase 5A |
+|---|---|---|
+| Integration MySQL | 120/139 đạt, 19 lỗi | 133/152 đạt qua 61 file. Cả 13 ca mới đạt, cùng 19 tên lỗi. |
+| Backend unit trực tiếp | 307/313 đạt, 6 lỗi | 311/317 đạt. Bốn ca mới đạt, cùng 6 tên lỗi. |
+| Frontend | 202/203 đạt sau A1, bỏ qua 1 | 205/206 đạt. Ba ca mới đạt, bỏ qua 1. |
+| Vite | Đạt, 121 module | Đạt, 124 module. |
+
+Bảng dùng một lượt đầy đủ cho mỗi bộ, không ghép với lượt tập trung. Log tương ứng là `tmp/phase5a-integration-verified.log`, `tmp/phase5a-unit-release.log`, `tmp/phase5a-frontend-release.log` và `tmp/phase5a-build-release.log`. `incidentBranches=2` vẫn xuất hiện trong file quyết toán cũ như Phase 4. File Phase 5A có 0 vi phạm bất biến.
+
+### Quyết định triển khai và điểm cần xác nhận
+
+- Dùng `DA_CAP_NHAT` khi nhận FAILED hoặc EXPIRED và phiên thực sự đổi trạng thái. Replay trả `originalResult` từ hàng gốc. Sự kiện đã ký có mã phiên không tồn tại được lưu với `TU_CHOI`. Nhật ký phía chủ trọ chỉ hiển thị bản ghi nối được tới phiên thuộc phạm vi của mình.
+- Chủ trọ xác nhận ghi thu sự kiện cần xem lại theo số tiền phía MOCKPAY báo và ghi vào phiếu của phiên. Nếu tiền về nhiều hơn dư nợ, vào sổ tiền thừa. Khi dư nợ bằng 0, giữ giao dịch có số tiền áp dụng 0 để theo dõi tiền thừa. Hoàn tiền tự động còn trong backlog. Cần chốt có yêu cầu thêm bằng chứng đối chiếu khi chủ trọ chọn ghi thu thủ công cho sự kiện báo sai mã phiếu hay không.
+- Thông báo ghi thu trực tuyến dùng đích giao dịch từ Phase 4. Thông báo cần xem lại dẫn tới tab Đối soát qua trang dự phòng của loại thanh toán. Cần chốt có mở thẳng từng sự kiện đã lọc từ thông báo trong một đợt sau hay không.
+- Đường hủy tiền thu thủ công từ Phase 1 trả `ONLINE_PAYMENT_CANNOT_CANCEL` với giao dịch trực tuyến. Việc đảo tiền qua cổng và hoàn tiền tự động nằm trong backlog.
+
+Phase 5A hoàn tất trên nhánh riêng và chờ duyệt trước 5B.

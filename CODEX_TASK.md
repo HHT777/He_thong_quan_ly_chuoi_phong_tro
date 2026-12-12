@@ -222,11 +222,11 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 
 ### Phase 5A — Cổng thanh toán giả lập và webhook (P1)
 
-- [ ] Mô-đun cổng thanh toán giả lập + webhook `SUCCESS`/`FAILED`/`EXPIRED`
-- [ ] Chữ ký HMAC, kiểm tra số tiền/mã phiếu, unique `(provider, event_id)`
-- [ ] Chỉ `SUCCESS` đã xác thực mới ghi giao dịch + `KhoanThu` + giảm nợ (một transaction)
-- [ ] Nhật ký đối soát webhook; xử lý đến trễ/lặp
-- [ ] **Test** webhook lặp, sai chữ ký, ghi thu đúng và rollback
+- [x] Mô-đun cổng thanh toán giả lập + webhook `SUCCESS`/`FAILED`/`EXPIRED`
+- [x] Chữ ký HMAC, kiểm tra số tiền/mã phiếu, unique `(provider, event_id)`
+- [x] Chỉ `SUCCESS` đã xác thực mới ghi giao dịch + `KhoanThu` + giảm nợ (một transaction)
+- [x] Nhật ký đối soát webhook với xử lý đến trễ và gửi lặp
+- [x] **Test** webhook lặp, sai chữ ký, ghi thu đúng và rollback
 
 ### Phase 5B — Demo reset và kịch bản demo (P2, chờ duyệt 5A)
 - [ ] Compose profile demo + cờ reset an toàn (kiểm tra đúng DB/volume demo)
