@@ -2,6 +2,10 @@
 
 **Khuyến nghị NO-GO cho Phase 6B ở thời điểm đánh giá.** Chưa có yêu cầu vận hành bắt buộc chuyển hệ quản trị. Spike đã xác nhận các đường đối soát, báo cáo mặc định và khóa theo tên cần chuyển đổi, còn schema sinh từ model thiếu ràng buộc có thể ảnh hưởng nghiệp vụ. Giữ MySQL cho bản hiện tại. D52 yêu cầu duyệt riêng trước khi triển khai bất kỳ thay đổi PostgreSQL nào.
 
+## Quyết định
+
+Phase 6A đã được duyệt và D60 chốt giữ MySQL. Phase 6B đóng. Việc mở lại cần một yêu cầu vận hành bắt buộc, mục tiêu và nguồn lực được duyệt riêng, bản sao dữ liệu được phép sử dụng, tiêu chí đối soát tiền và phương án quay lui đã chốt. Điều kiện kiểm chứng ở phần chuyển dữ liệu áp dụng trước khi mở ghi trên đích.
+
 ## Kiểm kê
 
 Quy mô dưới đây là số lần khớp hoặc số dòng ứng viên, có thể trùng nhau. S là sửa cục bộ, M là cần đối chiếu nhiều điểm gọi, L là cần thay đổi và kiểm thử liên luồng. Danh mục theo file và dòng, phạm vi quét, các mẫu không xuất hiện và phân biệt số dòng với số file nằm trong [postgres-inventory.md](postgres-inventory.md).

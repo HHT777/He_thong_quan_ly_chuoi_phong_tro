@@ -89,6 +89,12 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 | D52 | Đánh giá PostgreSQL | Phase 6A kiểm kê mã và chạy spike cô lập. Quyết định đổi dialect thuộc Phase 6B sau duyệt riêng. |
 | D53 | File mẫu môi trường | Commit file mẫu sau khi quét. Khóa xác thực để trống và giữ default vận hành theo danh sách cho phép. |
 | D54 | Báo cáo tổng kết | Ánh xạ mười mục trong confirm.md với phase, bằng chứng kiểm thử, migration và mã kịch bản. |
+| D55 | Tiền nước thanh lý hồi tố | Tính theo thời gian cư trú vào ngày kiểm tra. Người vào ngày kiểm tra được tính, người rời đúng ngày kiểm tra không tính. Giữ kết quả khi kiểm tra ngày hiện tại và giữ nguyên quyết toán đã lưu. |
+| D56 | Quyền ghi phòng legacy | Kiểm sở hữu căn/phòng trong cùng transaction có khóa với thao tác ghi. Đồng nhất 404 khi tài nguyên ngoài phạm vi hoặc không tồn tại. |
+| D57 | Tạo sự cố legacy | Gọi đúng chữ ký service dùng chung, giữ hợp đồng API cho cả hai đường. |
+| D58 | Rà quyền ghi | Đối chiếu route, vai trò, service và phạm vi đối tượng. Ngoài nhóm lỗi A1, ghi nhận phạm vi và đề xuất để duyệt riêng. |
+| D59 | Nghiệm thu Phase 7 | Kiểm thử trên MySQL cô lập và đối chiếu đầy đủ với baseline 5C. Ghi kết quả trước/sau và các phát hiện chưa sửa. |
+| D60 | Giữ MySQL | Dừng chuyển dialect sau đánh giá 6A. Mở lại 6B khi có yêu cầu vận hành bắt buộc và quyết định triển khai được duyệt riêng. |
 
 ---
 
@@ -260,7 +266,7 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] Đo spike trên bản sao cô lập, kiểm schema, seed và đường dịch vụ.
 - [x] Ghi đánh giá, chi phí, điều kiện GO/NO-GO và dọn đối tượng spike.
 
-### Phase 6B — Chuyển PostgreSQL (chờ duyệt riêng)
+### Phase 6B — Chuyển PostgreSQL (đóng theo D60)
 
 - [ ] Nhánh `feat/postgres-migration` riêng
 - [ ] Thêm `pg`, cấu hình dialect qua biến môi trường
@@ -268,6 +274,14 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [ ] Script đối chiếu dữ liệu: tiền, UUID, ngày giờ, số dòng
 - [ ] Chạy toàn bộ test trên cả MySQL và PostgreSQL
 - [ ] Chỉ bỏ MySQL sau khi hai bên đều pass
+
+### Phase 7 — Sửa ba lỗi ưu tiên và rà quyền ghi
+
+- [ ] D56 kiểm quyền ghi phòng và các đường lân cận cùng lỗi.
+- [ ] D55 tính tiền nước theo ngày kiểm tra khi thanh lý hồi tố.
+- [ ] D57 sửa gọi service ở đường tạo sự cố legacy.
+- [ ] D58 lập báo cáo rà quyền ghi và ghi rõ phạm vi kiểm chứng.
+- [ ] D59 chạy toàn bộ kiểm thử và cập nhật báo cáo.
 
 ---
 

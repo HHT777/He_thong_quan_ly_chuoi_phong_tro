@@ -7,10 +7,10 @@ Bảng dùng thứ tự của tài liệu phạm vi `confirm.md` ở thư mục 
 | 1 | Thanh toán, phiếu thu, công nợ | Hoàn thành | 1, 5A | [Vòng đời đối soát](payment-lifecycle.md), [service ghi thu](../phong-tro-backend/src/services/paymentLifecycle.service.js), migration 025–027 | CN-01 đến CN-04, MC-01 |
 | 2 | Chi phí điện, nước và lợi nhuận | Một phần | 3A, 3B | [Kiểm thử báo cáo](../phong-tro-backend/tests/phase3a-supplier-costs.integration.test.js), [gợi ý lượng điện](../phong-tro-backend/tests/phase3b-electricity.integration.test.js), migration 029. Điện có gợi ý theo chỉ số, nước nhập theo nguồn đã chọn. | DN-1 đến DN-3, DN-METER, DN-MISSING |
 | 3 | Rút yêu cầu đã gửi | Hoàn thành | 4 | [Kiểm thử rút và đề nghị hủy](../phong-tro-backend/tests/phase4-move-out-cancel.integration.test.js), [route sự cố](../phong-tro-backend/src/routes/mvp.routes.js), migration 031 | TP-03 đến TP-05 |
-| 4 | Xử lý trả phòng ngay và trạng thái hợp đồng | Hoàn thành | 2, 4 | [Kiểm thử trả phòng và khóa tài khoản](../phong-tro-backend/tests/phase2-moveout-account.integration.test.js), [service quyết toán](../phong-tro-backend/src/services/moveOut.service.js) | TP-01, TP-02 |
+| 4 | Xử lý trả phòng ngay và trạng thái hợp đồng | Hoàn thành | 2, 4, 7 | [Kiểm thử trả phòng và khóa tài khoản](../phong-tro-backend/tests/phase2-moveout-account.integration.test.js), [quyết toán và tiền nước hồi tố](../phong-tro-backend/tests/move-out-settlement.integration.test.js) | TP-01, TP-02 |
 | 5 | Chủ trọ xác nhận khóa tài khoản sau thanh lý | Hoàn thành | 2, 3B, 4 | [Tác vụ khóa](../phong-tro-backend/src/services/accountLockTask.service.js), [quyền chỉ xem](../phong-tro-backend/src/middleware/settledTenantAccess.js), migration 028 và 030 | TK-01, TK-02 |
 | 6 | Điều hướng thông báo đến đối tượng | Một phần | 4, 5A | [Ma trận](notification-matrix.md), [kiểm thử đích thông báo](../phong-tro-backend/tests/phase4-notification-target.integration.test.js). Đích chính xác từng sự kiện MOCKPAY chờ D44. | TB-01 |
-| 7 | Cổng thanh toán và PostgreSQL | Một phần | 5A, 5B, 6A | [MOCKPAY](payment-simulator.md), [kiểm thử webhook](../phong-tro-backend/tests/phase5a-payment.integration.test.js), migration 032, [đánh giá PostgreSQL và kết luận NO-GO](postgres-assessment.md). Tích hợp nhà cung cấp thật chưa xác minh. | MP-01 đến MP-06 |
+| 7 | Cổng thanh toán và PostgreSQL | Một phần | 5A, 5B, 6A, 7 | [MOCKPAY](payment-simulator.md), [kiểm thử webhook](../phong-tro-backend/tests/phase5a-payment.integration.test.js), migration 032, [quyết định D60 giữ MySQL](postgres-assessment.md#quyết-định). Tích hợp nhà cung cấp thật chưa xác minh. | MP-01 đến MP-06 |
 | 8 | Demo reset qua Docker | Hoàn thành | 5B | [Hướng dẫn demo](demo-mode.md), [guard PowerShell](../scripts/demo/reset-plan.test.ps1), [selftest](../scripts/demo/selftest.ps1) | Toàn bộ bộ seed |
 | 9 | Các mock bổ sung và tái lập dữ liệu | Một phần | 5A, 5B | [Seed kịch bản](../phong-tro-backend/demo/scenarios.cjs), [kiểm chứng API](../phong-tro-backend/demo/verify.cjs). Đồng hồ toàn cục và dữ liệu lệch đối soát chưa có. | DN-METER, MP-04, TB-01, MC-01 |
 | 10 | File xác nhận ở thư mục gốc | Hoàn thành | 0, 5C | Bảng trong `confirm.md` là đầu vào phạm vi, [lịch sử thực thi](../PROGRESS.md) là kết quả kiểm chứng. | Ngoài phạm vi demo |
@@ -73,6 +73,12 @@ Danh sách dưới đây dùng tên ngắn từ [CODEX_TASK.md](../CODEX_TASK.md
 - D52 Đánh giá PostgreSQL
 - D53 File mẫu môi trường
 - D54 Báo cáo tổng kết
+- D55 Tiền nước thanh lý hồi tố
+- D56 Quyền ghi phòng legacy
+- D57 Tạo sự cố legacy
+- D58 Rà quyền ghi
+- D59 Nghiệm thu Phase 7
+- D60 Giữ MySQL
 
 ## Migration
 
@@ -91,7 +97,7 @@ Danh sách dưới đây dùng tên ngắn từ [CODEX_TASK.md](../CODEX_TASK.md
 
 ## Hạn chế đã biết
 
-[Các lỗi đã biết](known-issues.md) ghi lỗi kiểm thử, thiếu kiểm sở hữu trên đường ghi phòng legacy và rủi ro tiền nước khi thanh lý hồi tố. [Backlog](backlog.md) ghi các mục D19, D36, D37, D44, D48, cho phép chia tiền thừa qua nhiều phiếu, KT03 và hoàn tiền tự động. Các kết luận trong báo cáo dựa trên test cô lập và mã nguồn. Ảnh hưởng trên dữ liệu DEV chưa xác minh.
+[Các lỗi đã biết](known-issues.md) ghi lỗi kiểm thử còn lại và ba bản sửa Phase 7. [Rà quyền ghi](authz-sweep.md) ghi các đường thiếu kiểm quyền cần xử lý tiếp và việc cần chốt với hồ sơ khách nháp. [Backlog](backlog.md) ghi các mục D19, D36, D37, D44, D48, cho phép chia tiền thừa qua nhiều phiếu, KT03 và hoàn tiền tự động. Các kết luận dựa trên test cô lập và mã nguồn. Ảnh hưởng trên dữ liệu DEV chưa xác minh.
 
 ## Cách chạy lại kiểm chứng
 
