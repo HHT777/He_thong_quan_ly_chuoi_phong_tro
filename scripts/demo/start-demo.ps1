@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 try {
     if ($env:DEMO_RESET_ON_START -ceq 'true') {
         & (Join-Path $PSScriptRoot 'reset-demo.ps1')
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         return
     }
     Initialize-DemoConfig

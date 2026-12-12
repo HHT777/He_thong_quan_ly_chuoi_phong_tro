@@ -232,11 +232,13 @@ async function run({ now = new Date(), failAt } = {}) {
       const proofId = ledger.deterministicUuid(`payment-evidence:${proof.tenant.ma_tai_khoan}:demo-evidence-v1`);
       keepId(proofId);
       const upload = getUploadContext();
-      const submission = await evidence.submit(proof.tenant, proofBill.ma_thanh_toan, { amount: "1000000" },
-        { buffer: image, mimetype: "image/jpeg" }, "demo-evidence-v1");
-      const row = await m.GiaoDichThanhToan.findByPk(submission.payment.ma_giao_dich);
-      const storedFile = row?.getDataValue("minh_chung_url");
-      if (storedFile) createdFiles.push(upload.resolve(storedFile));
+      const input = { amount: "1000000" };
+      const file = { buffer: image, mimetype: "image/jpeg" };
+      const { digest } = evidence.validateSubmission(proofBill.ma_thanh_toan, input, file, "demo-evidence-v1");
+      const target = upload.resolve("payment-evidence", `${proofId}-${digest}`);
+      if (!upload.exists(target)) createdFiles.push(target);
+      const submission = await evidence.submit(proof.tenant, proofBill.ma_thanh_toan, input, file, "demo-evidence-v1");
+      assert.equal(submission.payment.ma_giao_dich, proofId);
       roster["MC-01"].paymentId = proofId;
 
       checkpoint("VERIFY");
