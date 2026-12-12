@@ -67,6 +67,9 @@ unique key `uq_KhachThue_soGiayTo` (`soGiayTo`),
 `maTaiKhoan` varchar(36) null,
 unique key `uq_KhachThue_maTaiKhoan` (`maTaiKhoan`),
 constraint `fk_KhachThue_maTaiKhoan` foreign key (`maTaiKhoan`) references `TaiKhoan` (`maTaiKhoan`),
+`maChuTroTao` varchar(36) null,
+key `ix_KhachThue_maChuTroTao` (`maChuTroTao`),
+constraint `fk_KhachThue_maChuTroTao` foreign key (`maChuTroTao`) references `ChuTro` (`maChuTro`),
 primary key (`maKhachThue`)
 ) engine=InnoDB default charset=utf8mb4 collate=utf8mb4_unicode_ci;
 

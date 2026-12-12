@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { randomUUID, createHash } = require("node:crypto");
+const { randomUUID, createHash, randomInt } = require("node:crypto");
 const bcrypt = require("bcryptjs");
 const db = require("../src/config/database");
 const models = require("../src/models");
@@ -55,6 +55,14 @@ function sameNotFound(denied, missing) {
   assert.deepEqual(deniedPayload, missingPayload);
 }
 
+function customerData() {
+  return {
+    ho_ten: "Customer draft",
+    so_dien_thoai: `09${randomInt(10000000, 100000000)}`,
+    cccd_giay_to: String(randomInt(100000000000, 1000000000000)),
+  };
+}
+
 test("D63 violations are scoped, write audit atomically and retain existing DTO", async () => {
   const owner = await login(integration.landlord);
   const other = await secondLandlord();
@@ -88,4 +96,67 @@ test("D63 violations are scoped, write audit atomically and retain existing DTO"
   assert.equal(await models.AuditLog.count({
     where: { action: "CONTRACT_VIOLATION_RECORDED", entity_id: stored.ma_vi_pham },
   }), 1);
+});
+
+test("D61 both management mounts enforce draft creation, storage and mutation rights", async () => {
+  const owner = await login(integration.landlord);
+  const other = await secondLandlord();
+  const legacy = await models.KhachThue.create(customerData());
+  for (const base of ["/api/khach-thue", "/api/management/khach-thue"]) {
+    const customer = customerData();
+    const created = await api(owner, "POST", base, customer);
+    assert.equal(created.response.status, 201);
+    assert.ok(!Object.hasOwn(created.body.data, "ma_chu_tro_tao"));
+    const id = created.body.data.ma_khach_thue;
+    const stored = await models.KhachThue.unscoped().findByPk(id);
+    assert.ok(stored.ma_chu_tro_tao);
+    assert.notEqual(stored.ma_chu_tro_tao, other.profile.ma_chu_tro);
+
+    const before = await unchangedSnapshot();
+    const payload = { ...customerData(), ho_ten: "Updated name" };
+    for (const method of ["PUT", "DELETE"]) {
+      const body = method === "PUT" ? payload : undefined;
+      const absent = await api(other.token, method, `${base}/${randomUUID()}`, body);
+      sameNotFound(await api(other.token, method, `${base}/${id}`, body), absent);
+      sameNotFound(await api(owner, method, `${base}/${legacy.ma_khach_thue}`, body), absent);
+    }
+    assert.deepEqual(await unchangedSnapshot(), before);
+    const updated = await api(owner, "PUT", `${base}/${id}`, payload);
+    assert.equal(updated.response.status, 200);
+    assert.equal(updated.body.data.ho_ten, payload.ho_ten);
+    assert.ok(!Object.hasOwn(updated.body.data, "ma_chu_tro_tao"));
+    assert.equal((await api(owner, "DELETE", `${base}/${id}`)).response.status, 200);
+    assert.equal(await models.KhachThue.findByPk(id), null);
+  }
+});
+
+test("D62 contracted profile writes require ownership of all contracts and retain history", async () => {
+  const owner = await login(integration.landlord);
+  const other = await secondLandlord();
+  const original = await createFreshRental(owner, "d62-original", { createAccount: false });
+  const tenantId = original.tenant.ma_khach_thue;
+  const details = customerData();
+  for (const base of ["/api/khach-thue", "/api/management/khach-thue"]) {
+    const endpoint = `${base}/${tenantId}`;
+    const missing = `${base}/${randomUUID()}`;
+    const before = await unchangedSnapshot();
+    sameNotFound(await api(other.token, "PUT", endpoint, details), await api(other.token, "PUT", missing, details));
+    sameNotFound(await api(other.token, "DELETE", endpoint), await api(other.token, "DELETE", missing));
+    assert.deepEqual(await unchangedSnapshot(), before);
+    assert.equal((await api(owner, "PUT", endpoint, details)).response.status, 200);
+    assert.equal((await api(owner, "DELETE", endpoint)).response.status, 409);
+  }
+
+  const shared = await createFreshRental(other.token, "d62-second-contract", { createAccount: false });
+  await models.HopDong.update({ ma_khach_thue: tenantId }, { where: { ma_hop_dong: shared.contract.ma_hop_dong } });
+  const before = await unchangedSnapshot();
+  for (const [token, base] of [[owner, "/api/khach-thue"], [other.token, "/api/management/khach-thue"]]) {
+    for (const method of ["PUT", "DELETE"]) {
+      const result = await api(token, method, `${base}/${tenantId}`, method === "PUT" ? details : undefined);
+      assert.equal(result.response.status, 409);
+      assert.equal(result.body.code, "CUSTOMER_SHARED");
+      assert.ok(!JSON.stringify(result.body).includes(other.profile.ma_chu_tro));
+    }
+  }
+  assert.deepEqual(await unchangedSnapshot(), before);
 });

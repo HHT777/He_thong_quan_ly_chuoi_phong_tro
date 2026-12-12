@@ -264,7 +264,7 @@ async function resolveBuildingId(resourceType, id, transaction) {
       return row ? { item: row, buildingId: row.hopDong?.phongTro?.ma_can } : null;
     }
     case "tenant": {
-      const row = await KhachThue.findByPk(id, { attributes: ["ma_khach_thue", "ma_tai_khoan"], transaction });
+      const row = await KhachThue.unscoped().findByPk(id, { attributes: ["ma_khach_thue", "ma_tai_khoan", "ma_chu_tro_tao"], transaction });
       if (!row) return null;
       const contracts = await HopDong.findAll({
         where: { ma_khach_thue: id },
@@ -319,7 +319,10 @@ async function assertOwned(user, resourceType, id, options = {}) {
     }
 
     if (resourceType === "tenant" || resourceType === "account") {
-      if (resolved.hasNoContracts) return resolved.item;
+      if (resolved.hasNoContracts) {
+        if (resolved.item.ma_chu_tro_tao != null && resolved.item.ma_chu_tro_tao !== owner.ma_chu_tro) throw notFoundError();
+        return resolved.item;
+      }
       const ownedBuildingIds = await getOwnedBuildingIds(user, transaction);
       const isOwned = resolved.buildingIds.some((bId) => ownedBuildingIds.includes(bId));
       if (!isOwned) throw notFoundError();

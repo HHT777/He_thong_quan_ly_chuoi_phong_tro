@@ -8,6 +8,7 @@ const { getOwnedBuildingIds, assertOwned, lockOwnedBuilding } = require("../serv
 const { Op } = require("sequelize");
 const { isDuplicate } = require("../services/notification.service");
 const { assertPeriodOpen } = require("../services/periodLock.service");
+const tenantProfiles = require("../services/tenantProfile.service");
 
 function notFound(message) {
   return { status: 404, message };
@@ -201,7 +202,7 @@ class ManagementController {
         .status(201)
         .json({
           success: true,
-          data: await KhachThue.create(value),
+          data: await tenantProfiles.create(req.user, value),
           message: "Tạo khách thuê thành công",
         });
     } catch (error) {
@@ -211,9 +212,8 @@ class ManagementController {
 
   async updateKhachThue(req, res, next) {
     try {
-      const item = await KhachThue.findByPk(req.params.id); const value = validated(schemas.updateTenant, req.body);
-      if (!item) throw notFound("Khách thuê không tồn tại");
-      await item.update(value);
+      const value = validated(schemas.updateTenant, req.body);
+      const item = await tenantProfiles.update(req.user, req.params.id, value);
       res.json({
         success: true,
         data: item,
@@ -226,11 +226,7 @@ class ManagementController {
 
   async deleteKhachThue(req, res, next) {
     try {
-      const item = await KhachThue.findByPk(req.params.id);
-      if (!item) throw notFound("Khách thuê không tồn tại");
-      const contractCount = await HopDong.count({ where: { ma_khach_thue: item.ma_khach_thue } });
-      if (contractCount > 0) throw { status: 409, message: "Không thể xóa khách thuê đã có lịch sử hợp đồng" };
-      await item.destroy();
+      await tenantProfiles.remove(req.user, req.params.id);
       res.json({
         success: true,
         data: null,

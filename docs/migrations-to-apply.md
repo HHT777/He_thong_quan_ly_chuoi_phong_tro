@@ -10,6 +10,7 @@
 | 030 | `030_tenant_session_cutoff.sql` | `030_tenant_session_cutoff.sql` | `TaiKhoan.phienHopLeTu` | |
 | 031 | `031_move_out_cancellation.sql` | `031_move_out_cancellation.sql` | `DeNghiHuyTraPhong` và unique đề nghị mở | |
 | 032 | `032_payment_simulator.sql` | `032_payment_simulator.sql` | `PhienThanhToan`, `SuKienWebhook`, CHECK số tiền và thời điểm xác nhận trên `GiaoDichThanhToan` | |
+| 033 | `033_customer_draft_owner.sql` | `033_customer_draft_owner.sql` | `KhachThue.maChuTroTao` nullable, chỉ mục và FK đến `ChuTro.maChuTro` | |
 
 ## Hàm chung cho PowerShell 5
 
@@ -21,9 +22,9 @@ function Apply-Migration {
         [Parameter(Mandatory = $true)][string] $Rel,
         [Parameter(Mandatory = $true)][string] $Project
     )
-    if ($Rel -cnotmatch '^(rollback/)?0(?:2[5-9]|3[0-2])_[a-z0-9_]+\.sql$' -or
+    if ($Rel -cnotmatch '^(rollback/)?0(?:2[5-9]|3[0-3])_[a-z0-9_]+\.sql$' -or
         $Project -cnotmatch '^[a-z0-9][a-z0-9_-]*$') {
-        throw 'Chọn tên migration 025–032 và project MySQL tường minh.'
+        throw 'Chọn tên migration 025–033 và project MySQL tường minh.'
     }
     $sql = (Resolve-Path -LiteralPath (Join-Path 'phong-tro-backend/migrations' $Rel)).Path
     $stem = 'qlpt-migration-' + [Guid]::NewGuid().ToString('N')
@@ -47,6 +48,18 @@ exec mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" < "$1"
         Remove-Item -LiteralPath $local -ErrorAction SilentlyContinue
     }
 }
+```
+
+## 033 — Chủ trọ tạo hồ sơ khách
+
+- Up thêm cột nullable, chỉ mục và FK. Hồ sơ có sẵn giữ NULL.
+- Down lùi cả cột, chỉ mục và FK khi mọi giá trị chủ tạo đều NULL. Khi có dữ liệu chủ tạo, giữ schema và trả trạng thái chặn rollback.
+- Sau backup và khi bạn quyết định áp dụng, dùng hàm PowerShell 5 ở trên từ repo gốc. Truyền đúng tên project bạn đã xác nhận.
+
+```powershell
+Apply-Migration -Project $project -Rel '033_customer_draft_owner.sql'
+# Dùng đường dẫn sau khi cần rollback và đã kiểm dữ liệu chủ tạo.
+# Apply-Migration -Project $project -Rel 'rollback/033_customer_draft_owner.sql'
 ```
 
 ## 029 — Chi phí nhà cung cấp và khóa kỳ

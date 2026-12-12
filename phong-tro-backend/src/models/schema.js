@@ -25,7 +25,12 @@ const KhachThue = sequelize.define("KhachThue", {
   so_dien_thoai: { type: DataTypes.STRING(15), field: "soDienThoai", allowNull: false },
   cccd_giay_to: { type: DataTypes.STRING(20), field: "soGiayTo", allowNull: false, unique: true },
   ma_tai_khoan: { ...ref("maTaiKhoan", true), unique: true },
-}, opts("KhachThue"));
+  ma_chu_tro_tao: { ...ref("maChuTroTao", true), references: { model: "ChuTro", key: "maChuTro" } },
+}, {
+  ...opts("KhachThue"),
+  indexes: [{ name: "ix_KhachThue_maChuTroTao", fields: ["maChuTroTao"] }],
+  defaultScope: { attributes: { exclude: ["ma_chu_tro_tao"] } },
+});
 const CanTro = sequelize.define("CanTro", {
   ma_can: id("maCan"), ten_can: { type: DataTypes.STRING(100), field: "tenCan", allowNull: false },
   dia_chi: { type: DataTypes.STRING(255), field: "diaChi", allowNull: false }, mo_ta: { type: DataTypes.STRING(1000), field: "moTa", allowNull: true },

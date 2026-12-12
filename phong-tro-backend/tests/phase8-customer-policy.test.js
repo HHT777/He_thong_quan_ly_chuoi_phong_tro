@@ -17,7 +17,7 @@ function useMocks(t) {
 }
 
 function response() {
-  return { status() { return this; }, json(payload) { return payload; } };
+  return { status() { return this; }, json(payload) { this.payload = payload; } };
 }
 
 function rethrow(error) {
@@ -30,11 +30,12 @@ test("D61 creating a draft binds the landlord in storage and preserves the publi
     assert.equal(values.ma_chu_tro_tao, owner.ma_chu_tro);
     return { get: () => ({ ...values }) };
   });
-  const result = await controller.createKhachThue({
+  const result = response();
+  await controller.createKhachThue({
     user, body: { ho_ten: "A tenant", cccd_giay_to: "000000123456", so_dien_thoai: "0900123456" },
-  }, response(), rethrow);
-  assert.equal(result.data.ho_ten, "A tenant");
-  assert.ok(!Object.hasOwn(result.data, "ma_chu_tro_tao"));
+  }, result, rethrow);
+  assert.equal(result.payload.data.ho_ten, "A tenant");
+  assert.ok(!Object.hasOwn(result.payload.data, "ma_chu_tro_tao"));
 });
 
 for (const [operation, method] of [["update", "updateKhachThue"], ["destroy", "deleteKhachThue"]]) {
