@@ -9,6 +9,7 @@
 | Tài khoản | `DEMO_ACCOUNT_PASSWORD`, `DEMO_JWT_SECRET` |
 | Mô phỏng | `PAYMENT_SIMULATOR_ENABLED`, `PAYMENT_WEBHOOK_SECRET`, `PAYMENT_WEBHOOK_TRUSTED_PROXY` |
 | Cổng | `DEMO_MYSQL_PORT`, `DEMO_BACKEND_PORT`, `DEMO_FRONTEND_PORT` |
+| Mạng | `DEMO_PROXY_SUBNET`, `DEMO_PROXY_DYNAMIC_RANGE`, `DEMO_PROXY_IP` |
 
 ```mermaid
 flowchart TD
@@ -32,3 +33,5 @@ docker compose --env-file .env.demo -p phongtro-demo -f docker-compose.demo.yml 
 ```
 
 Script khởi động tạo tệp `.env.demo` cục bộ nếu thiếu. Khi tạo dữ liệu mới, dùng mật khẩu tài khoản từ môi trường hoặc sinh một mật khẩu chung và hiện trong terminal của người vận hành. Các lần khởi động thường đọc lại dữ liệu đã seed. Để yêu cầu reset ngay khi gọi script khởi động, đặt `DEMO_RESET_ON_START=true` trong môi trường PowerShell. Cùng cổng kiểm tra project, database, marker và hai volume xử lý cả chế độ này.
+
+Địa chỉ nginx nằm trong subnet demo và ngoài dải cấp phát động. Khi cần đổi subnet để tránh một mạng Docker có sẵn, cấu hình đồng thời cả ba biến mạng trong bảng.

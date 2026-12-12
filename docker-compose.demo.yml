@@ -40,7 +40,7 @@ services:
       DEMO_ACCOUNT_PASSWORD: ${DEMO_ACCOUNT_PASSWORD:-}
       PAYMENT_SIMULATOR_ENABLED: ${PAYMENT_SIMULATOR_ENABLED:-true}
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?Demo webhook key missing}
-      PAYMENT_WEBHOOK_TRUSTED_PROXY: ${DEMO_PROXY_IP:-172.29.50.3}
+      PAYMENT_WEBHOOK_TRUSTED_PROXY: ${DEMO_PROXY_IP:-172.29.50.10}
       UPLOAD_DIR: /app/uploads
       TZ: Asia/Ho_Chi_Minh
       PORT: "3001"
@@ -66,13 +66,19 @@ services:
       - "127.0.0.1:${DEMO_FRONTEND_PORT:-4181}:8080"
     networks:
       demo-net:
-        ipv4_address: ${DEMO_PROXY_IP:-172.29.50.3}
+        ipv4_address: ${DEMO_PROXY_IP:-172.29.50.10}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
 networks:
   demo-net:
     ipam:
       config:
         - subnet: ${DEMO_PROXY_SUBNET:-172.29.50.0/28}
+          ip_range: ${DEMO_PROXY_DYNAMIC_RANGE:-172.29.50.0/29}
 
 volumes:
   demo-db:
