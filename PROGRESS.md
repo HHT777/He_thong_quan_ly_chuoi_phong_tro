@@ -361,3 +361,73 @@ Bảng dùng một lượt đầy đủ cho mỗi bộ, không ghép với lư�
 - Đường hủy tiền thu thủ công từ Phase 1 trả `ONLINE_PAYMENT_CANNOT_CANCEL` với giao dịch trực tuyến. Việc đảo tiền qua cổng và hoàn tiền tự động nằm trong backlog.
 
 Phase 5A hoàn tất trên nhánh riêng và chờ duyệt trước 5B.
+
+## Phase 5B — Chế độ demo và bộ kịch bản
+
+Nhánh `feat/phase-5b-demo-mode` từ `75bf139`, với D43–D50 trong `CODEX_TASK.md`. `docker-compose.yml` thường khớp nguyên blob `661b10d4b0e34027408347f0cf7b67f250abfd99`. Phần phát triển dùng project tự kiểm có tiền tố `qlpt-demo-selftest`. Các lần đối chiếu DEV chỉ đọc tên, ID, trạng thái container và tên volume qua bộ lọc.
+
+### A1–A4
+
+- A1. Đối soát SUCCESS lệch mã phiếu hiển thị cả hai mã. API yêu cầu xác nhận có chủ đích và lý do từ 10 ký tự nếu ghi thu. Tiền được ghi vào phiếu của phiên. Audit lưu lý do, mã phiếu phiên và mã phiếu webhook.
+- A2. Trước đây bộ giới hạn dùng IP socket của nginx cho mọi webhook qua proxy. Hiện nginx thay `X-Forwarded-For` bằng IP kết nối. Webhook chỉ nhận một giá trị IP hợp lệ nếu đúng IP socket đã cấu hình cho nginx. Kết nối trực tiếp dùng IP socket. Hai ca riêng kiểm giới hạn và bảo vệ bộ đếm của địa chỉ bị giả.
+- A3. `docs/integration-failures-triage.md` giữ lịch sử và phân loại đủ 19 tên lỗi Phase 5A. Bảy ca cũ đã đạt sau khi gửi phiếu fixture, truyền mã hợp đồng và ngày trả hợp lệ, làm mới cache lịch cron, truyền URL OCR giả lập và cập nhật fixture cấu hình. Mười hai ca cũ còn lại được ghi trong bảng phân loại. Ca KT-08A quyền chủ trọ đã đi qua bước cấu hình OCR và còn lệch mã lỗi 404 ở bước kiểm quyền.
+- A4. `docs/backlog.md` ghi D44, D48, D36 và D37.
+
+### Bảo vệ reset
+
+| Chốt | Ca kiểm |
+|---|---|
+| Project chính xác `phongtro-demo` | Tên khác hoặc rỗng bị từ chối. |
+| DB khớp cấu hình và kết thúc `_demo` | `phongtro_dev`, tên thiếu hậu tố và tên khác cấu hình bị từ chối. |
+| Marker `DEMO_MARKER` bằng `QLPT_DEMO_V1_COMPLETE` | Marker trống hoặc sai bị từ chối. |
+| Danh sách trắng hai volume | Volume lặp hoặc ngoài danh sách bị từ chối. Khi chạy thật, script đối chiếu nhãn project và đường gắn của container. |
+| Mô phỏng thao tác | `-WhatIf` kiểm đầy đủ rồi in kế hoạch. Unit xác nhận không gọi callback thay đổi Docker. |
+
+Guard PowerShell đạt 11/11. Một ca kiểm demo thất bại có chủ đích sau khi tạo dữ liệu công nợ đã rollback tài khoản, phiếu, giao dịch, biên nhận và audit. DB vẫn ở trạng thái chưa có marker hoàn tất.
+
+### Kịch bản và kiểm chứng
+
+Hướng dẫn cấu hình, dựng lần đầu, dừng và reset nằm trong `docs/demo-mode.md`. Bảng tài khoản, bước thao tác và mức thu chi mong đợi nằm trong `docs/demo-scenarios.md`. Bootstrap chỉ lấy phần DDL và chỉ mục từ `data2.md`; dữ liệu demo là bộ kịch bản riêng. Ghi thu và ghi công nợ dùng service sẵn có. Ngày lấy theo mốc reset, với kỳ điện nước là tháng ngay trước ngày reset.
+
+Stack `qlpt-demo-selftest` chạy ở các cổng 65163, 65164 và 65165 khi kiểm chứng cuối. Bộ API đã kiểm phiếu đủ/thiếu/thừa/quá hạn, các trạng thái MOCKPAY và replay, gợi ý điện, chặn ghi kỳ khóa, xử lý trả ngay, duyệt đề nghị hủy, quyền chỉ xem, thông báo và ảnh minh chứng. Bản chụp trước thao tác API của hai lượt seed khớp ID, số dư, trạng thái và báo cáo. Khi chèn lỗi ở nhóm MOCKPAY, seed rollback các hàng đã ghi trước đó và giữ marker hoàn tất chưa được cấp. Quét kết quả kiểm thử, audit, log container và tệp git bằng các giá trị phát sinh trong selftest, kết quả không có secret trùng.
+
+| Metadata DEV chỉ đọc | Trước và sau selftest |
+|---|---|
+| Container frontend | `72bbe8c4db28 phongtro-frontend-1 running` |
+| Container backend | `e15a4636aa76 phongtro-backend-1 running` |
+| Container MySQL | `ef71a5e34c02 phongtro-mysql-1 running` |
+| Volume | `phongtro_mysql-data`, `phongtro_uploads` |
+
+### Lệnh Docker đã dùng
+
+| Lệnh | Mục tiêu |
+|---|---|
+| `docker ps -a` và `docker volume ls` với bộ lọc tên/nhãn | Lấy metadata trước/sau của DEV, kiểm tên còn trống cho selftest. |
+| `docker network ls` với nhãn project | Kiểm mạng tự kiểm trước khi dựng. |
+| `docker compose --project-directory … --env-file … -p qlpt-demo-selftest -f … config --quiet` | Kiểm file tự kiểm đã đổi tên project và volume. Tệp truyền cho Compose được tạo rỗng, thông tin xác thực chỉ nằm trong môi trường tiến trình. |
+| Cùng tiền tố Compose với `build demo-api demo-web`, `up -d --wait demo-mysql`, `up -d --wait`, `down` | Dựng image, khởi động, dừng và loại container/mạng của project tự kiểm. |
+| Cùng tiền tố Compose với `run --rm --no-deps demo-api node demo/verify.cjs interrupted` | Tạo container một lần để chèn lỗi và kiểm rollback. |
+| Cùng tiền tố Compose với `exec -T demo-api node demo/verify.cjs snapshot`, `exec -T demo-api node demo/verify.cjs api`, `exec -T demo-api node demo/marker.cjs` và `logs --no-color` | Chụp kết quả, gọi API qua nginx, đọc marker và kiểm log trong bộ nhớ. Khi chẩn đoán, lọc log service demo-api để lấy tên giai đoạn và mã lỗi. |
+| `docker volume inspect` rồi `docker volume rm` với 2 tên tường minh, `docker image rm` với 2 tag tường minh | Xác minh nhãn và dọn hai volume `qlpt-demo-selftest-mysql-data`, `qlpt-demo-selftest-uploads` cùng các image `qlpt-demo-selftest-demo-api:latest`, `qlpt-demo-selftest-demo-web:latest`. |
+| `docker run -d --rm --name …`, `docker exec … mysqladmin ping`, `docker run --rm --name …`, `docker stop …` sau khi đối chiếu nhãn | Chạy integration trên DB `phongtro_test`, cổng 3307 nội bộ. Hai lượt dùng cặp tên `qlpt-demo-selftest-integration-db`, `qlpt-demo-selftest-integration-runner` và cặp `qlpt-demo-selftest-release-db`, `qlpt-demo-selftest-release-runner`, đều gắn nhãn `qlpt.scope=qlpt-demo-selftest-integration`. |
+| `docker ps -a`, `docker volume ls`, `docker network ls` với bộ lọc tiền tố `qlpt-demo-selftest` | Xác nhận danh sách trống sau khi dọn. |
+
+Log tự kiểm cuối là `tmp/phase5b-selftest-release.log`. Không phát sinh migration mới.
+
+### Kiểm thử toàn bộ
+
+| Bộ kiểm | Baseline 5A | Phase 5B |
+|---|---|---|
+| Integration MySQL | 133/152, 19 lỗi cũ | 141/153 qua 61 file. Ca D43 mới đạt, bảy ca cũ chuyển sang đạt và còn 12 lỗi cũ. |
+| Backend unit trực tiếp | 311/317, 6 lỗi cũ | 319/325, cùng 6 tên lỗi. |
+| Frontend | 205/206, bỏ qua 1 | 206/207, bỏ qua 1. |
+| Vite build | Đạt, 124 module | Đạt, 124 module. |
+
+Mỗi dòng dùng kết quả một lượt đầy đủ. Log là `tmp/phase5b-integration-release.log`, `tmp/phase5b-unit-final.log`, `tmp/phase5b-frontend.log` và `tmp/phase5b-build.log`. Lượt chẩn đoán phát hiện thao tác ghi thu trên phiên đã hoàn tất có thể trả 422 trước mã 409 cũ. Bản sửa kiểm trạng thái phiên trước khi hỏi xác nhận lệch mã. Hai ca đối soát cũ và D43 đều đạt trong file MOCKPAY với 14/14 ca. Bất biến cũ `incidentBranches=2` xuất hiện ở file quyết toán như Phase 5A.
+
+### Quyết định triển khai và điểm cần xác nhận
+
+- `.env.demo.example` được tạo trong working tree với tên biến và giá trị trống theo quy tắc giữ `.env*` ngoài lịch sử git. Script PowerShell tạo cấu hình demo thực tế khi khởi chạy.
+- Kịch bản phiếu lệch đối soát được bỏ qua vì để tạo nó phải đi ngoài đường ghi tiền chuẩn. Demo vẫn có thông báo trỏ tới giao dịch đã hủy. D44 và đồng hồ giả lập toàn cục D48 nằm trong backlog.
+- Nếu xử lý tiếp KT-08A, cần xác nhận hợp đồng phản hồi 404 cho trường hợp đối chiếu phòng ngoài phạm vi với phòng thiếu hợp đồng.
+- Phase 5B hoàn tất trên nhánh riêng. Chờ quyết định về Phase 6 PostgreSQL.

@@ -136,3 +136,16 @@ Baseline 133/152 đạt và 19 ca lỗi. Phân loại theo lỗi đầu tiên qu
 | UC-08/17/18/19/25 vận hành | Yêu cầu đầu trong luồng cũ nhận 409. | Cần đối chiếu seed với điều kiện nghiệp vụ. |
 | FR-200 danh mục công khai | Fixture cố định 14 mục, danh mục có 16 mục. | Đối chiếu toàn bộ tập khóa với catalog và giữ ca chống lộ cấu hình. |
 | FR-200 ghi cấu hình | Fixture dùng số cho boolean và thiếu đầu vào danh sách căn. | Fixture dùng giá trị theo kiểu và căn chủ trọ sở hữu. |
+
+## Kết quả Phase 5B
+
+Lượt cuối đạt 141/153 trên 61 file. Bảy ca cũ chuyển sang đạt sau khi cập nhật fixture hoặc môi trường chạy. Mười hai ca còn lỗi đều có trong baseline.
+
+| Đã đạt | Thay đổi |
+|---|---|
+| FR-073/079/164 và Phase 1 quyền tài chính khác chủ trọ | Phát hành phiếu trước khi xác nhận hoặc ghi thu. Fixture trả phòng truyền mã hợp đồng và ngày Việt Nam theo định dạng API. |
+| FR-151 lập phiếu tự động | Xóa cache cấu hình trong tiến trình test sau khi API đổi lịch, trước khi gọi service cron. |
+| KT-07 ảnh chỉ số và KT-08A multipart | Runner truyền địa chỉ stub OCR loopback của từng file. |
+| Hai ca FR-200 | Đối chiếu tập khóa với catalog, tạo dữ liệu theo kiểu boolean và mảng ID căn có quyền. |
+
+KT-08A quyền chủ trọ cũng đã kết nối stub riêng. Ca này đi đến assertion so sánh lỗi 404, nhận `RESOURCE_NOT_FOUND` ở một nhánh và `ACTIVE_CONTRACT_NOT_FOUND` ở nhánh đối chiếu. Kỳ vọng kiểm quyền giữ nguyên để xác nhận chính sách phản hồi ở đợt sau. Mười một ca còn lại giữ nguyên phân loại trong bảng trên. Bất biến `incidentBranches=2` ở file quyết toán cũ tiếp tục xuất hiện như Phase 5A.

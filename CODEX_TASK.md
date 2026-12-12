@@ -236,11 +236,12 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] Nhật ký đối soát webhook với xử lý đến trễ và gửi lặp
 - [x] **Test** webhook lặp, sai chữ ký, ghi thu đúng và rollback
 
-### Phase 5B — Demo reset và kịch bản demo (P2)
-- [ ] Compose profile demo + cờ reset an toàn (kiểm tra đúng DB/volume demo)
-- [ ] Reset cả DB và `uploads`; seed theo phiên bản, ID ổn định, ngày giả lập
-- [ ] Bộ kịch bản demo + kết quả báo cáo kỳ vọng
-- [ ] **Test** cấu hình thường **không** reset dữ liệu
+### Phase 5B — Demo reset và kịch bản demo (P2) [x]
+
+- [x] Compose demo độc lập và cờ reset có kiểm tra project, DB, marker, volume.
+- [x] Reset DB và `uploads`. Seed theo phiên bản với ID ổn định và ngày tương đối.
+- [x] Bộ kịch bản demo và kết quả báo cáo kỳ vọng.
+- [x] Kiểm chứng cấu hình Compose thường giữ dữ liệu và hai lần seed tự kiểm khớp nhau.
 
 ### Phase 6 — PostgreSQL (P2, chỉ làm khi các phase trên ổn định)
 
