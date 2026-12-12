@@ -39,6 +39,7 @@ const simulatorRoutes = new Map([
   ["GET /status", "tenant"],
   ["POST /bills/:id/sessions", "tenant"],
   ["GET /sessions/:id", "tenant"],
+  ["POST /sessions/:id/events", "tenant"],
 ]);
 const phase1 = [
   "hopDong.routes.js POST /", "hopDong.routes.js GET /:id", "hopDong.routes.js PUT /:id",

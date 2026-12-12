@@ -3,6 +3,7 @@ const auth = require("../middleware/auth");
 const authorize = require("../middleware/authorize");
 const sessions = require("../services/paymentSession.service");
 const webhook = require("../services/paymentWebhook.service");
+const mockpay = require("../services/mockpay.service");
 
 const router = express.Router();
 const tenant = authorize("KHACH_THUE");
@@ -52,6 +53,13 @@ router.post("/bills/:id/sessions", tenant, async (req, res, next) => {
 });
 router.get("/sessions/:id", tenant, async (req, res, next) => {
   try { res.apiSuccess(sessions.dto(await sessions.getTenantSession(req.user, req.params.id))); } catch (error) { next(error); }
+});
+router.post("/sessions/:id/events", tenant, async (req, res, next) => {
+  try { res.apiSuccess(await mockpay.simulate(req.user, req.params.id, req.body?.action)); }
+  catch (error) {
+    if (error.code === "PAYMENT_WEBHOOK_UNAVAILABLE") return res.apiError(error.status, error.code, error.message);
+    next(error);
+  }
 });
 
 module.exports = router;
