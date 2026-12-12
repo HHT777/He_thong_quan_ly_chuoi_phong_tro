@@ -30,7 +30,7 @@ async function buildSnapshot(bill, amount, transaction) {
   const totals = billTotals(lines, bill.tong_phai_tra);
   const previous = await KhoanThu.findAll({
     where: { trang_thai_ghi_nhan: "HIEU_LUC" },
-    include: [{ model: GiaoDichThanhToan, as: "giaoDich", required: true, where: { ma_thanh_toan: bill.ma_thanh_toan, nguon_thanh_toan: "THU_TIEN" } }],
+    include: [{ model: GiaoDichThanhToan, as: "giaoDich", required: true, where: { ma_thanh_toan: bill.ma_thanh_toan, nguon_thanh_toan: ["THU_TIEN", "CONG_THANH_TOAN"] } }],
     transaction,
   });
   return calculateSnapshot({

@@ -340,3 +340,4 @@ Các route dùng tiền tố `/api/v1/payment-simulator`. Chúng chỉ được 
 | paymentSimulator.routes.js | GET | /status | Khách thuê, gồm D12 |
 | paymentSimulator.routes.js | POST | /bills/:id/sessions | Khách thuê sở hữu phiếu đủ điều kiện |
 | paymentSimulator.routes.js | GET | /sessions/:id | Khách thuê sở hữu phiên và phiếu đủ điều kiện |
+| paymentSimulator.routes.js | POST | /webhook | Công khai, xác thực HMAC trên raw body trước khi xử lý |

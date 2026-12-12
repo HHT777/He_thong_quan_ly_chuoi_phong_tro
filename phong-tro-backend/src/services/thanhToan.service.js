@@ -135,7 +135,10 @@ class ThanhToanService {
       amount: Number(row.total_amount),
       count: Number(row.count),
     }]));
-    const cash = bySource.THU_TIEN || { amount: 0, count: 0 };
+    const cash = {
+      amount: (bySource.THU_TIEN?.amount || 0) + (bySource.CONG_THANH_TOAN?.amount || 0),
+      count: (bySource.THU_TIEN?.count || 0) + (bySource.CONG_THANH_TOAN?.count || 0),
+    };
     const deposit = bySource.KHAU_TRU_COC || { amount: 0, count: 0 };
     return {
       total_amount: cash.amount + deposit.amount,

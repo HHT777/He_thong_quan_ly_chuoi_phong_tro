@@ -43,7 +43,7 @@ async function list(user, query) {
     LEFT JOIN TienThuaThanhToan e ON e.maGiaoDichNguon = p.maGiaoDich
     LEFT JOIN (
       SELECT maThanhToan,
-        SUM(CASE WHEN nguonThanhToan='THU_TIEN' THEN soTien ELSE 0 END) AS cash,
+        SUM(CASE WHEN nguonThanhToan IN ('THU_TIEN','CONG_THANH_TOAN') THEN soTien ELSE 0 END) AS cash,
         SUM(CASE WHEN nguonThanhToan='KHAU_TRU_COC' THEN soTien ELSE 0 END) AS deposit
       FROM GiaoDichThanhToan WHERE trangThaiXacNhan='DA_XAC_NHAN' GROUP BY maThanhToan
     ) s ON s.maThanhToan = b.maThanhToan

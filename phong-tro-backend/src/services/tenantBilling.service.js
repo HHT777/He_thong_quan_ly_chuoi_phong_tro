@@ -52,7 +52,7 @@ async function debtViews(rows, user, now) {
     && isVisible(bill) && periodKey(bill) <= currentKey(context)).map((bill) => billView(bill, context));
 }
 const sum = (rows, key) => roundedMoney(rows.reduce((total, row) => total + Number(row[key] ?? 0), 0));
-const cashPayment = (payment) => payment.trang_thai_xac_nhan === "DA_XAC_NHAN" && payment.nguon_thanh_toan === "THU_TIEN";
+const cashPayment = (payment) => payment.trang_thai_xac_nhan === "DA_XAC_NHAN" && ["THU_TIEN", "CONG_THANH_TOAN"].includes(payment.nguon_thanh_toan);
 const depositPayment = (payment) => payment.trang_thai_xac_nhan === "DA_XAC_NHAN" && payment.nguon_thanh_toan === "KHAU_TRU_COC";
 async function getSummary(user, { now = new Date() } = {}) {
   const scope = tenantScope(user);

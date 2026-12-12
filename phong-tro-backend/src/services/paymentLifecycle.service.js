@@ -13,14 +13,14 @@ const ownerUser = (actorId) => ({ vai_tro: "CHU_TRO", ma_tai_khoan: actorId });
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
 function deterministicUuid(value) { const hex = crypto.createHash("sha256").update(value).digest("hex").slice(0, 32).split(""); hex[12] = "4"; hex[16] = ((parseInt(hex[16], 16) & 3) | 8).toString(16); return `${hex.slice(0, 8).join("")}-${hex.slice(8, 12).join("")}-${hex.slice(12, 16).join("")}-${hex.slice(16, 20).join("")}-${hex.slice(20).join("")}`; }
 
-async function recordConfirmedCash({ bill, amount, payment, paymentId, buildingId, recordedAt, note, replacesPaymentId }, transaction) {
+async function recordConfirmedCash({ bill, amount, payment, paymentId, buildingId, recordedAt, note, replacesPaymentId, source = "THU_TIEN" }, transaction) {
   const receiptDate = businessDate(recordedAt);
-  if (amount > 0) await assertPeriodOpen(buildingId, receiptDate, transaction);
+  if (amount > 0 || source === "CONG_THANH_TOAN") await assertPeriodOpen(buildingId, receiptDate, transaction);
   const values = { so_tien: amount, trang_thai_xac_nhan: "DA_XAC_NHAN", thoi_diem_xac_nhan: new Date() };
   if (payment) await payment.update(values, { transaction });
   else payment = await GiaoDichThanhToan.create({
     ...values, ma_giao_dich: paymentId, ma_thanh_toan: bill.ma_thanh_toan,
-    thoi_diem_ghi_nhan: recordedAt, nguon_thanh_toan: "THU_TIEN",
+    thoi_diem_ghi_nhan: recordedAt, nguon_thanh_toan: source,
     ...(replacesPaymentId ? { ma_giao_dich_goc: replacesPaymentId } : {}),
   }, { transaction });
   if (amount > 0) await KhoanThu.create({
@@ -207,6 +207,7 @@ async function cancel(paymentId, reason, actorId) {
   if (reason.length > 1000) throw fail(422, "Lý do hủy tối đa 1000 ký tự", "INVALID_PAYMENT_CANCEL_REASON");
   return sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED }, async (transaction) => {
     const { payment } = await lockPaymentForOwner(paymentId, actorId, transaction);
+    if (payment.nguon_thanh_toan === "CONG_THANH_TOAN") throw fail(409, "Đối soát giao dịch trực tuyến trước khi điều chỉnh.", "ONLINE_PAYMENT_CANNOT_CANCEL");
     if (payment.nguon_thanh_toan !== "THU_TIEN") throw fail(409, "Không được hủy khoản khấu trừ cọc", "DEPOSIT_OFFSET_CANNOT_CANCEL");
     if (payment.trang_thai_xac_nhan === "DA_HUY") throw fail(409, "Lần thu đã bị hủy", "PAYMENT_ALREADY_CANCELLED");
     if (payment.trang_thai_xac_nhan !== "DA_XAC_NHAN") throw fail(409, "Chỉ được hủy lần thu đã xác nhận", "PAYMENT_NOT_CONFIRMED");

@@ -35,6 +35,7 @@ const phase4Routes = new Map([
   ["mvp.routes.js PATCH /move-outs/cancellation-proposals/:id", "landlord"],
 ]);
 const simulatorRoutes = new Map([
+  ["POST /webhook", "webhookAvailable"],
   ["GET /status", "tenant"],
   ["POST /bills/:id/sessions", "tenant"],
   ["GET /sessions/:id", "tenant"],
@@ -89,6 +90,8 @@ test("MOCKPAY routes are documented, scoped and mounted only behind the feature 
     .map(([, method, route]) => `${method.toUpperCase()} ${route}`);
   assert.deepEqual(routes.sort(), [...simulatorRoutes.keys()].sort());
   assert.match(app, /if \(require\("\.\/config\/paymentSimulator"\)\.enabled\(\)\)/);
+  assert.ok(source.indexOf('router.post("/webhook"') < source.indexOf("router.use(express.json"));
+  assert.ok(app.indexOf("app.use(simulatorPrefix") < app.indexOf("app.use(express.json"));
   for (const [signature, middleware] of simulatorRoutes) {
     const [method, route] = signature.split(" ");
     assert.ok(source.includes(`router.${method.toLowerCase()}("${route}", ${middleware},`), signature);
