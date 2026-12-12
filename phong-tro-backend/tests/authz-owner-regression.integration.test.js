@@ -51,6 +51,9 @@ test("FR-073/079/164 owning landlord can confirm evidence and discount own bill"
   const bill = await request("/api/khoan-phai-thu", { method: "POST", headers: headers(owner),
     body: JSON.stringify({ ma_hop_dong: rental.contract.ma_hop_dong, ky: "2027-03", tien_phong: 2000000, tong_phai_thanh_toan: 2000000 }) });
   assert.equal(bill.response.status, 201, JSON.stringify(bill.body));
+  const sent = await request("/api/v1/bills/send", { method: "POST", headers: headers(owner),
+    body: JSON.stringify({ billIds: [bill.body.data.ma_thanh_toan] }) });
+  assert.equal(sent.response.status, 200, JSON.stringify(sent.body));
   const payment = await GiaoDichThanhToan.create({ ma_thanh_toan: bill.body.data.ma_thanh_toan,
     so_tien: 100000, thoi_diem_ghi_nhan: new Date(), trang_thai_xac_nhan: "CHO_XAC_NHAN", nguon_thanh_toan: "THU_TIEN" });
   const confirmed = await request(`/api/khoan-phai-thu/payment/${payment.ma_giao_dich}/confirm`, {

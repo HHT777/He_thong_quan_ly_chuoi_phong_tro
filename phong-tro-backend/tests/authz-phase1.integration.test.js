@@ -67,6 +67,9 @@ test("PHASE 1 AUTHZ: Landlord A cannot read or modify Landlord B finance/contrac
   });
   assert.equal(billBRes.response.status, 201, JSON.stringify(billBRes.body));
   const billB = billBRes.body.data;
+  const sent = await request("/api/v1/bills/send", { method: "POST", headers: headers(landlordB),
+    body: JSON.stringify({ billIds: [billB.ma_thanh_toan] }) });
+  assert.equal(sent.response.status, 200, JSON.stringify(sent.body));
 
   const payBRes = await request("/api/khoan-phai-thu/payment/create", {
     method: "POST", headers: headers(landlordB, { "Idempotency-Key": `pay-b-${Date.now()}` }),

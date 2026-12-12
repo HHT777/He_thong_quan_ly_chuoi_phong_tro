@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { AuditLog, CauHinhHeThong, ThanhToan } = require("../src/models");
 const config = require("../src/services/systemConfig.service");
-const { integration, request, headers, login } = require("./helpers/integration-api");
+const { integration, request, headers, login, createBaseRental } = require("./helpers/integration-api");
 
 test("FR-200 lists only public settings and rejects tenant or unauthenticated access", async () => {
   const landlord = await login(integration.landlord);
@@ -10,13 +10,13 @@ test("FR-200 lists only public settings and rejects tenant or unauthenticated ac
   const listed = await request("/api/v1/system-config", { headers: headers(landlord) });
   assert.equal(listed.response.status, 200, JSON.stringify(listed.body));
   const rows = listed.body.data;
-  assert.equal(rows.length, 14);
+  assert.equal(rows.length, Object.keys(config.CONFIG_CATALOG).length);
   assert.deepEqual(new Set(rows.map((row) => row.key)), new Set(Object.keys(config.CONFIG_CATALOG)));
   for (const row of rows) {
     assert.equal(row.khoa, row.key);
-    assert.equal(row.gia_tri, row.value);
+    assert.deepEqual(row.gia_tri, row.value);
     assert.ok(row.description && row.group && row.type && row.domain);
-    assert.equal(row.defaultValue, config.CONFIG_CATALOG[row.key].defaultValue);
+    assert.deepEqual(row.defaultValue, config.CONFIG_CATALOG[row.key].defaultValue);
   }
   assert.equal(rows.some((row) => row.key === "contractStatusJobCron"), false);
   assert.equal(rows.some((row) => /JWT|DB_|PATH|SECRET/i.test(row.key)), false);
@@ -31,11 +31,13 @@ test("FR-200 lists only public settings and rejects tenant or unauthenticated ac
 
 test("FR-200 every setting validates, applies without restart, resets and audits exactly once", async () => {
   const landlord = await login(integration.landlord);
+  const { building } = await createBaseRental(landlord, "FR-200 lịch lập phiếu");
   const oldBill = await ThanhToan.findOne({ order: [["ma_thanh_toan", "ASC"]] });
   const oldAmount = oldBill ? String(oldBill.tong_phai_tra) : null;
   for (const [key, entry] of Object.entries(config.CONFIG_CATALOG)) {
-    const value = entry.type === "timezone" ? "Asia/Saigon" : entry.defaultValue === entry.max ? entry.min : entry.defaultValue + 1;
-    const invalidValue = entry.type === "timezone" ? "UTC" : entry.max + 1;
+    const value = entry.type === "buildingIds" ? [building.ma_can] : entry.type === "boolean" ? !entry.defaultValue
+      : entry.type === "timezone" ? "Asia/Saigon" : entry.defaultValue === entry.max ? entry.min : entry.defaultValue + 1;
+    const invalidValue = ["boolean", "buildingIds"].includes(entry.type) ? 1 : entry.type === "timezone" ? "UTC" : entry.max + 1;
     const path = `/api/v1/system-config/${encodeURIComponent(key)}`;
     const invalid = await request(path, { method: "PUT", headers: headers(landlord), body: JSON.stringify({ value: invalidValue }) });
     assert.equal(invalid.response.status, 400, `${key}: ${JSON.stringify(invalid.body)}`);
@@ -49,10 +51,10 @@ test("FR-200 every setting validates, applies without restart, resets and audits
     const changed = await request(path, { method: "PUT", headers: headers(landlord), body: JSON.stringify({ value }) });
     assert.equal(changed.response.status, 200, `${key}: ${JSON.stringify(changed.body)}`);
     config.invalidateSystemConfigCache();
-    assert.equal((await config.getPersistedSystemConfig())[key], value, key);
+    assert.deepEqual((await config.getPersistedSystemConfig())[key], value, key);
     const current = await request("/api/v1/system-config", { headers: headers(landlord) });
     const row = current.body.data.find((item) => item.key === key);
-    assert.equal(row.value, value, key);
+    assert.deepEqual(row.value, value, key);
     assert.ok(row.updatedAt && row.updatedBy?.username, key);
     assert.equal(await AuditLog.count({ where: { entity_type: "CauHinhHeThong", action: "SYSTEM_CONFIG_UPDATED" } }), auditBefore + 1, key);
     const audit = await AuditLog.findOne({ where: { entity_type: "CauHinhHeThong", action: "SYSTEM_CONFIG_UPDATED" }, order: [["id", "DESC"]] });
@@ -63,7 +65,7 @@ test("FR-200 every setting validates, applies without restart, resets and audits
     const restored = await request(`${path}/reset`, { method: "POST", headers: headers(landlord) });
     assert.equal(restored.response.status, 200, `${key}: ${JSON.stringify(restored.body)}`);
     config.invalidateSystemConfigCache();
-    assert.equal((await config.getPersistedSystemConfig())[key], entry.defaultValue, key);
+    assert.deepEqual((await config.getPersistedSystemConfig())[key], entry.defaultValue, key);
     assert.equal(await AuditLog.count({ where: { entity_type: "CauHinhHeThong", action: "SYSTEM_CONFIG_RESET" } }), resetBefore + 1, key);
     const resetAudit = await AuditLog.findOne({ where: { entity_type: "CauHinhHeThong", action: "SYSTEM_CONFIG_RESET" }, order: [["id", "DESC"]] });
     assert.deepEqual(resetAudit.before_json, { key, value });
