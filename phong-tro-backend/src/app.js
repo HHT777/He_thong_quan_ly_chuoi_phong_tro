@@ -23,9 +23,17 @@ app.locals.schemaReady = false;
 // Middleware
 app.use(cors());
 app.use(morgan("combined"));
+app.use(installApiResponse);
+const simulatorPrefix = "/api/v1/payment-simulator";
+if (require("./config/paymentSimulator").enabled()) {
+  app.use(simulatorPrefix, (req, res, next) => {
+    if (!app.locals.schemaReady) return res.apiError(503, "DB_SCHEMA_OUTDATED", "Cơ sở dữ liệu chưa được nâng cấp");
+    next();
+  }, require("./routes/paymentSimulator.routes"));
+}
+app.use(simulatorPrefix, (_req, res) => res.apiError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy endpoint này"));
 app.use(express.json());
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
-app.use(installApiResponse);
 
 // Health check
 app.get("/health", (req, res) => {

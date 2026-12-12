@@ -46,6 +46,9 @@ async function scheduled(name, hourKey, work, now = new Date()) {
 }
 
 const initCronJobs = () => {
+  if (require("../config/paymentSimulator").enabled()) cron.schedule("* * * * *", () => {
+    require("../services/paymentSession.service").expireDue().catch(() => console.error("[CRON] Payment session expiry failed"));
+  });
   cron.schedule("25 * * * *", () => require("../services/accountLockTask.service").remind().catch((error) => console.error("[CRON] Account lock reminder failed:", error)));
   cron.schedule("20 * * * *", () => require("../services/paymentReconciliation.service").remindStalePayments().catch((error) => console.error("[CRON] Payment reminder failed:", error)));
   cron.schedule("0 * * * *", () => scheduled("contracts", "contractJobHour", updateContractStates).catch((error) => console.error("[CRON] Contract status job failed:", error)));

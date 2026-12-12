@@ -330,3 +330,13 @@ Guard xác thực kiểm tra trạng thái theo dữ liệu hiện tại trong M
 | Thông báo | GET /api/thong-bao, /api/v1/notifications, /api/v1/notifications/unread-count. PATCH /api/v1/notifications/read, /api/v1/notifications/read-all, /api/v1/notifications/:id/read |
 
 Ba route auth công khai dùng cho đăng nhập, khôi phục quyền truy cập và đăng ký. Chúng không dùng phiên thu hẹp để truy cập tài nguyên của khách khác. Route NCC/khóa kỳ mới yêu cầu CHU_TRO ở lớp route và kiểm tra căn trước khi đọc/ghi. Các ca A2 kiểm tra DTO hồ sơ của chính khách, hồ sơ của khách khác bị loại, nợ sau thanh lý và ảnh minh chứng, phiếu thường bị chặn, yêu cầu/sự cố bị chặn và phiên có hợp đồng khác vẫn dùng được. Chưa thấy route tài nguyên bị lọt qua guard.
+
+## Phase 5A — MOCKPAY
+
+Các route dùng tiền tố `/api/v1/payment-simulator`. Chúng chỉ được gắn khi `PAYMENT_SIMULATOR_ENABLED=true` và `NODE_ENV` khác `production`. Khi tắt, toàn bộ tiền tố trả 404. D12 cho phép khách ở chế độ chỉ xem mở và xem phiên dành cho phiếu nợ sau thanh lý của chính mình.
+
+| Tệp | Phương thức | Đường dẫn | Quyền |
+| --- | --- | --- | --- |
+| paymentSimulator.routes.js | GET | /status | Khách thuê, gồm D12 |
+| paymentSimulator.routes.js | POST | /bills/:id/sessions | Khách thuê sở hữu phiếu đủ điều kiện |
+| paymentSimulator.routes.js | GET | /sessions/:id | Khách thuê sở hữu phiên và phiếu đủ điều kiện |
