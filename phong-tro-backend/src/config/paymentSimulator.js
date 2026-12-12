@@ -1,3 +1,10 @@
+const { isIP } = require("node:net");
+
+const normalizeIp = (ip = "") => ip.startsWith("::ffff:") && isIP(ip.slice(7)) === 4 ? ip.slice(7) : ip;
+function trustedProxy(env = process.env) {
+  const ip = normalizeIp(env.PAYMENT_WEBHOOK_TRUSTED_PROXY?.trim());
+  return isIP(ip) ? ip : "";
+}
 const enabled = (env = process.env) => env.PAYMENT_SIMULATOR_ENABLED === "true" && env.NODE_ENV !== "production";
 function positiveInteger(input, fallback) {
   const value = Number(input);
@@ -7,4 +14,4 @@ const sessionTtl = (env = process.env) => positiveInteger(env.PAYMENT_SESSION_TT
 const tolerance = (env = process.env) => positiveInteger(env.PAYMENT_WEBHOOK_TOLERANCE_SECONDS, 300);
 const secret = (env = process.env) => env.PAYMENT_WEBHOOK_SECRET?.trim() ? env.PAYMENT_WEBHOOK_SECRET : "";
 
-module.exports = { enabled, sessionTtl, tolerance, secret };
+module.exports = { enabled, sessionTtl, tolerance, secret, trustedProxy, normalizeIp };

@@ -28,6 +28,8 @@ Webhook POST `/api/v1/payment-simulator/webhook`. Header `X-Mockpay-Timestamp` l
 
 Webhook chấp nhận JSON tối đa 8 KiB ở dạng gốc, giới hạn 60 yêu cầu mỗi phút cho một IP kết nối trong từng tiến trình. Bật MOCKPAY cần migration 032. Kiểm tra schema khi khởi động cô lập cổng và job hết hạn khỏi các luồng đang chạy.
 
+Trước Phase 5B, backend sau nginx lấy IP socket của nginx cho mọi lượt gửi qua proxy. Phase 5B cho phép IP socket chính xác của nginx qua `PAYMENT_WEBHOOK_TRUSTED_PROXY`. Nginx thay toàn bộ `X-Forwarded-For` bằng `$remote_addr`. Bộ giới hạn chỉ sử dụng đúng một IP hợp lệ từ header khi socket đến từ IP đã cấu hình. Kết nối trực tiếp, thiếu cấu hình hoặc header dạng chuỗi nhiều proxy dùng IP socket. Quy tắc này nằm riêng trong webhook.
+
 | Biến | Giá trị và phạm vi |
 |---|---|
 | PAYMENT_SIMULATOR_ENABLED | Chỉ `true` và NODE_ENV khác production mới mount route. |

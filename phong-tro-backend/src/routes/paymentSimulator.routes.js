@@ -4,27 +4,11 @@ const authorize = require("../middleware/authorize");
 const sessions = require("../services/paymentSession.service");
 const webhook = require("../services/paymentWebhook.service");
 const mockpay = require("../services/mockpay.service");
+const { paymentWebhookLimit } = require("../middleware/paymentWebhookLimit");
 
 const router = express.Router();
 const tenant = authorize("KHACH_THUE");
 const landlord = authorize("CHU_TRO");
-const requestsByIp = new Map();
-let currentMinute;
-
-function webhookLimit(req, res, next) {
-  const minute = Math.floor(Date.now() / 60000);
-  if (minute !== currentMinute) {
-    requestsByIp.clear();
-    currentMinute = minute;
-  }
-  const count = requestsByIp.get(req.ip) || 0;
-  if (count >= 60 || (!count && requestsByIp.size >= 1024)) {
-    res.set("Retry-After", String(60 - Math.floor(Date.now() / 1000) % 60));
-    return res.apiError(429, "WEBHOOK_RATE_LIMIT", "Đã vượt giới hạn gửi webhook.");
-  }
-  requestsByIp.set(req.ip, count + 1);
-  next();
-}
 
 function webhookAvailable(_req, res, next) {
   try {
@@ -36,7 +20,7 @@ function webhookAvailable(_req, res, next) {
   }
 }
 
-router.post("/webhook", webhookAvailable, webhookLimit, express.raw({ type: "application/json", limit: "8kb", inflate: false }),
+router.post("/webhook", webhookAvailable, paymentWebhookLimit(), express.raw({ type: "application/json", limit: "8kb", inflate: false }),
   async (req, res, next) => {
     try {
       const result = await webhook.verifyAndProcess(req.body, {
