@@ -549,3 +549,12 @@ Tên dùng riêng gồm `qlpt-demo-selftest-phase7-mysql` (DB), `qlpt-demo-selft
 - Chốt hồ sơ khách chưa có hợp đồng thuộc riêng người tạo, một căn hay dùng chung. Xác định quyền sửa danh tính của khách có nhiều hợp đồng thuộc nhiều chủ trọ. Hai quy tắc này quyết định cách sửa quyền khách legacy và cách xử lý tài khoản legacy thiếu hợp đồng.
 - Duyệt thứ tự xử lý các phát hiện còn lại trong [authz-sweep.md](docs/authz-sweep.md), ưu tiên ghi vi phạm hợp đồng và chỉnh sửa khách legacy.
 - Quyết định kỹ thuật của lượt này là giữ lỗi validation 400 khi truyền `ma_can` vào PUT phòng legacy và giữ ngày rời đã ghi. Người vào sau ngày kiểm tra chốt ngày rời tại ngày xử lý theo giới hạn đã mô tả. Phase 6B đã đóng theo D60.
+## Phase 8 — Đóng các phát hiện phân quyền ghi
+
+Nhánh `feat/phase-8-authz-closure` từ `1aa59d7`. A0 (commit `c11a43c`) chỉnh D59 đúng quyết định duyệt và thêm D61–D67. D60 tiếp tục đóng 6B.
+
+### A1 · Phạm vi bằng chứng D56 trên mã cũ
+
+Tạo bản sao tạm chỉ gồm mã, test và seed đã theo dõi tại `fcd8d2c` bằng `git archive`. Chạy bộ HTTP `room-owner` nguyên gốc của commit này trên MySQL test, đạt 1/1. GET ngoài phạm vi và GET đối tượng không tồn tại đều 404, GET đúng quyền 200. Điểm kiểm sở hữu đường đọc nằm trong `getPhongById` và `getPhongList`.
+
+Ở mã cũ, kiểm vai trò trong router bao quanh ba thao tác ghi phòng và hai thao tác ghi căn. Các thao tác này chưa kiểm sở hữu ở nơi ghi. Thao tác xóa có thêm điều kiện về lịch sử hợp đồng hoặc phòng thuộc căn. Chạy HTTP trên mã cũ giới hạn ở bộ đọc nguyên gốc và dữ liệu fixture. Chưa phát sinh số liệu HTTP hoặc số dòng biến đổi cho các yêu cầu ghi ngoài quyền trên mã cũ. Bằng chứng D56 gồm đối chiếu mã cũ và các hồi quy từ chối trên bản vá. Bản sao `tmp/phase8-d56-fcd8d2c` đã được dọn, nhật ký còn ở `tmp/phase8-a1-baseline-read.log`.
