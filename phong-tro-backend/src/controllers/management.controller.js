@@ -4,11 +4,15 @@ const AuditLog = require("../models/AuditLog");
 const sequelize = require("../config/database");
 const schemas = require("../validations/management.validation");
 const { writeAuditLog } = require("../services/auditLog.service");
-const { getOwnedBuildingIds, assertOwned, lockOwnedBuilding } = require("../services/ownership.service");
+const { getOwnedBuildingIds, getLandlordProfile, assertOwned, lockOwnedBuilding, notFoundError } = require("../services/ownership.service");
 const { Op } = require("sequelize");
 const { isDuplicate } = require("../services/notification.service");
 const { assertPeriodOpen } = require("../services/periodLock.service");
 const tenantProfiles = require("../services/tenantProfile.service");
+const customerAccount = {
+  model: TaiKhoan, as: "taiKhoan",
+  attributes: ["ma_tai_khoan", "ten_dang_nhap", "vai_tro", "trang_thai", "bat_buoc_doi_mat_khau"],
+};
 
 function notFound(message) {
   return { status: 404, message };
@@ -80,9 +84,9 @@ async function lockManualExpense(req, transaction) {
 class ManagementController {
   async listCanTro(req, res, next) {
     try {
-      const owned = req.query?.scope === "owned" ? await getOwnedBuildingIds(req.user) : null;
+      const owner = await getLandlordProfile(req.user);
       const data = await CanTro.findAll({
-        ...(owned ? { where: { ma_can: { [Op.in]: owned } } } : {}),
+        where: { ma_chu_tro: owner.ma_chu_tro },
         include: [{ model: PhongTro, as: "phongs" }],
         order: [["ma_can", "ASC"]],
       });
@@ -113,7 +117,19 @@ class ManagementController {
       next(error);
     }
   }
-  async getCanTro(req, res, next) { try { const item = await CanTro.findByPk(req.params.id, { include: [{ model: PhongTro, as: "phongs" }] }); if (!item) throw notFound("Căn trọ không tồn tại"); res.json({ success: true, data: item }); } catch (error) { next(error); } }
+  async getCanTro(req, res, next) {
+    try {
+      const owner = await getLandlordProfile(req.user);
+      const item = await CanTro.findOne({
+        where: { ma_can: req.params.id, ma_chu_tro: owner.ma_chu_tro },
+        include: [{ model: PhongTro, as: "phongs" }],
+      });
+      if (!item) throw notFoundError();
+      res.json({ success: true, data: item });
+    } catch (error) {
+      next(error);
+    }
+  }
 
   async updateCanTro(req, res, next) {
     try {
@@ -160,27 +176,23 @@ class ManagementController {
   async listKhachThue(req, res, next) {
     try {
       require("../utils/queryValidation").validateQuery(req.query, { strings: ["q"] });
-      const where = {};
-      if (req.query.q) { const escaped = String(req.query.q).replace(/[\\%_]/g, (char) => `\\${char}`); where[Op.or] = [{ ho_ten: { [Op.like]: `%${escaped}%` } }, { so_dien_thoai: { [Op.like]: `%${escaped}%` } }, { cccd_giay_to: { [Op.like]: `%${escaped}%` } }]; }
-      let ownedRoomIds = null;
-      if (req.user?.vai_tro === "CHU_TRO") {
-        const buildingIds = await getOwnedBuildingIds(req.user);
-        const rooms = buildingIds.length ? await PhongTro.findAll({ where: { ma_can: { [Op.in]: buildingIds } }, attributes: ["ma_phong"], raw: true }) : [];
-        ownedRoomIds = rooms.map((room) => room.ma_phong);
-        const contracts = ownedRoomIds.length ? await HopDong.findAll({ where: { ma_phong: { [Op.in]: ownedRoomIds } }, attributes: ["ma_khach_thue"], raw: true }) : [];
-        const tenantIds = [...new Set(contracts.map((contract) => contract.ma_khach_thue))];
-        const ownershipFilter = { ma_khach_thue: { [Op.in]: tenantIds } };
-        if (where[Op.or]) where[Op.and] = [ownershipFilter, { [Op.or]: where[Op.or] }];
-        else Object.assign(where, ownershipFilter);
-        delete where[Op.or];
+      const scope = await tenantProfiles.readScope(req.user);
+      const where = { [Op.and]: [scope.where] };
+      if (req.query.q) {
+        const escaped = String(req.query.q).replace(/[\\%_]/g, (char) => `\\${char}`);
+        where[Op.and].push({ [Op.or]: [
+          { ho_ten: { [Op.like]: `%${escaped}%` } },
+          { so_dien_thoai: { [Op.like]: `%${escaped}%` } },
+          { cccd_giay_to: { [Op.like]: `%${escaped}%` } },
+        ] });
       }
       const data = await KhachThue.findAll({ where,
         include: [
-          { model: HopDong, as: "hopDongs", ...(ownedRoomIds ? { where: { ma_phong: { [Op.in]: ownedRoomIds } }, required: false } : {}), include: [
+          { model: HopDong, as: "hopDongs", where: { ma_phong: scope.roomIds }, required: false, include: [
             { model: PhongTro, as: "phongTro", attributes: ["ma_phong", "ma_can", "so_phong"], include: [{ model: CanTro, as: "canTro", attributes: ["ma_can", "ten_can"] }] },
             { model: ThanhVienPhong, as: "thanhVienPhongs", attributes: ["ma_thanh_vien_phong", "ho_ten", "so_dien_thoai", "cccd_giay_to", "trang_thai_cu_tru", "ma_phong", "ma_hop_dong"] },
           ] },
-          { model: TaiKhoan, as: "taiKhoan", attributes: ["ma_tai_khoan", "ten_dang_nhap", "vai_tro", "trang_thai", "bat_buoc_doi_mat_khau"] },
+          customerAccount,
         ],
         order: [["ma_khach_thue", "ASC"]],
       });
@@ -193,7 +205,22 @@ class ManagementController {
       next(error);
     }
   }
-  async getKhachThue(req, res, next) { try { const item = await KhachThue.findByPk(req.params.id, { include: [{ model: HopDong, as: "hopDongs" }, { model: TaiKhoan, as: "taiKhoan" }] }); if (!item) throw notFound("Khách thuê không tồn tại"); res.json({ success: true, data: item }); } catch (error) { next(error); } }
+  async getKhachThue(req, res, next) {
+    try {
+      const scope = await tenantProfiles.readScope(req.user);
+      const item = await KhachThue.findOne({
+        where: { ma_khach_thue: req.params.id, ...scope.where },
+        include: [
+          { model: HopDong, as: "hopDongs", where: { ma_phong: scope.roomIds }, required: false },
+          customerAccount,
+        ],
+      });
+      if (!item) throw notFoundError();
+      res.json({ success: true, data: item });
+    } catch (error) {
+      next(error);
+    }
+  }
 
   async createKhachThue(req, res, next) {
     try {

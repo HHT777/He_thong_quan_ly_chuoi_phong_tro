@@ -161,6 +161,47 @@ test("D62 contracted profile writes require ownership of all contracts and retai
   assert.deepEqual(await unchangedSnapshot(), before);
 });
 
+test("D66 both legacy mounts filter building and customer reads and related contracts", async () => {
+  const owner = await login(integration.landlord);
+  const other = await secondLandlord();
+  const mine = await createFreshRental(owner, "d66-mine");
+  const theirs = await createFreshRental(other.token, "d66-theirs", { createAccount: false });
+  const draftResult = await api(owner, "POST", "/api/management/khach-thue", customerData());
+  assert.equal(draftResult.response.status, 201);
+  const draftId = draftResult.body.data.ma_khach_thue;
+
+  for (const base of ["/api/management", "/api"]) {
+    const buildings = await api(other.token, "GET", `${base}/can-tro`);
+    assert.equal(buildings.response.status, 200);
+    assert.ok(buildings.body.data.some((row) => row.ma_can === theirs.building.ma_can));
+    assert.ok(!buildings.body.data.some((row) => row.ma_can === mine.building.ma_can));
+    sameNotFound(await api(other.token, "GET", `${base}/can-tro/${mine.building.ma_can}`),
+      await api(other.token, "GET", `${base}/can-tro/${randomUUID()}`));
+    assert.equal((await api(owner, "GET", `${base}/can-tro/${mine.building.ma_can}`)).response.status, 200);
+
+    const customers = await api(other.token, "GET", `${base}/khach-thue?q=${mine.unique.phone}`);
+    assert.equal(customers.response.status, 200);
+    assert.deepEqual(customers.body.data, []);
+    const missing = await api(other.token, "GET", `${base}/khach-thue/${randomUUID()}`);
+    sameNotFound(await api(other.token, "GET", `${base}/khach-thue/${mine.tenant.ma_khach_thue}`), missing);
+    sameNotFound(await api(other.token, "GET", `${base}/khach-thue/${draftId}`), missing);
+    assert.equal((await api(owner, "GET", `${base}/khach-thue/${draftId}`)).response.status, 200);
+    const myCustomers = await api(owner, "GET", `${base}/khach-thue`);
+    assert.ok(myCustomers.body.data.some((row) => row.ma_khach_thue === draftId));
+    const detail = await api(owner, "GET", `${base}/khach-thue/${mine.tenant.ma_khach_thue}`);
+    assert.equal(detail.response.status, 200);
+    assert.ok(!Object.hasOwn(detail.body.data.taiKhoan, "mat_khau"));
+    assert.ok(!Object.hasOwn(detail.body.data.taiKhoan, "phien_hop_le_tu"));
+  }
+  await models.HopDong.update({ ma_khach_thue: mine.tenant.ma_khach_thue }, { where: { ma_hop_dong: theirs.contract.ma_hop_dong } });
+  const shared = await api(other.token, "GET", `/api/khach-thue/${mine.tenant.ma_khach_thue}`);
+  assert.equal(shared.response.status, 200);
+  assert.deepEqual(shared.body.data.hopDongs.map((contract) => contract.ma_hop_dong), [theirs.contract.ma_hop_dong]);
+  const sharedList = await api(other.token, "GET", `/api/khach-thue?q=${mine.unique.phone}`);
+  assert.equal(sharedList.body.data.length, 1);
+  assert.deepEqual(sharedList.body.data[0].hopDongs.map((contract) => contract.ma_hop_dong), [theirs.contract.ma_hop_dong]);
+});
+
 test("D64 draft account lock and reset are limited to the creator without changing contracted access", async () => {
   const owner = await login(integration.landlord);
   const other = await secondLandlord();

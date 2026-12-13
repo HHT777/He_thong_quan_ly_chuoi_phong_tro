@@ -1,4 +1,4 @@
-const { Transaction } = require("sequelize");
+const { Op, Transaction } = require("sequelize");
 const db = require("../config/database");
 const { KhachThue, HopDong, PhongTro, CanTro } = require("../models");
 const { getLandlordProfile, notFoundError } = require("./ownership.service");
@@ -11,6 +11,30 @@ function publicTenant(tenant) {
 async function create(user, data) {
   const owner = await getLandlordProfile(user);
   return publicTenant(await KhachThue.create({ ...data, ma_chu_tro_tao: owner.ma_chu_tro }));
+}
+
+async function readScope(user) {
+  const owner = await getLandlordProfile(user);
+  const rooms = await PhongTro.findAll({
+    attributes: ["ma_phong"], raw: true,
+    include: [{ model: CanTro, as: "canTro", attributes: [], required: true, where: { ma_chu_tro: owner.ma_chu_tro } }],
+  });
+  const roomIds = rooms.map((room) => room.ma_phong);
+  const contracts = roomIds.length ? await HopDong.findAll({
+    where: { ma_phong: roomIds }, attributes: ["ma_khach_thue"], raw: true,
+  }) : [];
+  return {
+    roomIds,
+    where: {
+      [Op.or]: [
+        { ma_khach_thue: [...new Set(contracts.map((contract) => contract.ma_khach_thue))] },
+        {
+          ma_chu_tro_tao: owner.ma_chu_tro,
+          [Op.and]: db.literal("NOT EXISTS (SELECT 1 FROM HopDong AS h WHERE h.maKhachThue = KhachThue.maKhachThue)"),
+        },
+      ],
+    },
+  };
 }
 
 async function lockForMutation(user, tenantId, transaction) {
@@ -57,4 +81,4 @@ async function remove(user, tenantId) {
   });
 }
 
-module.exports = { create, update, remove };
+module.exports = { create, readScope, update, remove };
