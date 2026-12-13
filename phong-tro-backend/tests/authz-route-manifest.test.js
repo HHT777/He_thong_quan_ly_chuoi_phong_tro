@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const crypto = require("node:crypto");
 
 const routesDir = path.resolve(__dirname, "../src/routes");
 const reconciliationRoutes = new Set([
@@ -59,28 +58,53 @@ const phase1 = [
   "mvp.routes.js POST /move-outs/:id/deposit-refunds",
 ];
 
+const scopeOverrides = new Map([
+  ["auth.routes.js POST /login", "public"],
+  ["auth.routes.js POST /password-reset-requests", "public"],
+  ["auth.routes.js POST /register-khach-thue", "public"],
+  ["paymentSimulator.routes.js POST /webhook", "public"],
+  ["mvp.routes.js PUT /system-config/:key", "global"],
+  ["mvp.routes.js POST /system-config/:key/reset", "global"],
+  ["mvp.routes.js POST /incident-categories", "global"],
+  ["mvp.routes.js PUT /bills/schedule", "global"],
+  ["mvp.routes.js PATCH /account/password", "self"],
+  ["mvp.routes.js PATCH /notifications/read-all", "self"],
+  ["mvp.routes.js PATCH /notifications/:id/read", "self"],
+  ["mvp.routes.js DELETE /notifications/:id", "self"],
+  ["mvp.routes.js POST /incidents", "self"],
+  // These handlers also accept self-service from tenants.
+  ["mvp.routes.js PATCH /incidents/:id", "owner"],
+  ["mvp.routes.js DELETE /incidents/:id", "owner"],
+  ["mvp.routes.js POST /co-tenants", "owner"],
+]);
+
+function expectedWriteScope(signature, guard) {
+  if (scopeOverrides.has(signature)) return scopeOverrides.get(signature);
+  if (/^(?:tenant\b|authorize\("KHACH_THUE"\))/.test(guard)) return "self";
+  if (/^(?:landlord\b|authorize\("[A-Za-z]+\.write"\))/.test(guard)) return "owner";
+  assert.fail(`Review the ownership policy for ${signature}`);
+}
+
 test("authz route manifest: inventory changes require explicit review", () => {
-  const signatures = fs.readdirSync(routesDir).filter((file) => file.endsWith(".routes.js"))
+  const routes = fs.readdirSync(routesDir).filter((file) => file.endsWith(".routes.js"))
     .flatMap((file) => [...fs.readFileSync(path.join(routesDir, file), "utf8")
-      .matchAll(/router\.(get|post|put|patch|delete)\(\s*"([^"]+)"/g)]
-      .map((match) => `${file} ${match[1].toUpperCase()} ${match[2]}`))
-    .filter((signature) => !signature.startsWith("paymentSimulator.routes.js ") && !reconciliationRoutes.has(signature) && !phase2Routes.has(signature) && !phase3Routes.has(signature) && !phase4Routes.has(signature));
-  assert.equal(signatures.length, 147, "A new or removed route must be classified in AUTHZ_MATRIX.md");
+      .matchAll(/router\.(get|post|put|patch|delete)\(\s*"([^"]+)",\s*([^\r\n]+)/g)]
+      .map(([, method, url, guard]) => ({ method, guard, signature: `${file} ${method.toUpperCase()} ${url}` })));
+  const signatures = routes.map((route) => route.signature);
   assert.equal(new Set(signatures).size, signatures.length, "Duplicate method/path registration in a route file");
   assert.equal(phase1.length, 26);
   for (const route of phase1) assert.ok(signatures.includes(route), `Phase 1 route missing: ${route}`);
-  const digest = crypto.createHash("sha256").update(signatures.sort().join("\n")).digest("hex");
-  assert.equal(digest, "f15b93a9a79dafbe3bbfb110b624452646cb2ed1bacc715f3b76d640372e98fd",
-    "Route signature changed: review ownership scope and update the manifest deliberately");
   const matrix = fs.readFileSync(path.resolve(__dirname, "../../docs/AUTHZ_MATRIX.md"), "utf8");
-  const documented = [...matrix.matchAll(/^\| ([A-Za-z]+\.routes\.js) \| (GET|POST|PUT|PATCH|DELETE) \| (\/[^| ]*) \|/gm)]
-    .map((match) => `${match[1]} ${match[2]} ${match[3]}`)
-    .filter((signature) => !signature.startsWith("paymentSimulator.routes.js ") && !reconciliationRoutes.has(signature) && !phase2Routes.has(signature) && !phase3Routes.has(signature) && !phase4Routes.has(signature));
-  assert.equal(documented.length, 147, "The matrix records current routes and the already reviewed tenant routes");
+  const documented = [...matrix.matchAll(/^\| ([A-Za-z]+\.routes\.js) \| (GET|POST|PUT|PATCH|DELETE) \| (\/[^| ]*) \| [^|\r\n]+ \|(?: ([^|\r\n]+) \|)?/gm)]
+    .map(([, file, method, url, scope]) => [`${file} ${method} ${url}`, scope?.trim()]);
+  assert.deepEqual(documented.map(([signature]) => signature).sort(), signatures.sort(), "Route inventory and authorization matrix differ");
+  const scopes = new Map(documented);
+  for (const route of routes.filter(({ method }) => method !== "get")) {
+    assert.equal(scopes.get(route.signature), expectedWriteScope(route.signature, route.guard), route.signature);
+  }
   assert.match(matrix, /^\| mvp\.routes\.js \| GET \| \/dashboard\/insights \| UI-2a FR-132\/158:/m);
   assert.match(matrix, /^\| mvp\.routes\.js \| POST \| \/system-config\/:key\/reset \| FR-200:/m);
   assert.match(matrix, /^\| mvp\.routes\.js \| GET \| \/dashboard\/summary \| BE-1 FR-024\/144:/m);
-  assert.deepEqual(documented.filter((route) => signatures.includes(route)).sort(), signatures, "Route inventory and authorization matrix differ");
   assert.match(matrix, /^\| phong\.routes\.js \| GET \| \/ \| BE-1 FR-024:/m);
   assert.match(matrix, /^\| phong\.routes\.js \| GET \| \/:id \| BE-1 FR-026:/m);
 });
