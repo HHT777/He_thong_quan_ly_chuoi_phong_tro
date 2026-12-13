@@ -15,7 +15,7 @@ Bằng chứng gồm đối chiếu mã, ca chính sách dùng mock trước/sau
 | Thiếu chủ sở hữu khi tạo/xóa khách nháp legacy | Cao có điều kiện | **Đã sửa D61.** Migration 033 thêm FK chủ tạo, hồ sơ cũ giữ NULL và bị từ chối khi sửa/xóa lúc chưa có hợp đồng. Xóa vẫn bị chặn khi đã có lịch sử hợp đồng. [Migration 033](migrations-to-apply.md) |
 | Khóa hoặc đặt lại mật khẩu của tài khoản chưa có hợp đồng | Cần chốt | **Đã sửa D64.** Kiểm chủ tạo cho hồ sơ chưa có hợp đồng. Tiếp tục kiểm qua hợp đồng khi đã có lịch sử. [Service tài khoản](../phong-tro-backend/src/services/tenantAccount.service.js) |
 | Đọc căn, khách legacy và quan hệ hợp đồng trong hồ sơ | Trung bình | **Đã sửa D66.** Phạm vi áp dụng cả danh sách lẫn chi tiết và hai mount. Chi tiết chỉ giữ trường tài khoản công khai. [Test DTO trước/sau](../phong-tro-backend/tests/phase8-owned-read.integration.test.js) |
-| Cọc legacy tách kiểm và ghi | Cao về tính toàn vẹn | **Đã tái hiện, chờ xử lý riêng theo D65.** Hai yêu cầu song song trong từng nhóm đều nhận 200, fixture không phát sinh khoản thu/hoàn trùng. Xác nhận sau khi đã hoàn vẫn cho về `DA_NHAN` và giữ số đã hoàn. Ước lượng củng cố transaction và quy tắc chuyển trạng thái là 2–4 ngày công. [Ca đo cọc](../phong-tro-backend/tests/phase8-deposit-observation.integration.test.js) |
+| Cọc legacy tách kiểm và ghi | Cao về tính toàn vẹn | **Đã sửa ở Phase 9 theo D68.** Phase 8 đo hai yêu cầu song song đều nhận 200 và xác nhận lại mở trạng thái đã hoàn. Phase 9 khóa cọc và kiểm chuyển trạng thái trong transaction. [Trước và sau D68](deposit-lifecycle.md) |
 
 ## Bảng kiểm theo từng khai báo
 
