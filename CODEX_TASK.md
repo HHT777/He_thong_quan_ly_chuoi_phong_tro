@@ -290,14 +290,14 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] D58 lập báo cáo rà quyền ghi và ghi rõ phạm vi kiểm chứng.
 - [x] Chạy toàn bộ kiểm thử, ghi nhận các lỗi test còn lại theo D59.
 
-### Phase 8 — Đóng các phát hiện phân quyền ghi
+### Phase 8 — Đóng các phát hiện phân quyền ghi [x]
 
-- [ ] Kiểm chứng D56 và ghi phạm vi bằng chứng.
-- [ ] D63 kiểm quyền vi phạm hợp đồng.
-- [ ] D61–D62 áp dụng 033 trên MySQL test và kiểm quyền hồ sơ khách.
-- [ ] D64 kiểm quyền khóa và đặt lại mật khẩu.
-- [ ] D66 giới hạn các đường đọc, D65 đo đồng thời cọc, D67 kiểm phạm vi route.
-- [ ] Đối chiếu toàn bộ kiểm thử và cập nhật báo cáo.
+- [x] Ghi giới hạn bằng chứng D56 và kết quả bộ HTTP đọc trên bản sao cũ.
+- [x] D63 kiểm quyền vi phạm hợp đồng.
+- [x] D61–D62 áp dụng 033 trên MySQL test và kiểm quyền hồ sơ khách.
+- [x] D64 kiểm quyền khóa và đặt lại mật khẩu.
+- [x] D66 giới hạn các đường đọc, D65 đo đồng thời cọc, D67 kiểm phạm vi route.
+- [x] Đối chiếu toàn bộ kiểm thử và cập nhật báo cáo.
 
 ---
 

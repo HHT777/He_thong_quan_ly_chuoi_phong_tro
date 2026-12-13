@@ -77,8 +77,15 @@ Danh sách dưới đây dùng tên ngắn từ [CODEX_TASK.md](../CODEX_TASK.md
 - D56 Quyền ghi phòng legacy
 - D57 Tạo sự cố legacy
 - D58 Rà quyền ghi
-- D59 Nghiệm thu Phase 7
+- D59 Giữ nguyên các lỗi test còn lại trong Phase 7
 - D60 Giữ MySQL
+- D61 Chủ sở hữu khách nháp
+- D62 Quyền ghi khách có hợp đồng
+- D63 Phạm vi vi phạm hợp đồng
+- D64 Tài khoản khách chưa có hợp đồng
+- D65 Đo đồng thời cọc legacy
+- D66 Phạm vi đọc legacy
+- D67 Phạm vi route ghi trong manifest
 
 ## Migration
 
@@ -92,12 +99,13 @@ Danh sách dưới đây dùng tên ngắn từ [CODEX_TASK.md](../CODEX_TASK.md
 | 030 | Lưu mốc thu hồi phiên đăng nhập tới mili giây. |
 | 031 | Lưu lịch sử đề nghị hủy lịch trả phòng và ràng buộc một đề nghị mở. |
 | 032 | Lưu phiên MOCKPAY, nhật ký webhook và ràng buộc chống trùng. |
+| 033 | Ghi chủ tạo hồ sơ khách mới, giữ NULL cho hồ sơ cũ. |
 
 Đường dẫn up/down và cách áp dụng nằm trong [bảng migration](migrations-to-apply.md).
 
 ## Hạn chế đã biết
 
-[Các lỗi đã biết](known-issues.md) ghi lỗi kiểm thử còn lại và ba bản sửa Phase 7. [Rà quyền ghi](authz-sweep.md) ghi các đường thiếu kiểm quyền cần xử lý tiếp và việc cần chốt với hồ sơ khách nháp. [Backlog](backlog.md) ghi các mục D19, D36, D37, D44, D48, cho phép chia tiền thừa qua nhiều phiếu, KT03 và hoàn tiền tự động. Các kết luận dựa trên test cô lập và mã nguồn. Ảnh hưởng trên dữ liệu DEV chưa xác minh.
+[Các lỗi đã biết](known-issues.md) ghi lỗi kiểm thử còn lại và trạng thái cọc legacy xác nhận lại sau hoàn. [Rà quyền ghi](authz-sweep.md) ghi các bản sửa phân quyền Phase 8, giới hạn kiểm chứng và hồ sơ cũ giữ NULL theo D61. [Backlog](backlog.md) ghi các mục D19, D36, D37, D44, D48, chia tiền thừa qua nhiều phiếu, KT03 và hoàn tiền tự động. Các kết luận dựa trên test cô lập và mã nguồn. Ảnh hưởng trên dữ liệu DEV chưa xác minh.
 
 ## Cách chạy lại kiểm chứng
 

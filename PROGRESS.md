@@ -558,3 +558,57 @@ Nhánh `feat/phase-8-authz-closure` từ `1aa59d7`. A0 (commit `c11a43c`) chỉn
 Tạo bản sao tạm chỉ gồm mã, test và seed đã theo dõi tại `fcd8d2c` bằng `git archive`. Chạy bộ HTTP `room-owner` nguyên gốc của commit này trên MySQL test, đạt 1/1. GET ngoài phạm vi và GET đối tượng không tồn tại đều 404, GET đúng quyền 200. Điểm kiểm sở hữu đường đọc nằm trong `getPhongById` và `getPhongList`.
 
 Ở mã cũ, kiểm vai trò trong router bao quanh ba thao tác ghi phòng và hai thao tác ghi căn. Các thao tác này chưa kiểm sở hữu ở nơi ghi. Thao tác xóa có thêm điều kiện về lịch sử hợp đồng hoặc phòng thuộc căn. Chạy HTTP trên mã cũ giới hạn ở bộ đọc nguyên gốc và dữ liệu fixture. Chưa phát sinh số liệu HTTP hoặc số dòng biến đổi cho các yêu cầu ghi ngoài quyền trên mã cũ. Bằng chứng D56 gồm đối chiếu mã cũ và các hồi quy từ chối trên bản vá. Bản sao `tmp/phase8-d56-fcd8d2c` đã được dọn, nhật ký còn ở `tmp/phase8-a1-baseline-read.log`.
+
+### Tier 1 · Kiểm quyền ghi
+
+Các ca trước sửa kiểm chính sách bằng mock trên thao tác hợp lệ, với preload chặn MySQL. Các ca HTTP kiểm phản hồi từ chối trên mã đã vá. Chưa đo HTTP hay thay đổi DB cho thao tác ghi ngoài quyền trên mã cũ.
+
+| Hạng mục | Trước sửa | Sau sửa |
+|---|---|---|
+| T1.1 · D63 | 0/1. Chuỗi mock là khóa → ghi → audit, thiếu kiểm phạm vi. `tmp/phase8-t11-before.log`, commit test `7764c7c`. | 1/1 unit, 1/1 HTTP tập trung. Ghi đúng quyền 201 và một audit, khách thuê 403, chủ trọ ngoài phạm vi cùng mã/nội dung 404 như ID thiếu, yêu cầu từ chối giữ nguyên snapshot DB và upload. Đồng thời 201/404. `tmp/phase8-t11-unit-after.log`, `tmp/phase8-t11-after.log`, commit `389d90e`. |
+| T1.2 · D61–D62 | 0/3. Tạo hồ sơ không ghi chủ tạo, sửa/xóa chưa khóa hồ sơ và kiểm lịch sử. `tmp/phase8-t12-before.log`, commit test `ad448a6`. | 3/3 unit. HTTP xác nhận hai mount tạo hồ sơ có chủ, 404 cho người ngoài và khách nháp NULL, 409 `CUSTOMER_SHARED` khi có hợp đồng của nhiều chủ, sửa được khi tất cả hợp đồng thuộc người gọi. Vẫn cấm xóa khách có lịch sử. Luồng tạo khách rồi tạo hợp đồng chạy qua fixture HTTP. `tmp/phase8-t12-after.log`, commit `bd5c5b7`. |
+| T1.3 · D64 | 0/2. Mock khóa và reset cho thấy thiếu chính sách chủ tạo trong guard. `tmp/phase8-t13-before.log`, commit `303e7cc`. | 2/2 unit và ca HTTP D64 đạt. Chủ tạo được xem điều kiện khóa, đặt lại và khóa khách nháp, người khác và hồ sơ NULL nhận 404. Quyền theo hợp đồng và chặn khóa tài khoản có hợp đồng hiệu lực được giữ. `tmp/phase8-t13-unit-after.log`, `tmp/phase8-t13-after.log`, commit `9e0a953`. |
+
+Migration 033 chạy trên MySQL 8.0.46 test. Hạ schema về trước 033, chạy up → up → down → down → up, đối chiếu sau mỗi bước bằng `information_schema`. Cột `VARCHAR(36)` nullable dùng `utf8mb4_unicode_ci`, có chỉ mục `ix_KhachThue_maChuTroTao` và FK đến `ChuTro.maChuTro`. Sau khi thêm một hồ sơ test có chủ tạo, down trả thông báo chặn và giữ cột, chỉ mục, FK và giá trị. Seed `data2.md` đo được **20 khách, 0 được tự gán, 2 khách chưa có hợp đồng và NULL** trước/sau chuỗi migration. Chế độ demo reset dùng kịch bản riêng. Đối chiếu mã kịch bản cho thấy 24 khách được tạo cùng hợp đồng, nên dự kiến 0 khách nháp NULL khi seed hoàn tất. Chưa chạy kịch bản reset trong Phase 8. [Thao tác migration cho người vận hành](docs/migrations-to-apply.md#033--chủ-trọ-tạo-hồ-sơ-khách)
+
+### Tier 2 · Đọc, đo cọc và manifest
+
+- **T2.1 · D66.** Mock truy vấn đọc từ 0/2 sang 2/2. HTTP trên bản vá lọc danh sách và chi tiết căn/khách ở cả hai mount, trả 404 chung, cắt quan hệ hợp đồng do người khác quản lý. Hash cấu trúc JSON công khai của chủ đúng quyền giống nhau trước và sau (`eaeb627d…bd94`). Các khóa hash mật khẩu và mốc phiên bị loại khỏi chi tiết theo DTO tối thiểu, nên không đưa vào phép so hash. Vi phạm được lọc từ T1.1. Nhật ký `tmp/phase8-t21-before.log`, `tmp/phase8-owned-read-before.log` và `tmp/phase8-tier2-verified.log`. Commit `8da19fd`.
+- **T2.2 · D65.** Hai xác nhận, hai hủy và một cặp xác nhận/hủy chạy đồng thời trên ba cọc đúng quyền. Mỗi nhóm trả 200/200, giữ một bản ghi cọc, không thêm `KhoanThu` hay `GiaoDichHoanCoc`. Lượt tập trung ghi cặp hỗn hợp kết thúc `DA_HOAN`. Sau hủy, gọi xác nhận hợp lệ vẫn cho về `DA_NHAN` dù đã hoàn đủ **2.500.000 đồng**. Đối chiếu mã cho thấy đọc kiểm quyền và đọc cọc trước update, không có khóa hàng tường minh hoặc transaction chung. Đã ghi lỗi tiền đầu [known-issues.md](docs/known-issues.md). D65 chỉ đo, commit test `6a37233`.
+- **T2.3 · D67.** Manifest từ 3/4 sang 4/4. Bổ sung POST đơn giá và hai GET chỉ số bị thiếu. Khớp 180 khai báo với ma trận, trong đó 103 route ghi có loại `owner`, `self`, `public` hoặc `global` và được test đối chiếu với guard/quy tắc đã duyệt. Trên bản sao ma trận, đổi POST đơn giá sang `global` hoặc bỏ loại đều làm test thất bại đúng dòng. `tmp/phase8-t23-before.log`, `tmp/phase8-t23-after.log` và `tmp/phase8-manifest-*.log`, commit `d4b6910`. [Ma trận quyền](docs/AUTHZ_MATRIX.md)
+
+### Kiểm thử nghiệm thu Phase 8
+
+Một lượt nghiệm thu đầy đủ cho mỗi bộ. Integration chạy trên MySQL 8.0.46 riêng, chỉ dùng `phongtro_test` và các biến môi trường fixture đã duyệt. Backend unit chạy trực tiếp trong thư mục dự án với preload chặn kết nối MySQL. Dấu vân tay uploads unit trước/sau khớp.
+
+| Bộ | Baseline Phase 7 | Phase 8 | Nhật ký cục bộ |
+|---|---|---|---|
+| Integration MySQL | 152/162 đạt, 10 lỗi | **160/170 đạt**, 8 ca mới đều đạt, cùng 10 tên lỗi trên 65 file. | `tmp/phase8-integration-release.log` |
+| Backend unit | 319/325 đạt, 6 lỗi | **328/333 đạt**, 8 ca mới đều đạt, manifest cũ chuyển sang đạt, 5 lỗi cũ. | `tmp/phase8-unit-release.log` |
+| Frontend | 206/207 đạt, 0 lỗi, 1 bỏ qua | **206/207 đạt**, UI-1a vẫn bỏ qua. | `tmp/phase8-frontend-release.log` |
+| Frontend build | Đạt | **Đạt**. | `tmp/phase8-build-release.log` |
+
+So bằng tên lỗi và bất biến với các log release Phase 7. Không có lỗi mới. Fixture `move-out-settlement.integration.test.js` vẫn ghi `incidentBranches=2` như baseline trong cùng file. Lượt toàn bộ lặp lại đúng hash DTO của D66, số 2 hồ sơ NULL chưa có hợp đồng ở seed test và quan sát cọc D65.
+
+### Lệnh Docker trong Phase 8
+
+Tài nguyên riêng gồm `qlpt-demo-selftest-phase8-mysql`, `qlpt-demo-selftest-phase8-runner`, `qlpt-demo-selftest-phase8-data` và `qlpt-demo-selftest-phase8-net`. Mọi tài nguyên mang nhãn `qlpt.scope=qlpt-demo-selftest-phase8`. DB không publish cổng host. Runner chia sẻ namespace với DB và `approvedTestTarget()` giữ nguyên.
+
+| Lệnh | Đối tượng và tác động |
+|---|---|
+| `docker ps -a --filter "name=^/<tên>$" --format '{{.Names}}'`, `docker volume ls --filter "name=^<volume>$" --format '{{.Name}}'`, `docker network ls --filter "name=^<mạng>$" --format '{{.Name}}'` | Dò tên chính xác trước khi dựng hoặc khi chuẩn bị mỗi lượt chạy. |
+| `docker volume create --label qlpt.scope=qlpt-demo-selftest-phase8 qlpt-demo-selftest-phase8-data`, `docker network create --label qlpt.scope=qlpt-demo-selftest-phase8 qlpt-demo-selftest-phase8-net` | Tạo volume và mạng riêng. |
+| `docker run -d --rm --name qlpt-demo-selftest-phase8-mysql --label … --network qlpt-demo-selftest-phase8-net --mount type=volume,source=qlpt-demo-selftest-phase8-data,target=/var/lib/mysql --env MYSQL_ALLOW_EMPTY_PASSWORD mysql:8.0.46 --port=3307 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci` | Dựng DB test. Sau khi tiếp tục, DB container vắng mặt nên dựng lại cùng tên sau khi xác nhận nhãn volume/mạng cũ. |
+| `docker exec qlpt-demo-selftest-phase8-mysql mysqladmin ping -h 127.0.0.1 -P 3307 --silent` | Dò sẵn sàng trong DB test. |
+| `docker ps --filter "name=^/qlpt-demo-selftest-phase8-mysql$" --filter 'label=qlpt.scope=qlpt-demo-selftest-phase8' --format '{{.Names}}'` | Xác nhận đúng scope DB trước runner. Lần tiếp tục đầu tiên phát hiện container không còn chạy và dừng trước khi chạy test. |
+| `docker run --rm --name qlpt-demo-selftest-phase8-runner --label … --network container:qlpt-demo-selftest-phase8-mysql --mount … --env-file phong-tro-backend/test.env.template … --entrypoint sh phongtro-backend -c …` | Mount chỉ đọc bản sao A1 hoặc repo, chép các mục test vào runner và chạy trên `phongtro_test`. Lượt tập trung lọc `room-owner`, `phase8-authorization`, `phase8-` hoặc `phase8-owned-read`. Lượt nghiệm thu chạy toàn bộ. |
+| `docker ps -a`, `docker volume ls`, `docker network ls` với nhãn `qlpt.scope=qlpt-demo-selftest-phase8` | Đối chiếu tài nguyên test trong quá trình khôi phục. |
+| `docker volume inspect --format '{{json .Labels}}' <volume>`, `docker network inspect --format '{{json .Labels}}' <mạng>` | Kiểm nhãn chính xác bằng JSON trước khi dựng lại hoặc dọn. |
+| `docker stop qlpt-demo-selftest-phase8-mysql`, `docker volume rm qlpt-demo-selftest-phase8-data`, `docker network rm qlpt-demo-selftest-phase8-net` | Dừng container MySQL test tự xóa và gỡ volume/mạng đúng tên sau khi runner kết thúc, đã kiểm nhãn từng đối tượng. |
+| `docker ps -a`, `docker volume ls`, `docker network ls` với nhãn `qlpt.scope=qlpt-demo-selftest-phase8` | Sau dọn không còn đối tượng mang nhãn Phase 8. Các thao tác Docker chỉ dùng môi trường test trong bảng. |
+
+### Quyết định kỹ thuật và điểm cần xác nhận
+
+- Bản ghi không có hợp đồng và chủ tạo NULL giữ nguyên dữ liệu. Chính sách giữ cách tạo hợp đồng hiện tại với dữ liệu legacy chưa gán, đồng thời ngăn gắn hồ sơ nháp đã có chủ tạo của người khác. Nếu cần siết bước gắn hợp đồng cho hồ sơ cũ NULL, cần chốt quy trình xác minh và quyền quản trị riêng.
+- D66 dùng cùng quy tắc cho danh sách và chi tiết. Chủ tạo nhìn thấy hồ sơ nháp của mình. Khi khách có nhiều hợp đồng, mỗi chủ thấy các hợp đồng trong phạm vi của họ. Metadata chủ tạo nằm nội bộ, thông tin xác thực và mốc phiên được bỏ khỏi DTO.
+- Cần chốt chuyển trạng thái cọc sau hoàn và cách sửa số liệu cọc nếu phát hiện trạng thái đã lệch. Kết quả trên đây dùng fixture, chưa đo dữ liệu DEV.

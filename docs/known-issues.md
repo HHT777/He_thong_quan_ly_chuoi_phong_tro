@@ -2,7 +2,8 @@
 
 ## Rủi ro cần xem trước
 
-- **Phân quyền · Cao.** Dò Phase 7 còn hai đường ghi thiếu kiểm quyền xác định từ mã và một đường có điều kiện liên quan phạm vi hồ sơ nháp. [Rà quyền ghi](authz-sweep.md)
+- **Tiền · Cao · Đã tái hiện, chờ xử lý D65.** Xác nhận cọc legacy sau khi đã hoàn đủ vẫn trả 200 và đưa trạng thái về `DA_NHAN`, trong khi `so_tien_da_hoan` vẫn bằng 2.500.000 đồng trên fixture. Hai yêu cầu đồng thời ở các nhóm xác nhận/hủy đều nhận 200. Không phát sinh dòng thu/hoàn trùng trong các ca đo. Mã hiện đọc quyền và hàng cọc trước, rồi update riêng ngoài transaction. Cần chốt chuyển trạng thái, khóa hàng và audit trong cùng transaction trước khi xử lý. [Kết quả kiểm quyền và đo cọc](authz-sweep.md)
+- **Phân quyền · Đã sửa Phase 8.** Vi phạm hợp đồng, ghi hồ sơ khách ở cả hai mount, tài khoản của khách nháp và các đường đọc đã nêu trong Phase 7 đều có kiểm phạm vi theo D61–D66. [Trạng thái từng phát hiện](authz-sweep.md)
 - **Phân quyền · Đã sửa D56.** Route ghi phòng và cập nhật/xóa căn legacy dùng kiểm quyền có khóa trong transaction. Hồi quy trên bản sửa cho cùng 404 khi thiếu hoặc ngoài phạm vi. [Ca kiểm phòng legacy](../phong-tro-backend/tests/room-owner.integration.test.js)
 - **Tiền · Đã sửa D55 trong `9bda4e5`.** Ngày kiểm tra 15/11, giá 100.000 đồng/người/tháng, hai người cư trú đến ngày kiểm tra và một người rời 16/11. Trước sửa tính **50.000 đồng**, sau sửa đúng **100.000 đồng** theo 15/30 ngày. Ca vào sau ngày kiểm tra trước đây còn bị CHECK ngày rời nhỏ hơn ngày vào. Sau sửa tính một người và giữ ngày cư trú hợp lệ. [Nghiệp vụ và biên ngày](moveout-lifecycle.md#tiền-nước-khi-quyết-toán-hồi-tố)
 - **Phân quyền · đã sửa KT-08A.** KT-08A ở baseline cho phép phân biệt phản hồi của phòng ngoài phạm vi và thực thể thiếu hợp đồng. D51 thống nhất 404 ở ba đường nhập chỉ số.
@@ -11,6 +12,8 @@
 Cột ước lượng tính theo ngày công cho tái hiện, sửa và kiểm thử. Đây là các tên trong baseline Phase 5B. Lượt toàn bộ Phase 5C xác nhận 11 lỗi integration và 6 lỗi unit trùng tên trong baseline, không có lỗi frontend. KT-08A chuyển sang đạt và được giữ trong bảng để ghi rõ thay đổi. [Kết quả Phase 5C](../PROGRESS.md#phase-5c--dọn-dẹp-và-tổng-kết)
 
 Lượt nghiệm thu Phase 7 còn 10 lỗi integration, 6 lỗi unit và 0 lỗi frontend. KT12 chuyển sang đạt. [Kết quả Phase 7](../PROGRESS.md#phase-7--sửa-ba-lỗi-ưu-tiên-và-rà-quyền-ghi)
+
+Lượt nghiệm thu Phase 8 còn cùng 10 lỗi integration, 5 lỗi unit và 0 lỗi frontend. Manifest chuyển sang đạt. [Kết quả Phase 8](../PROGRESS.md#phase-8--đóng-các-phát-hiện-phân-quyền-ghi)
 
 ## Integration
 
@@ -34,7 +37,7 @@ Lượt nghiệm thu Phase 7 còn 10 lỗi integration, 6 lỗi unit và 0 lỗi
 | Test | Phân loại | Mức | Ảnh hưởng | Hướng xử lý, ước lượng |
 |---|---|---|---|---|
 | authz runner checks seed before server/tests and stops on invariant failure · [test](../phong-tro-backend/tests/authz-invariants-runner.test.js) | Kỳ vọng lỗi thời | Trung bình | Assertion tĩnh lệch cấu trúc runner. Cơ chế bảo vệ cần được kiểm tra độc lập. | Dùng stub để quan sát thứ tự và fail-fast, 1. |
-| authz route manifest: inventory changes require explicit review · [test](../phong-tro-backend/tests/authz-route-manifest.test.js) | Kỳ vọng lỗi thời | Trung bình | Số route cố định lệch inventory, giảm hiệu lực canh chừng thay đổi quyền. | Duyệt chênh lệch route và cập nhật manifest có kiểm quyền, 1–2. |
+| authz route manifest: inventory changes require explicit review · [test](../phong-tro-backend/tests/authz-route-manifest.test.js) | Kỳ vọng lỗi thời, đã sửa D67 | Trung bình | Số route cố định và ba dòng tài liệu thiếu làm baseline sai. | Phase 8 khớp 180 khai báo và kiểm loại phạm vi cho 103 route ghi. Bộ manifest tập trung đạt 4/4. |
 | authz runner rejects a zero-match filter before resetting any database · [test](../phong-tro-backend/tests/authz-runner-filter.test.js) | Kỳ vọng lỗi thời | Trung bình | Regex tĩnh lệch runner tách file. Chưa ghi nhận thao tác reset từ bộ lọc rỗng. | Test CLI với DB stub, xác nhận chưa gọi reset, 0,5–1. |
 | F.2 all billing paths use the date-aware occupancy helper · [test](../phong-tro-backend/tests/f-gap-regression.test.js#L33) | Kỳ vọng lỗi thời | Trung bình | Regex đòi lời gọi trực tiếp trong file sinh phiếu. Lập phiếu dùng helper qua `waterBreakdown`. D55 có kiểm theo hành vi thật, còn regex F.2 vẫn báo lỗi như baseline. | Thay assertion tĩnh bằng kiểm nghiệm hành vi sinh phiếu theo ngày, 0,5–1. |
 | FR-195 contract screen pre-fills reservation and transfers only to server-listed vacant rooms · [test](../phong-tro-backend/tests/frontend-f5g3-contracts.test.js#L6) | Kỳ vọng lỗi thời | Trung bình | Mẫu mã giao diện không khớp assertion. Hành vi chọn phòng chưa được chứng minh bằng ca này. | Kiểm DOM với phản hồi API về phòng hợp lệ và chặn phòng có người, 0,5–1. |
