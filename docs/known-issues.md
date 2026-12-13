@@ -16,6 +16,8 @@ Lượt nghiệm thu Phase 7 còn 10 lỗi integration, 6 lỗi unit và 0 lỗi
 
 Lượt nghiệm thu Phase 8 còn cùng 10 lỗi integration, 5 lỗi unit và 0 lỗi frontend. Manifest chuyển sang đạt. [Kết quả Phase 8](../PROGRESS.md#phase-8--đóng-các-phát-hiện-phân-quyền-ghi)
 
+Lượt nghiệm thu Phase 9 còn đúng 10 tên lỗi integration, 5 tên lỗi unit và 0 lỗi frontend. Bảy ca integration mới đạt. Hai ca D70 ghi nhận hành vi nghiệp vụ còn mở. [Kết quả Phase 9](../PROGRESS.md#phase-9--sửa-cọc-legacy-và-đóng-băng-bản-phát-hành)
+
 ## Integration
 
 | Test | Phân loại | Mức | Ảnh hưởng | Hướng xử lý, ước lượng |

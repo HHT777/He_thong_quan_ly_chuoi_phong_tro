@@ -612,3 +612,65 @@ Tài nguyên riêng gồm `qlpt-demo-selftest-phase8-mysql`, `qlpt-demo-selftest
 - Bản ghi không có hợp đồng và chủ tạo NULL giữ nguyên dữ liệu. Chính sách giữ cách tạo hợp đồng hiện tại với dữ liệu legacy chưa gán, đồng thời ngăn gắn hồ sơ nháp đã có chủ tạo của người khác. Nếu cần siết bước gắn hợp đồng cho hồ sơ cũ NULL, cần chốt quy trình xác minh và quyền quản trị riêng.
 - D66 dùng cùng quy tắc cho danh sách và chi tiết. Chủ tạo nhìn thấy hồ sơ nháp của mình. Khi khách có nhiều hợp đồng, mỗi chủ thấy các hợp đồng trong phạm vi của họ. Metadata chủ tạo nằm nội bộ, thông tin xác thực và mốc phiên được bỏ khỏi DTO.
 - Cần chốt chuyển trạng thái cọc sau hoàn và cách sửa số liệu cọc nếu phát hiện trạng thái đã lệch. Kết quả trên đây dùng fixture, chưa đo dữ liệu DEV.
+## Phase 9 — Sửa cọc legacy và đóng băng bản phát hành
+
+Nhánh `feat/phase-9-release` từ `621a5ff`. D65 chuyển từ đo ở Phase 8 sang xử lý theo D68. D68–D72 và giới hạn bản chốt nằm ở [CODEX_TASK.md](CODEX_TASK.md). Diễn giải D70 theo mục B là rà, đo và giữ riêng các đường ghi khác ngoài cọc để chủ hệ thống quyết định sau. D71 là phase cuối.
+
+### A · Cọc legacy
+
+- A1 lưu bảng trạng thái cũ từ mã nguồn, đối chiếu trạng thái mới và hướng dẫn đọc báo cáo tại [deposit-lifecycle.md](docs/deposit-lifecycle.md). Trạng thái chờ nhận thật trong DB là `CHUA_NHAN`.
+- A2 chạy test đỏ trước khi sửa. Xác nhận và hoàn cọc đủ xong, lần xác nhận lại cho **HTTP 200, `DA_NHAN`, tổng hoàn 2.500.000 đồng**. Test đòi 409 và giữ trạng thái đã hoàn nên thất bại. Chứng cứ `tmp/phase9-a2-before.log`, test commit `dc5a639`.
+- A3–A4 sau sửa cùng kịch bản cho **HTTP 409 `INVALID_DEPOSIT_STATE`, `DA_HOAN`, tổng hoàn 2.500.000 đồng**, không ghi thêm khoản thu/hoàn. Các thao tác đọc trạng thái sau khi khóa cọc, kiểm quyền và ghi audit cùng transaction. Tạo cọc khóa hợp đồng và dựa vào unique đã có. Thành công giữ DTO và quan hệ `hopDong`. Hai xác nhận hoặc hai hủy đồng thời cho một 200 và một 409. Cặp hỗn hợp đang chờ có thể hoàn sau khi xác nhận đã thắng, hoặc từ chối hủy trước và giữ đã nhận. Khi cọc đã nhận, xác nhận lại bị chặn và hủy hợp lệ vẫn hoàn. Test ép ghi audit lỗi xác nhận rollback trên MySQL, chủ trọ ngoài phạm vi trả 404 chung, khách thuê 403. Quyết toán theo biên bản giữ đường ghi và khóa chống trùng hiện có. Mã sửa trong `54fcb88`. [Test D68](phong-tro-backend/tests/phase9-deposit-lifecycle.integration.test.js)
+- A5 [SELECT D69](docs/deposit-consistency-report.sql) bắt đúng 4 fixture lệch trong 7 ca. Seed test gốc trả 0 dòng. Giao dịch hoàn tổng hợp theo cọc, mức chuẩn lấy từ biên bản mới hoặc tiền cọc trừ khấu trừ. Lượt tập trung đầu ghi nhận bất biến lệch do fixture giữ thay đổi mô phỏng sau phép đo. Test bản chốt hoàn tác các thay đổi đó và đạt bất biến sau khi kiểm đếm. Không thêm migration 034. `ce5cde4`. [Kiểm đếm D69](phong-tro-backend/tests/phase9-deposit-report.integration.test.js)
+
+### B · Rà cuối các đường ghi tiền
+
+Đối chiếu **17 khai báo, 20 đường dẫn nếu tính bí danh**. Còn **2 đường mức Cao** ngoài cọc, đã tái hiện bằng fixture đúng quyền. PUT hợp đồng legacy đóng/mở lại trả 200, lúc đóng có 0 biên bản, phòng `DANG_THUE` và cọc `DA_NHAN`. POST phiếu thu legacy trả 201 với hợp đồng đã thanh lý hoặc kỳ đã khóa, mỗi fixture ghi phiếu nháp còn nợ 100.000 đồng. Chỉ ghi nhận hai ca quan sát này theo D70. [Bảng khóa, trạng thái và transaction](docs/legacy-money-paths.md) · [Test quan sát](phong-tro-backend/tests/phase9-legacy-money-observation.integration.test.js)
+
+### C · Hồ sơ bản phát hành
+
+- [Ghi chú phát hành](docs/release-notes.md) tổng hợp nhóm thay đổi, migration, cấu hình và hạn chế.
+- [Checklist nâng cấp](docs/upgrade-checklist.md) có bước chuẩn bị backup, chạy migration, build, kiểm `/ready`, năm kiểm tra nhanh và phương án khôi phục.
+- [Hướng dẫn bảo vệ](docs/defense-guide.md) có dàn ý, kịch bản 13 phút, phương án dự phòng và 20 câu hỏi dẫn tới bằng chứng.
+- [Tổng kết cải tiến](docs/system-improvements-summary.md) cập nhật D1–D72. [Các lỗi đã biết](docs/known-issues.md) ghi D70 và tình trạng D68 đã sửa.
+
+Kiểm liên kết nội bộ, mốc dòng và tiêu đề neo trong tám tài liệu, đủ D1–D72 và 9 cặp up/down 025–033. Kiểm bảng 17 route, thứ tự và dẫn chứng của 20 câu hỏi, tính liền mạch của lịch demo 13 phút. Mã tài khoản, mã kịch bản và số trên slide đối chiếu với `demo-scenarios.md`. Số Phase 3A đối chiếu thêm với assertion báo cáo ở `phase3a-supplier-costs.integration.test.js`. Kiểm cú pháp 8 khối PowerShell của checklist và hướng dẫn migration bằng parser. Chưa thực thi checklist trên hệ đang chạy.
+
+### Kiểm thử nghiệm thu Phase 9
+
+Lượt chẩn đoán toàn bộ đầu tiên bị dừng sau khi phát hiện bản vá thiếu import `Op` dùng cho danh sách cọc, và fixture FR-043/044 bắt đầu với cọc đã nhận rồi lại gọi xác nhận. Khôi phục import, đổi fixture về nguồn hợp lệ `CHUA_NHAN` và kiểm chính xác bước chuyển sang `DA_NHAN`. Hai lượt tập trung `authz-owner-regression` và KT-04 đạt 3/3 và 9/9. Lượt unit nghiệm thu chạy lại trực tiếp trên mã backend đã chỉnh. Frontend giữ nguyên mã giữa hai lần kiểm backend. Nhật ký chẩn đoán được giữ riêng ở `tmp/phase9-integration-diagnostic.log` và `tmp/phase9-unit-diagnostic.log`.
+
+Lượt nghiệm thu đầy đủ dùng mã đã sửa. Integration chạy trên MySQL 8.0.46 cô lập. Unit chạy trực tiếp với preload chặn MySQL. Dấu vân tay uploads trước/sau unit giống nhau.
+
+| Bộ | Baseline Phase 8 | Phase 9 | Nhật ký cục bộ |
+|---|---|---|---|
+| Integration MySQL | 160/170 đạt, 10 lỗi | **167/177 đạt**, 7 ca mới đạt và cùng 10 tên lỗi, đủ 68 file. | `tmp/phase9-integration-release.log` |
+| Backend unit | 328/333 đạt, 5 lỗi | **328/333 đạt**, cùng 5 tên lỗi. | `tmp/phase9-unit-release.log` |
+| Frontend | 206/207 đạt, 0 lỗi, 1 bỏ qua | **206/207 đạt**, ca UI-1a vẫn bỏ qua. | `tmp/phase9-frontend-release.log` |
+| Frontend build | Đạt | **Đạt**. | `tmp/phase9-build-release.log` |
+
+So danh sách tên lỗi và kết quả bất biến với nhật ký release Phase 8. Không có lỗi mới. `incidentBranches=2` vẫn xuất hiện riêng ở fixture `move-out-settlement.integration.test.js`, giống baseline. KT-06, ca quyết toán có khấu trừ hoặc hoàn một phần, ca rollback và báo cáo Phase 3A đều đạt. Trong lượt đầy đủ, hai xác nhận và hai hủy đều cho 200/409. Cặp trên cọc đã nhận cho xác nhận 409, hủy 200 và cuối `DA_HOAN`.
+
+### Lệnh Docker trong Phase 9
+
+Tài nguyên riêng gồm `qlpt-demo-selftest-phase9-mysql`, `qlpt-demo-selftest-phase9-runner`, `qlpt-demo-selftest-phase9-data` và `qlpt-demo-selftest-phase9-net`. Tất cả dùng nhãn `qlpt.scope=qlpt-demo-selftest-phase9`. DB không publish cổng host. Runner chia sẻ namespace DB và giữ nguyên `approvedTestTarget()`.
+
+| Lệnh | Đối tượng và tác động |
+|---|---|
+| `docker ps -a --filter "name=^/<tên>$" --format '{{.Names}}'`, `docker volume ls --filter "name=^<volume>$" --format '{{.Name}}'`, `docker network ls --filter "name=^<mạng>$" --format '{{.Name}}'` | Dò đúng tên trước khi tạo hoặc chạy lại runner. |
+| `docker volume create --label qlpt.scope=qlpt-demo-selftest-phase9 qlpt-demo-selftest-phase9-data`, `docker network create --label qlpt.scope=qlpt-demo-selftest-phase9 qlpt-demo-selftest-phase9-net` | Tạo volume và mạng riêng để kiểm thử. |
+| `docker run -d --rm --name qlpt-demo-selftest-phase9-mysql --label … --network qlpt-demo-selftest-phase9-net --mount type=volume,source=qlpt-demo-selftest-phase9-data,target=/var/lib/mysql --env MYSQL_ALLOW_EMPTY_PASSWORD mysql:8.0.46 --port=3307 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci` | Khởi động DB test cô lập. |
+| `docker exec qlpt-demo-selftest-phase9-mysql mysqladmin ping -h 127.0.0.1 -P 3307 --silent` | Dò DB test sẵn sàng. |
+| `docker ps --filter "name=^/qlpt-demo-selftest-phase9-mysql$" --filter 'label=qlpt.scope=qlpt-demo-selftest-phase9' --format '{{.Names}}'` | Kiểm đúng tên/nhãn trước mỗi lượt runner và trước dọn. |
+| `docker run --rm --name qlpt-demo-selftest-phase9-runner --label … --network container:qlpt-demo-selftest-phase9-mysql --mount … --env-file phong-tro-backend/test.env.template … --entrypoint sh phongtro-backend -c …` | Mount repo chỉ đọc, chép mã vào runner, dùng `phongtro_test` để chạy `node scripts/run-test-suite.js integration`. Các bộ lọc tập trung là `phase9-deposit-lifecycle`, `phase9-`, `authz-owner-regression` và `kt04-tenant-deposit`. Lượt nghiệm thu chạy đủ file. |
+| `docker ps --filter "name=^/qlpt-demo-selftest-phase9-runner$" --filter 'label=qlpt.scope=qlpt-demo-selftest-phase9' --format '{{.Names}}'`, rồi `docker stop qlpt-demo-selftest-phase9-runner` | Sau khi xác nhận nhãn, chỉ dừng runner của lượt chẩn đoán để sửa lỗi và chạy nghiệm thu từ đầu. DB test được giữ cho lượt sau. |
+| `docker volume inspect --format '{{json .Labels}}' <volume>`, `docker network inspect --format '{{json .Labels}}' <mạng>` | Đọc nhãn volume và mạng đúng tên trước dọn. |
+| `docker stop qlpt-demo-selftest-phase9-mysql`, `docker volume rm qlpt-demo-selftest-phase9-data`, `docker network rm qlpt-demo-selftest-phase9-net` | Dừng MySQL test đã bật tự xóa container, gỡ đúng volume và mạng test sau khi runner kết thúc. |
+| `docker ps -a`, `docker volume ls`, `docker network ls` với bộ lọc `label=qlpt.scope=qlpt-demo-selftest-phase9` | Xác nhận không còn container, volume hoặc mạng mang nhãn Phase 9. |
+
+### Quyết định kỹ thuật và điểm cần xác nhận
+
+- Hai trạng thái cuối của API cọc legacy là `DA_HOAN` và `DA_KHAU_TRU_TOAN_BO`. Mã lưu `CHUA_NHAN` tương ứng với cách gọi chờ xác nhận trong yêu cầu. Bản vá dùng chung audit hiện có và giữ đường ghi tổng hoàn trực tiếp, vì cọc legacy có thể chưa có biên bản để lập giao dịch hoàn riêng.
+- Cần chốt cách xử lý dữ liệu cọc cũ bị lệch và quy tắc nếu cọc đã được xử lý qua legacy trước khi bắt đầu quyết toán. Chỉ có bằng chứng fixture, chưa đo DEV.
+- Cần quyết định có giữ PUT trạng thái pháp lý trực tiếp và lập phiếu lịch sử tại kỳ khóa hay loại khỏi các đường legacy. D70 chỉ ghi nhận, không thay đổi hai đường này.
+- Quyền gắn hợp đồng cho hồ sơ chưa có chủ tạo NULL, đóng băng căn trên phiếu D37, chia tiền thừa nhiều phiếu, hoàn tự động, KT03 và D19 còn theo các quyết định đã ghi. Đây là bản chốt Phase 9.

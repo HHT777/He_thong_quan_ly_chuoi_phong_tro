@@ -304,12 +304,12 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] D66 giới hạn các đường đọc, D65 đo đồng thời cọc, D67 kiểm phạm vi route.
 - [x] Đối chiếu toàn bộ kiểm thử và cập nhật báo cáo.
 
-### Phase 9 — Sửa cọc legacy và đóng băng bản phát hành
+### Phase 9 — Sửa cọc legacy và đóng băng bản phát hành [x]
 
-- [ ] D68 khóa và kiểm chuyển trạng thái cọc legacy.
-- [ ] D69 báo cáo nhất quán chỉ đọc và kiểm bằng fixture.
-- [ ] D70 rà các đường ghi tiền legacy còn lại.
-- [ ] D71–D72 hoàn tất tài liệu nghiệm thu, nâng cấp và bảo vệ đồ án.
+- [x] D68 khóa và kiểm chuyển trạng thái cọc legacy.
+- [x] D69 báo cáo nhất quán chỉ đọc và kiểm bằng fixture.
+- [x] D70 rà các đường ghi tiền legacy còn lại.
+- [x] D71–D72 hoàn tất tài liệu nghiệm thu, nâng cấp và bảo vệ đồ án.
 
 ---
 
