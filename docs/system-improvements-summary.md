@@ -4,7 +4,7 @@ Bảng dùng thứ tự của tài liệu phạm vi `confirm.md` ở thư mục 
 
 | # | Nội dung | Trạng thái | Phase | Bằng chứng | Demo |
 |---|---|---|---|---|---|
-| 1 | Thanh toán, phiếu thu, công nợ | Hoàn thành | 1, 5A | [Vòng đời đối soát](payment-lifecycle.md), [service ghi thu](../phong-tro-backend/src/services/paymentLifecycle.service.js), migration 025–027 | CN-01 đến CN-04, MC-01 |
+| 1 | Thanh toán, phiếu thu, công nợ | Hoàn thành | 1, 5A, 9 | [Vòng đời đối soát](payment-lifecycle.md), [service ghi thu](../phong-tro-backend/src/services/paymentLifecycle.service.js), migration 025–027 và [kiểm trạng thái cọc legacy](deposit-lifecycle.md) | CN-01 đến CN-04, MC-01 |
 | 2 | Chi phí điện, nước và lợi nhuận | Một phần | 3A, 3B | [Kiểm thử báo cáo](../phong-tro-backend/tests/phase3a-supplier-costs.integration.test.js), [gợi ý lượng điện](../phong-tro-backend/tests/phase3b-electricity.integration.test.js), migration 029. Điện có gợi ý theo chỉ số, nước nhập theo nguồn đã chọn. | DN-1 đến DN-3, DN-METER, DN-MISSING |
 | 3 | Rút yêu cầu đã gửi | Hoàn thành | 4 | [Kiểm thử rút và đề nghị hủy](../phong-tro-backend/tests/phase4-move-out-cancel.integration.test.js), [route sự cố](../phong-tro-backend/src/routes/mvp.routes.js), migration 031 | TP-03 đến TP-05 |
 | 4 | Xử lý trả phòng ngay và trạng thái hợp đồng | Hoàn thành | 2, 4, 7 | [Kiểm thử trả phòng và khóa tài khoản](../phong-tro-backend/tests/phase2-moveout-account.integration.test.js), [quyết toán và tiền nước hồi tố](../phong-tro-backend/tests/move-out-settlement.integration.test.js) | TP-01, TP-02 |
@@ -83,9 +83,14 @@ Danh sách dưới đây dùng tên ngắn từ [CODEX_TASK.md](../CODEX_TASK.md
 - D62 Quyền ghi khách có hợp đồng
 - D63 Phạm vi vi phạm hợp đồng
 - D64 Tài khoản khách chưa có hợp đồng
-- D65 Đo đồng thời cọc legacy
+- D65 Đo đồng thời cọc legacy, xử lý theo D68
 - D66 Phạm vi đọc legacy
 - D67 Phạm vi route ghi trong manifest
+- D68 Trạng thái và khóa cọc legacy
+- D69 Đối soát cọc cũ chỉ đọc
+- D70 Rà các đường ghi tiền legacy khác
+- D71 Đóng băng bản phát hành
+- D72 Hướng dẫn bảo vệ đồ án
 
 ## Migration
 
@@ -105,7 +110,7 @@ Danh sách dưới đây dùng tên ngắn từ [CODEX_TASK.md](../CODEX_TASK.md
 
 ## Hạn chế đã biết
 
-[Các lỗi đã biết](known-issues.md) ghi lỗi kiểm thử còn lại và trạng thái cọc legacy xác nhận lại sau hoàn. [Rà quyền ghi](authz-sweep.md) ghi các bản sửa phân quyền Phase 8, giới hạn kiểm chứng và hồ sơ cũ giữ NULL theo D61. [Backlog](backlog.md) ghi các mục D19, D36, D37, D44, D48, chia tiền thừa qua nhiều phiếu, KT03 và hoàn tiền tự động. Các kết luận dựa trên test cô lập và mã nguồn. Ảnh hưởng trên dữ liệu DEV chưa xác minh.
+[Các lỗi đã biết](known-issues.md) ghi baseline còn lỗi và hai phát hiện D70. [Rà quyền ghi](authz-sweep.md) ghi các bản sửa phân quyền Phase 8, giới hạn kiểm chứng và hồ sơ cũ giữ NULL theo D61. [Backlog](backlog.md) ghi các mục D19, D36, D37, D44, D48, chia tiền thừa qua nhiều phiếu, KT03 và hoàn tiền tự động. Ảnh hưởng trên dữ liệu DEV chưa xác minh. [Ghi chú phát hành](release-notes.md) · [Checklist nâng cấp](upgrade-checklist.md) · [Hướng dẫn bảo vệ](defense-guide.md)
 
 ## Cách chạy lại kiểm chứng
 
