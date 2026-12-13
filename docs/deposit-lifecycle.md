@@ -14,3 +14,27 @@ Bảng đọc từ phiên bản `621a5ff` của [datCoc.service.js](../phong-tro
 | Ghi nhận hoàn sau quyết toán | Biên bản hỗ trợ hoàn, cùng khóa chống trùng phải cùng nội dung, khoản mới nằm trong mức được hoàn. | Thêm `GiaoDichHoanCoc`, cộng vào tổng đã hoàn và chuyển `DA_HOAN` khi đạt số được hoàn trong biên bản. |
 
 Nguồn năm trạng thái và các CHECK ở [schema chuẩn](../data2.md#L153). Phase 8 đã đo cả hai yêu cầu cùng loại nhận 200 và việc xác nhận sau khi đã hoàn đổi trạng thái về `DA_NHAN`. [Ghi nhận Phase 8](../PROGRESS.md#tier-2--đọc-đo-cọc-và-manifest)
+
+## Quy tắc Phase 9
+
+| Trạng thái đã khóa | Xác nhận | Hủy legacy | PUT hợp lệ |
+|---|---|---|---|
+| `CHUA_NHAN` | Sang `DA_NHAN`, lưu ngày nhận | 409 | Giữ nguyên hoặc sang `DA_NHAN` khi có ngày nhận |
+| `DA_NHAN` | 409 | Sang `DA_HOAN`, hoàn cọc trừ khấu trừ | Giữ nguyên hoặc sang hoàn, khấu trừ một phần hay toàn bộ khi số tiền hợp lệ |
+| `DA_KHAU_TRU_MOT_PHAN` | 409 | Sang `DA_HOAN`, hoàn phần còn lại | Giữ nguyên, sang hoàn hoặc khấu trừ toàn bộ khi số tiền hợp lệ |
+| `DA_HOAN` hoặc `DA_KHAU_TRU_TOAN_BO` | 409 | 409 | 409 |
+
+Các lỗi trạng thái trả mã `INVALID_DEPOSIT_STATE`. `DA_HOAN` qua PUT yêu cầu số hoàn bằng cọc trừ khấu trừ. Khấu trừ toàn bộ yêu cầu khấu trừ bằng tiền cọc. Tạo cọc khóa hợp đồng và không tạo trên hợp đồng đã thanh lý. Xác nhận/hủy/PUT khóa hàng cọc trước khi đọc trạng thái và giữ cùng transaction cho kiểm quyền, ghi cọc và audit. Hủy legacy vẫn cập nhật số tổng trên cọc. Ghi nhận giao dịch hoàn theo biên bản tiếp tục dùng đường quyết toán và khóa chống trùng hiện có. [Kiểm thử D68](../phong-tro-backend/tests/phase9-deposit-lifecycle.integration.test.js) · [Quyết toán](../phong-tro-backend/tests/move-out-settlement.integration.test.js)
+
+## Đọc báo cáo nhất quán D69
+
+Chạy [deposit-consistency-report.sql](deposit-consistency-report.sql) trên bản sao được phép đọc. Một dòng tương ứng một hồ sơ cọc cần kiểm tra. Các cột cờ có thể cùng bằng 1. Báo cáo gộp giao dịch hoàn theo cọc. Mức hoàn dựa trên biên bản mới nếu có, còn với hồ sơ cũ thì lấy tiền cọc trừ số đã khấu trừ. Hai tổng là hai góc nhìn của cùng dòng tiền. Đối chiếu chúng riêng để tránh cộng hai lần.
+
+| Cờ | Cách đọc |
+|---|---|
+| `daHoanDuChuaChot` | Tổng trên cọc hoặc tổng giao dịch đã đủ mức hoàn, trạng thái chưa `DA_HOAN`. |
+| `daChotHoanThieu` | Trạng thái `DA_HOAN` nhưng cả hai tổng đều thấp hơn mức hoàn. |
+| `giaoDichLonHonTong` | Tổng chi tiết giao dịch vượt số tổng đã hoàn trên cọc. |
+| `vuotMucHoan` | Ít nhất một tổng vượt mức hoàn dùng để đối chiếu. |
+
+Hồ sơ hoàn trực tiếp cũ có thể có tổng dương và không có dòng `GiaoDichHoanCoc`. So với biên bản, audit và chứng từ trước khi kết luận. Truy vấn chỉ liệt kê chênh lệch và chưa được chạy trên DEV/DEMO. [Fixture kiểm đếm](../phong-tro-backend/tests/phase9-deposit-report.integration.test.js)
