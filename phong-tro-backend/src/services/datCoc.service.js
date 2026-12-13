@@ -1,3 +1,4 @@
+const { Op } = require("sequelize");
 const { TienCoc, HopDong, KhachThue, PhongTro } = require("../models");
 const db = require("../config/database");
 const { assertOwned, getOwnedBuildingIds, notFoundError } = require("./ownership.service");

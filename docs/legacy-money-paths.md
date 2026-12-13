@@ -4,10 +4,10 @@
 
 | Đường ghi | Khóa và đọc sau khóa | Chặn trạng thái cuối | Giao dịch, audit và rủi ro |
 |---|---|---|---|
-| POST `/api/dat-coc` | Khóa hợp đồng trước kiểm cọc tồn tại | Chặn hợp đồng đã thanh lý, unique cọc theo hợp đồng | Tạo và audit cùng transaction · **đã sửa D68**. [Service](../phong-tro-backend/src/services/datCoc.service.js#L57) |
-| PUT `/api/dat-coc/:id` | Khóa cọc trước khi kiểm quyền, trạng thái và số tiền | Danh sách chuyển trạng thái, đóng hoàn/khấu trừ toàn bộ | Cọc và audit cùng transaction · **đã sửa D68**. [Service](../phong-tro-backend/src/services/datCoc.service.js#L96) |
-| POST `/api/dat-coc/:id/confirm` | Khóa và đọc cọc | Chỉ nhận `CHUA_NHAN` | Trạng thái/ngày và audit cùng transaction · **đã sửa D68**. [Service](../phong-tro-backend/src/services/datCoc.service.js#L116) |
-| POST `/api/dat-coc/:id/cancel` | Khóa và đọc cọc | Chỉ nhận cọc đã nhận hoặc đã khấu trừ một phần | Một lần ghi tổng hoàn, trạng thái và audit cùng transaction · **đã sửa D68**. [Service](../phong-tro-backend/src/services/datCoc.service.js#L122) |
+| POST `/api/dat-coc` | Khóa hợp đồng trước kiểm cọc tồn tại | Chặn hợp đồng đã thanh lý, unique cọc theo hợp đồng | Tạo và audit cùng transaction · **đã sửa D68**. [Service](../phong-tro-backend/src/services/datCoc.service.js#L58) |
+| PUT `/api/dat-coc/:id` | Khóa cọc trước khi kiểm quyền, trạng thái và số tiền | Danh sách chuyển trạng thái, đóng hoàn/khấu trừ toàn bộ | Cọc và audit cùng transaction · **đã sửa D68**. [Service](../phong-tro-backend/src/services/datCoc.service.js#L97) |
+| POST `/api/dat-coc/:id/confirm` | Khóa và đọc cọc | Chỉ nhận `CHUA_NHAN` | Trạng thái/ngày và audit cùng transaction · **đã sửa D68**. [Service](../phong-tro-backend/src/services/datCoc.service.js#L117) |
+| POST `/api/dat-coc/:id/cancel` | Khóa và đọc cọc | Chỉ nhận cọc đã nhận hoặc đã khấu trừ một phần | Một lần ghi tổng hoàn, trạng thái và audit cùng transaction · **đã sửa D68**. [Service](../phong-tro-backend/src/services/datCoc.service.js#L123) |
 | POST `/api/khoan-phai-thu` | Khóa hợp đồng, khóa chỉ số nếu có snapshot | Nhánh truyền mã hợp đồng còn nhận hợp đồng đã thanh lý, đường legacy cũng lập được ở kỳ khóa | Phiếu nháp, dòng chi tiết và audit cùng transaction · **Cao, đã tái hiện**. [Service](../phong-tro-backend/src/services/khoanPhaiThu.service.js#L47) |
 | POST `/api/khoan-phai-thu/payment/create` | Khóa phiếu, kiểm dư nợ sau khóa, tra khóa chống trùng | Chặn phiếu định kỳ nháp, giới hạn theo dư nợ và kỳ ghi biên nhận | Giao dịch, biên nhận, số dư, thông báo và audit cùng transaction · Thấp trong các điểm đã rà. [Service](../phong-tro-backend/src/services/thanhToan.service.js#L11) |
 | POST `/api/khoan-phai-thu/payment/:id/confirm` | Khóa phiếu rồi giao dịch | Chỉ xác nhận giao dịch chờ hợp lệ. Chặn giao dịch đã hủy/đã xử lý | Ghi thu, số dư và audit cùng transaction qua service chung · Thấp. [Service](../phong-tro-backend/src/services/paymentLifecycle.service.js#L47) |

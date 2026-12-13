@@ -15,11 +15,13 @@ test("FR-043/044 owning landlord can create, confirm and cancel a deposit", asyn
   });
   await PhongTro.update({ trang_thai: "DANG_THUE" }, { where: { ma_phong: fresh.room.ma_phong } });
   const created = await request("/api/dat-coc", { method: "POST", headers: headers(owner),
-    body: JSON.stringify({ ma_hop_dong: contract.ma_hop_dong, so_tien_coc: 1000000, ngay_nhan_coc: "2026-10-01" }) });
+    body: JSON.stringify({ ma_hop_dong: contract.ma_hop_dong, so_tien_coc: 1000000 }) });
   assert.equal(created.response.status, 201, JSON.stringify(created.body));
+  assert.equal(created.body.data.trang_thai, "CHUA_NHAN");
   const id = created.body.data.ma_tien_coc;
   const confirmed = await request(`/api/dat-coc/${id}/confirm`, { method: "POST", headers: headers(owner), body: "{}" });
   assert.equal(confirmed.response.status, 200, JSON.stringify(confirmed.body));
+  assert.equal(confirmed.body.data.trang_thai, "DA_NHAN");
   const cancelled = await request(`/api/dat-coc/${id}/cancel`, { method: "POST", headers: headers(owner), body: "{}" });
   assert.equal(cancelled.response.status, 200, JSON.stringify(cancelled.body));
 });
