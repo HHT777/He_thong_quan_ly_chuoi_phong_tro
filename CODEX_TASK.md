@@ -99,9 +99,14 @@ Bạn là kỹ sư phần mềm đang nâng cấp hệ thống quản lý chuỗ
 | D62 | Quyền ghi khách có hợp đồng | Chỉ sửa khi tất cả hợp đồng thuộc người gọi. Không có hợp đồng thuộc người gọi trả 404. Có cả hợp đồng ngoài phạm vi trả 409 CUSTOMER_SHARED. Giữ quy tắc cấm xóa khách có lịch sử hợp đồng. |
 | D63 | Quyền ghi vi phạm hợp đồng | Kiểm sở hữu trong transaction có khóa hợp đồng. Ngoài phạm vi trả 404. Giữ DTO và audit. Đọc chỉ trong phạm vi. |
 | D64 | Tài khoản của khách chưa có hợp đồng | Khóa và đặt lại mật khẩu chỉ cho chủ trọ tạo hồ sơ. Với khách có hợp đồng tiếp tục kiểm theo hợp đồng. |
-| D65 | Đồng thời ở cọc legacy | Đo trên fixture đúng quyền và ghi kết quả trong báo cáo. |
+| D65 | Đồng thời ở cọc legacy | Phase 8 đo trên fixture đúng quyền. Phase 9 xử lý theo D68 và giữ truy vấn chẩn đoán D69. |
 | D66 | Đọc legacy theo phạm vi | Lọc căn, khách, hợp đồng liên quan và vi phạm trong truy vấn. Trả DTO tối thiểu với cấu trúc công khai hiện tại. |
 | D67 | Phạm vi route ghi | Manifest yêu cầu owner, self, public hoặc global cho từng route ghi và kiểm tra tự động. Bổ sung POST đơn giá điện nước vào ma trận. |
+| D68 | Trạng thái và khóa cọc legacy | Kiểm quyền, khóa, đọc trạng thái và ghi cùng transaction. Cọc đã hoàn hoặc khấu trừ toàn bộ là trạng thái cuối. Từ chối chuyển sai bằng 409 chung. |
+| D69 | Đối soát cọc cũ | Cung cấp truy vấn SELECT phát hiện lệch và kiểm bằng fixture MySQL. Dữ liệu lịch sử do chủ hệ thống quyết định sau đối soát. |
+| D70 | Các đường ghi tiền legacy khác | Rà khóa, trạng thái cuối, transaction và audit. Báo cáo và kiểm chứng rủi ro để chủ hệ thống duyệt riêng. |
+| D71 | Đóng băng bản phát hành | Hoàn tất Phase 9, lưu ghi chú phát hành, checklist nâng cấp, kết quả nghiệm thu và hạn chế. |
+| D72 | Hướng dẫn bảo vệ đồ án | Viết dàn ý, kịch bản demo 10–15 phút và 20 câu hỏi có bằng chứng trong repo. |
 
 ---
 
@@ -298,6 +303,13 @@ tổng_phải_thu = tiền_đã_xác_nhận + khấu_trừ_cọc + còn_nợ
 - [x] D64 kiểm quyền khóa và đặt lại mật khẩu.
 - [x] D66 giới hạn các đường đọc, D65 đo đồng thời cọc, D67 kiểm phạm vi route.
 - [x] Đối chiếu toàn bộ kiểm thử và cập nhật báo cáo.
+
+### Phase 9 — Sửa cọc legacy và đóng băng bản phát hành
+
+- [ ] D68 khóa và kiểm chuyển trạng thái cọc legacy.
+- [ ] D69 báo cáo nhất quán chỉ đọc và kiểm bằng fixture.
+- [ ] D70 rà các đường ghi tiền legacy còn lại.
+- [ ] D71–D72 hoàn tất tài liệu nghiệm thu, nâng cấp và bảo vệ đồ án.
 
 ---
 
